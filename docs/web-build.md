@@ -7,7 +7,11 @@ Qt:
     -device-option QT_EMSCRIPTEN_ASYNCIFY=1 -static -release
     -prefix <install dir> -nomake examples -nomake tests
 App (qt-cmake from the install dir):
-  -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+  -DCMAKE_BUILD_TYPE=MinSizeRel -DBUILD_TESTING=OFF
   -DQT_HOST_PATH=<desktop Qt> -DCMAKE_CXX_FLAGS=-fexceptions
-  -DCMAKE_EXE_LINKER_FLAGS="-fexceptions -sASYNCIFY -Os -sASYNCIFY_STACK_SIZE=1048576"
+  -DCMAKE_EXE_LINKER_FLAGS="-fexceptions -sASYNCIFY -Oz -sASYNCIFY_STACK_SIZE=1048576"
 (With conda's Qt layout, also set QT_HOST_PATH_CMAKE_DIR and Qt6LinguistTools_DIR.)
+
+Then shrink the .wasm (Cloudflare static files are limited to 25 MiB):
+  wasm-opt -Oz --strip-debug --strip-producers --enable-bulk-memory --enable-sign-ext
+    --enable-mutable-globals --enable-nontrapping-float-to-int in.wasm -o out.wasm
