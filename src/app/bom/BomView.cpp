@@ -18,6 +18,7 @@
 #include <QComboBox>
 #include <QDir>
 #include <QFileDialog>
+#include "ui/WebFiles.h"
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -817,6 +818,21 @@ void BomView::exportCsv()
     QString error;
     bool ok = false;
     QString target;
+#ifdef Q_OS_WASM
+    Q_UNUSED(startDir);
+    const bool one = choice.clickedButton() == combined;
+    // A fresh folder, so only this export's files are downloaded.
+    const QString folder = web::scratchPath(QStringLiteral("bom"));
+    QDir(folder).removeRecursively();
+    QDir().mkpath(folder);
+    target = one ? QDir(folder).filePath(base + QStringLiteral("-bom.csv")) : folder;
+    ok = writeCsv(target, !one, base, &error);
+    if (ok) {
+        const QFileInfoList files = QDir(folder).entryInfoList(QDir::Files);
+        for (const QFileInfo &written : files)
+            ok = web::download(written.absoluteFilePath()) && ok;
+    }
+#else
     if (choice.clickedButton() == combined) {
         target = QFileDialog::getSaveFileName(this, tr("Export BOM"), QDir(startDir).filePath(base + QStringLiteral("-bom.csv")),
                                               tr("CSV files (*.csv)"));
@@ -831,6 +847,7 @@ void BomView::exportCsv()
             return;
         ok = writeCsv(target, true, base, &error);
     }
+#endif
     if (!ok)
         QMessageBox::warning(this, tr("Export BOM"), error);
 }

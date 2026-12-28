@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/MainWindow.h"
+#include "ui/WebFiles.h"
 
 #include "Portable.h"
 
@@ -40,6 +41,7 @@
 #include <QDir>
 #include <QDockWidget>
 #include <QFileDialog>
+#include <QInputDialog>
 #include <QFileInfo>
 #include <QFileOpenEvent>
 #include <QInputDialog>
@@ -1369,7 +1371,9 @@ bool MainWindow::openFile(const QString &path)
         QMessageBox::critical(this, tr("Open failed"), error);
         return false;
     }
+#ifndef Q_OS_WASM
     addRecentFile(path);
+#endif
     statusBar()->showMessage(tr("Opened %1").arg(QDir::toNativeSeparators(path)), 5000);
     return true;
 }
@@ -1384,9 +1388,24 @@ void MainWindow::openWithDialog()
 {
     if (!maybeSave())
         return;
+#ifdef Q_OS_WASM
+    QFileDialog::getOpenFileContent(fileFilter(), [this](const QString &name, const QByteArray &content) {
+        if (name.isEmpty())
+            return;
+        const QString path = web::scratchPath(name);
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly) || file.write(content) != content.size()) {
+            QMessageBox::critical(this, tr("Open failed"), file.errorString());
+            return;
+        }
+        file.close();
+        openFile(path);
+    });
+#else
     const QString path = QFileDialog::getOpenFileName(this, tr("Open harness"), {}, fileFilter());
     if (!path.isEmpty())
         openFile(path);
+#endif
 }
 
 bool MainWindow::save()
@@ -1398,8 +1417,20 @@ bool MainWindow::save()
 
 bool MainWindow::saveAs()
 {
+#ifdef Q_OS_WASM
+    const QString current = m_document->filePath().isEmpty() ? m_document->model()->harness().info.name
+                                                             : QFileInfo(m_document->filePath()).completeBaseName();
+    bool accepted = false;
+    QString path = QInputDialog::getText(this, tr("Save harness"), tr("File name:"), QLineEdit::Normal, current,
+                                         &accepted).trimmed();
+    if (!accepted)
+        path.clear();
+    else if (!path.isEmpty())
+        path = web::scratchPath(path);
+#else
     QString path = QFileDialog::getSaveFileName(this, tr("Save harness"), m_document->filePath(),
                                                 fileFilter());
+#endif
     if (path.isEmpty())
         return false;
     const QString suffix = QLatin1Char('.') + io::kFileExtension;
@@ -1445,6 +1476,11 @@ void MainWindow::printCurrentSheet(PdfExportOptions::Only only)
 
 void MainWindow::printSheets(PrintContent content, PdfExportOptions::Only only)
 {
+#ifdef Q_OS_WASM
+    // No printer in the browser: download the PDF and print it from there.
+    exportPdf(content, only);
+    return;
+#endif
     const Harness &harness = m_document->model()->harness();
     QPrinter printer(QPrinter::HighResolution);
     printer.setDocName(harness.info.name);
@@ -1508,7 +1544,12 @@ void MainWindow::exportPdf(PrintContent content, PdfExportOptions::Only only)
     }
     const QString suggested =
         base + (cutList ? QStringLiteral("-cut-list.pdf") : sheetPart + QStringLiteral(".pdf"));
+#ifdef Q_OS_WASM
+    Q_UNUSED(startDir);
+    QString path = web::scratchPath(suggested);
+#else
     QString path = QFileDialog::getSaveFileName(this, title, QDir(startDir).filePath(suggested), tr("PDF files (*.pdf)"));
+#endif
     if (path.isEmpty())
         return;
     if (!path.endsWith(QStringLiteral(".pdf"), Qt::CaseInsensitive))
@@ -1531,6 +1572,12 @@ void MainWindow::exportPdf(PrintContent content, PdfExportOptions::Only only)
         QMessageBox::critical(this, tr("Export failed"), error);
         return;
     }
+#ifdef Q_OS_WASM
+    if (!web::download(path)) {
+        QMessageBox::critical(this, tr("Export failed"), tr("The file could not be downloaded."));
+        return;
+    }
+#endif
     statusBar()->showMessage(tr("Exported %n sheet(s) to %1", nullptr, sheets).arg(QDir::toNativeSeparators(path)), 8000);
 }
 
@@ -1541,7 +1588,14 @@ bool MainWindow::saveTo(const QString &path)
         QMessageBox::critical(this, tr("Save failed"), error);
         return false;
     }
+#ifdef Q_OS_WASM
+    if (!web::download(path)) {
+        QMessageBox::critical(this, tr("Save failed"), tr("The file could not be downloaded."));
+        return false;
+    }
+#else
     addRecentFile(path);
+#endif
     statusBar()->showMessage(tr("Saved %1").arg(QDir::toNativeSeparators(path)), 5000);
     return true;
 }
