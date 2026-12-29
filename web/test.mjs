@@ -55,4 +55,59 @@ assert.equal(labelsOf([j1], { skip: (key) => key === 'a 1' }).length, 0);
 assert.equal(labelsOf([j1], { only: 'b' }).length, 0);
 assert.deepEqual(pinRows([j1], { 'a 1': { plan: 'keep', done: true } })[1], ['J1', 'A1', 'x', 'RED', '18 AWG', 'S1', 'keep', 'yes', '']);
 assert.equal(csv([['+12V', '=1+1', 'a"b,c', '-cmd|x']]), '\uFEFF+12V,\'=1+1,"a""b,c",\'-cmd|x\r\n');
+// Fuse checks. Expected values are read off FAA AC 43.13-1B tables 11-3 and 11-9.
+const load = (file) => import(`data:text/javascript,${encodeURIComponent(readFileSync(new URL(file, import.meta.url), 'utf8'))}`);
+const { tableSize, circuitsOf, checkCircuit } = await load('./fuses.js');
+const awg = (value) => ({ system: 'awg', value });
+const mm2 = (value) => ({ system: 'mm2', value });
+assert.deepEqual([18, 19, 24, 0].map((v) => tableSize(awg(v))), [18, 20, null, 0]);
+// 0.5 mm2 = 987 circular mils: over 22 AWG's 755, under 20 AWG's 1216. 0.35 mm2 = 691: under all.
+assert.deepEqual([0.35, 0.5, 0.75, 1, 1.5, 2.5, 4, 6].map((v) => tableSize(mm2(v))), [null, 22, 20, 18, 16, 14, 12, 10]);
+assert.equal(tableSize(undefined), null);
+const wireOf = (id, gauge, size, ...ends) => ({ id, name: id, gauge, size, ends });
+const feed = wireOf('feed', awg(14), '14 AWG', 'pin a 1', 'splice s');
+const tap = wireOf('tap', awg(20), '20 AWG', 'splice s', 'pin b 1');
+const ground = [wireOf('g1', awg(18), '18 AWG', 'pin c 1', 'free g'), wireOf('g2', awg(18), '18 AWG', 'pin d 1', 'free g')];
+assert.deepEqual(circuitsOf([feed, tap, ...ground]).map((c) => c.map((w) => w.id)), [['feed', 'tap'], ['g1'], ['g2']]);
+let warned = checkCircuit([feed, tap], 15, { tap: 2 }); // 15 A is right for 14 AWG, not for the 20 AWG tap (5 A)
+assert.equal(warned.length, 1);
+assert.match(warned[0], /^tap: a 15 A fuse is bigger than the 5 A/);
+assert.deepEqual(checkCircuit([feed], 15, { feed: 10 }), []);
+assert.match(checkCircuit([wireOf('x', awg(10), '10 AWG')], 20, { x: 16 })[0], /over 75%/); // 15 A is 75% of 20
+assert.match(checkCircuit([wireOf('x', awg(10), '10 AWG')], 20, { x: 21 }).at(-1), /more than the 20 A fuse/);
+assert.match(checkCircuit([tap], 0, { tap: 1 })[0], /No fuse/);
+assert.match(checkCircuit([wireOf('x', mm2(0.35), '0.35 mm2')], 5, {})[0], /thinner than the table/);
+assert.deepEqual(checkCircuit([feed], 0, {}), []);
+
+// Full-size board: a 300 mm trunk with a 100 mm branch drawn straight down in its middle.
+const { placeBoard, straightTrunk, crossings, turnBranch, sheetsFor, boardPdf } = await load('./board.js');
+const nodeAt = (id, x, y, type = 'connector') => ({ id, type, x, y, label: id.toUpperCase(), pins: 2, partNumber: '' });
+const segment = (id, a, b, lengthMm) => ({ id, a, b, lengthMm, label: '' });
+const layout = {
+  units: 'mm', accessories: [],
+  nodes: [nodeAt('a', 0, 0), nodeAt('m', 10, 0, 'branch'), nodeAt('b', 20, 0), nodeAt('c', 10, 5)],
+  segments: [segment('am', 'a', 'm', 100), segment('mb', 'm', 'b', 200), segment('mc', 'm', 'c', 50)],
+};
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ${b}`);
+let board = placeBoard(layout);
+const spot = (id) => board.nodes.find((x) => x.id === id);
+near(Math.abs(spot('a').x - spot('b').x), 300);
+near(spot('c').y - spot('m').y, 50);
+near(board.size.width, 300);
+near(board.size.height, 50);
+board = placeBoard(layout, turnBranch(board, 'mc', -Math.PI / 2));
+near(spot('c').y - spot('m').y, -50);
+board = placeBoard(layout, straightTrunk(layout), Math.PI / 2);
+near(board.size.height, 300);
+board = placeBoard({ ...layout, segments: [...layout.segments, segment('bc', 'b', 'c', 10)] });
+assert.equal(board.loops.length, 1, 'a loop is reported, not drawn wrong');
+assert.equal(placeBoard({ ...layout, segments: [segment('am', 'a', 'm', 0)] }).missing.length, 1);
+assert.equal(crossings({ nodes: [nodeAt('p', 0, 0), nodeAt('q', 10, 10), nodeAt('r', 0, 10), nodeAt('s', 10, 0)],
+  segments: [{ from: 'p', to: 'q' }, { from: 'r', to: 's' }] }), 1);
+// Letter: 279.4 - 20 = 259.4 mm wide view, 12 mm overlap. 300 + 90 mm wide needs 2 columns, one row.
+board = placeBoard(layout);
+assert.deepEqual([sheetsFor(board, { sheet: 'letter' }).columns, sheetsFor(board, { sheet: 'letter' }).rows], [2, 1]);
+assert.equal(sheetsFor(board, { roll: 610 }).sheets.length, 1);
+const pdf = boardPdf(board, layout, { sheet: 'letter' }, 'A (test) \u2192');
+assert.ok(pdf.includes('/MediaBox [0 0 792 612]') && pdf.includes('A \\(test\\) ->'));
 console.log('all page tests passed');

@@ -104,3 +104,10 @@ CREATE TABLE IF NOT EXISTS versions (
   updated INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS versions_design ON versions (design_id);
+-- Each person's bench notes on a design or template: checklist, fuses, board. JSON.
+CREATE TABLE IF NOT EXISTS bench (
+  user_id TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  data TEXT NOT NULL,
+  PRIMARY KEY (user_id, item_id)
+);

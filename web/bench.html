@@ -31,6 +31,13 @@
   .label { box-sizing: border-box; border: .2mm dashed #999; background: #fff; color: #000; overflow: hidden;
            padding: .5mm 1mm; line-height: 1.15; display: flex; flex-direction: column; justify-content: center; }
   .label div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #board { width: 100%; height: 60vh; border: 1px solid var(--line); touch-action: none; }
+  #board .grab { cursor: grab; }
+  #board-status, .warning { white-space: pre-line; }
+  .circuit { border-top: 1px solid var(--line); padding: 10px 0; }
+  .circuit label { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 4px 0; }
+  .circuit input { width: 6rem; flex: none; }
+  .warning { border-left: 5px solid #d62728; padding-left: 8px; }
   [hidden] { display: none !important; }
   @media print {
     @page { margin: 8mm; }
@@ -65,12 +72,54 @@
         <option value="remove">Remove</option>
       </select>
       <button id="to-labels">Wire labels</button>
+      <button id="to-fuses">Fuse check</button>
+      <button id="to-board">Full-size board</button>
       <button id="print">Print</button>
       <button id="csv">Pin list (CSV)</button>
     </div>
     <div id="progress"></div>
   </div>
   <div id="connectors"></div>
+</section>
+<section id="fuse-view" hidden>
+  <button class="back">Back to pins</button>
+  <h2>Fuse check</h2>
+  <p><b>This only warns. No warning does not mean a circuit is safe.</b> Enter the fuse for a circuit and the
+     steady amps its wires carry. They are compared with a table for aircraft wiring (FAA AC 43.13-1B, tables
+     11-3 and 11-9), which assumes hot, full bundles, and with Littelfuse's advice to load a fuse to at most
+     75% of its rating. Not checked: voltage drop, starting surges, heat near the engine, and what your
+     terminals, relays and connectors can carry.</p>
+  <p>Wires joined at a splice or sharing a pin count as one circuit behind one fuse.</p>
+  <input id="fuse-filter" type="search" placeholder="Circuit, connector or color" aria-label="Filter circuits">
+  <label><input id="fuse-warned" type="checkbox"> Only circuits with warnings</label>
+  <p id="fuse-count" role="status"></p>
+  <div id="circuits"></div>
+</section>
+<section id="board-view" hidden>
+  <button class="back">Back to pins</button>
+  <h2>Full-size board</h2>
+  <p>The layout at true size, from the lengths entered in the designer. Drag a branch to swing it, or an empty spot to move around.</p>
+  <svg id="board" role="img" aria-label="The harness at true proportions"></svg>
+  <p id="board-status" role="status"></p>
+  <div>
+    <button id="zoom-in" aria-label="Zoom in">+</button>
+    <button id="zoom-out" aria-label="Zoom out">&minus;</button>
+    <button id="zoom-all">Show all</button>
+    <button id="trunk">Straight trunk</button>
+    <button id="as-drawn">As drawn</button>
+    <button id="turn">Turn 90°</button>
+  </div>
+  <p><label>Paper <select id="paper">
+      <option value="letter">Letter pages, taped together</option>
+      <option value="tabloid">11 x 17 pages, taped together</option>
+      <option value="a4">A4 pages, taped together</option>
+      <option value="a3">A3 pages, taped together</option>
+      <option value="609.6">24 in roll (print shop)</option>
+      <option value="914.4">36 in roll (print shop)</option>
+      <option value="1066.8">42 in roll (print shop)</option>
+    </select></label>
+    <button id="board-pdf">Save PDF</button></p>
+  <p>Print at 100% or "actual size", then measure the check line at the bottom of a sheet before you build on it.</p>
 </section>
 <section id="label-view" hidden>
   <div id="setup">
@@ -81,7 +130,7 @@
     <label>Text (pt) <input id="points" type="number" min="4" max="24" value="7"></label>
     <label>Connector <select id="only"></select></label>
     <label><input id="skip-removed" type="checkbox" checked> Leave out pins marked Remove</label><br>
-    <button id="back">Back to pins</button>
+    <button class="back">Back to pins</button>
     <button id="print-labels">Print labels</button>
     <button id="labels-csv">Labels (CSV)</button>
     <p id="count"></p>

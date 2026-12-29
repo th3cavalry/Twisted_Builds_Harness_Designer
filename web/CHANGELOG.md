@@ -1,5 +1,11 @@
 ## 2026-12-29
 
+- **Full-size board** in the bench view: the layout at true size from its entered lengths, as pages to tape
+  together or a 24, 36 or 42 inch roll. Drag branches to swing them; each sheet has a line to check the scale.
+- **Fuse check** in the bench view: enter a circuit's fuse and amps, and it warns where they do not fit the wire,
+  using published FAA and Littelfuse figures. It only warns; it cannot tell you that a circuit is safe.
+- **Bench notes follow you:** signed in, your checklist, fuses and board are saved to your account, including
+  changes made without a connection.
 - **Bench view:** a light page for phones with each connector's pins and wire colors, a checklist to plan
   a depin (Keep, Extend, Remove, done), and wire labels to print or export for a label printer.
 - **Earlier saves:** the last 10 online saves of a design are kept, under My designs > History.

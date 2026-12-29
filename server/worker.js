@@ -15,6 +15,7 @@ const MAX_WAITING = 5; // factory submissions per person waiting for approval
 const COMMENTS_PER_HOUR = 20;
 const KEEP_VERSIONS = 10; // earlier saves kept per design
 const MAX_STORED = 40_000_000; // bytes per person, earlier saves included
+const MAX_NOTES = 400_000; // characters of bench notes per person and design
 const MAX_INDEX = 1_500_000; // characters of a template's connector list
 
 const PROVIDERS = {
@@ -176,7 +177,7 @@ const octets = (data) =>
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const bodyOf = async (request) => (await request.json().catch(() => null)) || {};
 
-const FEEDBACK = [['votes', 'item_id'], ['comments', 'item_id'], ['reports', 'design_id']];
+const FEEDBACK = [['votes', 'item_id'], ['comments', 'item_id'], ['bench', 'item_id'], ['reports', 'design_id']];
 const removeFeedback = (env, ids, ...args) =>
   FEEDBACK.map(([table, key]) => env.DB.prepare(`DELETE FROM ${table} WHERE ${key} IN (${ids})`).bind(...args));
 
@@ -525,6 +526,32 @@ async function versions(request, env, user, id, version) {
   return row ? octets(row.data) : fail(404, 'Not found.');
 }
 
+// A person's own notes on a design from the bench page (checklist, fuses, board): one JSON
+// object. PUT sends only what changed (null removes a key), so two devices do not undo each other.
+async function bench(request, env, user, item) {
+  if (request.method === 'GET') {
+    const row = await env.DB.prepare('SELECT data FROM bench WHERE user_id = ? AND item_id = ?').bind(user.id, item).first();
+    return json({ notes: row ? JSON.parse(row.data) : {} });
+  }
+  if (request.method !== 'PUT') return fail(405, 'Method not allowed.');
+  const changes = await request.json().catch(() => null);
+  if (!changes || typeof changes !== 'object' || Array.isArray(changes)) return fail(400, 'Those are not notes.');
+  const patch = JSON.stringify(changes);
+  if (patch.length > MAX_NOTES) return fail(413, 'Too many notes.');
+  const { others } = await env.DB.prepare('SELECT COUNT(*) AS others FROM bench WHERE user_id = ? AND item_id != ?')
+    .bind(user.id, item)
+    .first();
+  if (others >= 2 * MAX_DESIGNS) return fail(409, 'You have notes on too many designs.');
+  const saved = await env.DB.prepare(
+    `INSERT INTO bench (user_id, item_id, data) VALUES (?1, ?2, json_patch('{}', ?3))
+     ON CONFLICT (user_id, item_id) DO UPDATE SET data = json_patch(data, ?3) WHERE length(json_patch(data, ?3)) <= ?4
+     RETURNING length(data) AS size`,
+  )
+    .bind(user.id, item, patch, MAX_NOTES)
+    .first();
+  return saved ? json({}) : fail(413, 'Too many notes.');
+}
+
 async function designs(request, env, user, url, id) {
   const method = request.method;
   if (!id && method === 'GET') {
@@ -619,7 +646,7 @@ async function handle(request, env) {
     await removeDesigns(env, 'user_id = ?', user.id);
     await env.DB.batch(
       ['DELETE FROM reports WHERE user_id = ?', 'DELETE FROM votes WHERE user_id = ?',
-        'DELETE FROM comments WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM users WHERE id = ?']
+        'DELETE FROM comments WHERE user_id = ?', 'DELETE FROM bench WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM users WHERE id = ?']
         .map((sql) => env.DB.prepare(sql).bind(user.id)),
     );
     const reply = json({});
@@ -628,6 +655,8 @@ async function handle(request, env) {
   }
   const sharing = path.match(/^\/api\/designs\/([0-9a-f-]{36})\/share$/);
   if (sharing) return share(request, env, user, sharing[1]);
+  const notes = path.match(/^\/api\/bench\/([0-9a-f-]{36})$/);
+  if (notes) return bench(request, env, user, notes[1]);
   const history = path.match(/^\/api\/designs\/([0-9a-f-]{36})\/versions(?:\/([0-9a-f-]{36}))?$/);
   if (history) return versions(request, env, user, history[1], history[2]);
   const submission = path.match(/^\/api\/designs\/([0-9a-f-]{36})\/factory$/);

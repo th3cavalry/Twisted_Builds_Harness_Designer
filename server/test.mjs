@@ -229,6 +229,21 @@ for (let n = 0; n < 28; n++) await call(`/api/designs?name=Big${n}`, { method: '
 await call('/api/designs?name=Big0', { method: 'PUT', cookie: one, body: big });
 assert.equal((await (await call(`/api/designs/${kept}/versions`, { cookie: one })).json()).versions.length, 0);
 
+// Bench notes: private to each person, merged key by key.
+const notes = async (cookie) => (await (await call(`/api/bench/${kept}`, { cookie })).json()).notes;
+assert.deepEqual(await notes(one), {});
+await send(`/api/bench/${kept}`, one, 'PUT', { 'c p': { plan: 'keep', done: false }, 'wire w': { fuse: 5, amps: 0 } });
+await send(`/api/bench/${kept}`, one, 'PUT', { 'c p': { plan: '', done: true }, 'wire w': null });
+assert.deepEqual(await notes(one), { 'c p': { plan: '', done: true } });
+assert.deepEqual(await notes(two), {});
+assert.equal(await status(`/api/bench/${kept}`, undefined, 'PUT', {}), 401);
+assert.equal(await status(`/api/bench/${kept}`, one, 'PUT', [1]), 400);
+assert.equal(await status(`/api/bench/${kept}`, one, 'PUT', { a: 'x'.repeat(399_990) }), 413);
+await send(`/api/bench/${kept}`, two, 'PUT', { a: 1 });
+await send(`/api/designs/${kept}`, one, 'DELETE');
+assert.deepEqual(await notes(two), {}, 'gone with the design');
+await send(`/api/bench/${kept}`, one, 'PUT', { a: 1 });
+
 // Leave a template and a vote behind for the account deletion below.
 const again = await (await put(one, zip)).json();
 await send(`/api/designs/${again.id}/factory`, one, 'POST', oem);
@@ -240,5 +255,5 @@ assert.equal((await call('/api/designs', { cookie: two })).status, 401);
 assert.equal((await call('/api/account', { method: 'DELETE', cookie: one })).status, 200);
 assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM designs WHERE user_id = (SELECT id FROM users WHERE provider = \'google\')').get().n, 0);
 assert.equal((await call('/api/designs', { cookie: one })).status, 401);
-for (const table of ['factory', 'comments', 'votes', 'factory_connectors', 'versions']) assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0, table);
+for (const table of ['factory', 'comments', 'votes', 'factory_connectors', 'versions', 'bench']) assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0, table);
 console.log('all server tests passed');

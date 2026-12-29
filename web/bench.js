@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { readHarness } from './tbh.js';
+import { readDesign } from './tbh.js';
 import { csv, labelLines, labelRows, labelsOf, pinKey, pinRows } from './benchlist.js';
+import { showBoard } from './boardview.js';
+import { checkCircuit, circuitsOf } from './fuses.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, text = '', className = '') => {
@@ -18,39 +20,105 @@ const COLORS = {
 const rgb = (code) => COLORS[code.toUpperCase()] || (/^#[0-9a-f]{6}$/i.test(code) ? code : '');
 
 let connectors = [];
+let design = null;
+// What the person noted: 'connector pin' -> { plan, done }, 'wire id' -> { fuse, amps },
+// 'board' -> { angles, turn }.
 let marks = {};
 let storageKey = '';
 let fileName = 'harness';
+// Signed in, notes on an online design also go to the account. Changes made without a
+// connection wait in `unsent` and in the browser.
+let account = '';
+let unsent = {};
+let sending = false;
 
 const say = (message) => ($('status').textContent = message);
 const guard = (action) => (...args) => Promise.resolve().then(() => action(...args)).catch((e) => say(e.message));
 
-function saveMarks() {
+function storeLocally() {
   try {
     localStorage.setItem(storageKey, JSON.stringify(marks));
+    if (account) localStorage.setItem(`${storageKey} unsent`, JSON.stringify(unsent));
+    return true;
   } catch {
-    say('This browser does not keep the checklist. Export the pin list before you close the page.');
+    return false;
   }
 }
 
-function open(bytes, name, source) {
-  return readHarness(bytes).catch(() => {
-    throw new Error('That file could not be read as a harness (.tbh).');
-  }).then((read) => {
-    connectors = read;
-    fileName = name.replace(/\.tbh$/i, '');
-    storageKey = `tbh-bench ${source}`;
-    marks = {};
-    try {
-      marks = JSON.parse(localStorage.getItem(storageKey)) || {};
-    } catch { /* starts empty */ }
-    $('name').textContent = fileName;
-    say(connectors.length ? 'Your checklist stays in this browser.' : 'This harness has no connectors.');
-    $('start').hidden = true;
-    $('view').hidden = false;
-    draw();
-  });
+function fromStorage(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key)) || {};
+  } catch {
+    return {};
+  }
 }
+
+async function send() {
+  if (!account || sending || !Object.keys(unsent).length) return;
+  sending = true;
+  const batch = unsent;
+  unsent = {};
+  const reply = await fetch(account, { method: 'PUT', body: JSON.stringify(batch) }).catch(() => null);
+  sending = false;
+  if (reply?.ok) {
+    say('Notes saved to your account.');
+  } else {
+    unsent = { ...batch, ...unsent };
+    const why = reply && (await reply.json().catch(() => ({}))).error;
+    say(why ? `Notes not saved to your account: ${why}` : 'No connection. Notes are kept on this device and sent later.');
+  }
+  storeLocally();
+}
+let timer;
+window.addEventListener('online', send);
+document.addEventListener('visibilitychange', send);
+
+// Notes `value` under `key`; null forgets it.
+function note(key, value) {
+  if (value) marks[key] = value;
+  else delete marks[key];
+  if (account) {
+    unsent[key] = value;
+    clearTimeout(timer);
+    timer = setTimeout(send, 800);
+  }
+  if (!storeLocally() && !account) say('This browser does not keep notes. Export the pin list before you close the page.');
+}
+
+async function open(bytes, name, source, id = '') {
+  design = await readDesign(bytes).catch(() => {
+    throw new Error('That file could not be read as a harness (.tbh).');
+  });
+  connectors = design.connectors;
+  fileName = name.replace(/\.tbh$/i, '');
+  storageKey = `tbh-bench ${source}`;
+  marks = fromStorage(storageKey);
+  account = '';
+  const reply = id && (await fetch(`/api/bench/${id}`).catch(() => null));
+  if (reply?.ok) {
+    account = `/api/bench/${id}`;
+    const { notes } = await reply.json();
+    // Notes made before signing in are not lost, but what the account has comes first.
+    const early = Object.fromEntries(Object.entries(marks).filter(([key]) => !(key in notes)));
+    unsent = localStorage.getItem(`${storageKey} unsent`) === null ? early : fromStorage(`${storageKey} unsent`);
+    marks = { ...notes, ...unsent };
+    for (const key of Object.keys(marks)) if (marks[key] === null) delete marks[key];
+    storeLocally();
+    send();
+  } else if (id && reply?.status !== 401) {
+    unsent = fromStorage(`${storageKey} unsent`);
+    account = `/api/bench/${id}`; // no connection right now
+  }
+  $('name').textContent = fileName;
+  say(!connectors.length ? 'This harness has no connectors.'
+    : account ? 'Your notes are saved to your account.' : 'Your notes stay in this browser.');
+  $('start').hidden = true;
+  view('view');
+  draw();
+}
+
+const VIEWS = ['view', 'label-view', 'fuse-view', 'board-view'];
+const view = (shown) => VIEWS.forEach((id) => ($(id).hidden = id !== shown));
 
 function wireLine(wire) {
   const line = make('small');
@@ -86,9 +154,7 @@ function pinRow(connector, pin) {
   };
   const change = (part) => {
     const mark = { ...marks[key], ...part };
-    if (mark.plan || mark.done) marks[key] = mark;
-    else delete marks[key];
-    saveMarks();
+    note(key, mark.plan || mark.done ? { plan: mark.plan || '', done: !!mark.done } : null);
     show();
     progress();
   };
@@ -168,9 +234,90 @@ function drawLabels() {
   $('count').textContent = `${labels.length} labels.${cut ? ` ${cut} do not fit: make them bigger or the text smaller.` : ''}`;
 }
 
-function download(name, text) {
+// A number typed by a person: "7,5" too. 0 when there is none.
+const number = (text) => Math.max(0, Number(text.trim().replace(',', '.')) || 0);
+
+function circuitBox(wires, redo) {
+  const box = make('div', '', 'circuit');
+  const read = () => {
+    const values = wires.map((w) => marks[`wire ${w.id}`] || {});
+    return {
+      fuse: Math.max(0, ...values.map((v) => v.fuse || 0)),
+      loads: Object.fromEntries(wires.map((w, i) => [w.id, values[i].amps || 0])),
+    };
+  };
+  const names = [...new Set(wires.map((w) => w.name).filter(Boolean))];
+  box.append(make('b', names.slice(0, 3).join(', ') || 'Unnamed circuit'));
+  const amount = (title, value, change) => {
+    const label = make('label', title);
+    const input = make('input');
+    input.inputMode = 'decimal';
+    input.placeholder = 'amps';
+    input.value = value || '';
+    input.onchange = () => {
+      change(number(input.value));
+      redo();
+      tell();
+    };
+    label.append(input);
+    return label;
+  };
+  const store = (wire, part) => {
+    const next = { fuse: 0, amps: 0, ...marks[`wire ${wire.id}`], ...part };
+    note(`wire ${wire.id}`, next.fuse || next.amps ? next : null);
+  };
+  const now = read();
+  box.append(amount('Fuse for this circuit', now.fuse, (fuse) => wires.forEach((w) => store(w, { fuse }))));
+  const loads = make('div');
+  const addLoads = () => loads.append(...wires.map((w) =>
+    amount([w.circuitId, `${w.from} to ${w.to}`, w.color, w.size].filter(Boolean).join(', '), now.loads[w.id], (amps) => store(w, { amps }))));
+  if (wires.length <= 4 || Object.values(now.loads).some(Boolean)) addLoads();
+  else {
+    const more = make('button', `Enter amps for ${wires.length} wires`);
+    more.onclick = () => {
+      more.remove();
+      addLoads();
+    };
+    loads.append(more);
+  }
+  const warnings = make('p', '', 'warning');
+  const tell = () => {
+    const { fuse, loads: current } = read();
+    const found = checkCircuit(wires, fuse, current);
+    warnings.textContent = found.join('\n');
+    warnings.hidden = !found.length;
+  };
+  tell();
+  box.append(loads, warnings);
+  return box;
+}
+
+function warningsOf(wires) {
+  const values = wires.map((w) => marks[`wire ${w.id}`] || {});
+  return checkCircuit(wires, Math.max(0, ...values.map((v) => v.fuse || 0)), Object.fromEntries(wires.map((w, i) => [w.id, values[i].amps || 0])));
+}
+
+function drawFuses() {
+  const circuits = circuitsOf(design.wires);
+  const words = $('fuse-filter').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const count = () => {
+    const entered = circuits.filter((c) => c.some((w) => marks[`wire ${w.id}`]));
+    const warned = entered.filter((c) => warningsOf(c).length).length;
+    $('fuse-count').textContent = `${entered.length} of ${circuits.length} circuits filled in, ${warned} with warnings.`;
+  };
+  const shown = circuits.filter((wires) => {
+    if ($('fuse-warned').checked && !warningsOf(wires).length) return false;
+    const all = wires.flatMap((w) => [w.name, w.circuitId, w.color, w.size, w.from, w.to]).join(' ').toLowerCase();
+    return words.every((word) => all.includes(word));
+  });
+  $('circuits').replaceChildren(...shown.map((wires) => circuitBox(wires, count)));
+  if (!shown.length) $('circuits').textContent = 'No circuits match.';
+  count();
+}
+
+function download(name, data, type = 'text/csv') {
   const link = make('a');
-  link.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+  link.href = URL.createObjectURL(new Blob([data], { type }));
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
@@ -185,14 +332,21 @@ $('print').onclick = () => {
 $('csv').onclick = () => download(`${fileName}-pins.csv`, csv(pinRows(connectors, marks)));
 $('to-labels').onclick = () => {
   $('only').replaceChildren(new Option('All', ''), ...connectors.map((c) => new Option(c.label || 'Connector', c.id)));
-  $('view').hidden = true;
-  $('label-view').hidden = false;
+  view('label-view');
   drawLabels();
 };
-$('back').onclick = () => {
-  $('label-view').hidden = true;
-  $('view').hidden = false;
+$('to-fuses').onclick = () => {
+  view('fuse-view');
+  drawFuses();
 };
+$('fuse-filter').oninput = drawFuses;
+$('fuse-warned').onchange = drawFuses;
+$('to-board').onclick = () => {
+  if (!design.layout.segments.length) return say('Nothing is drawn on the Layout tab yet, so there is no board to print.');
+  view('board-view');
+  showBoard(design.layout, fileName, marks.board, (value) => note('board', value), download);
+};
+for (const back of document.querySelectorAll('.back')) back.onclick = () => view('view');
 for (const id of ['width', 'height', 'points', 'only', 'skip-removed']) $(id).onchange = drawLabels;
 $('print-labels').onclick = () => print();
 $('labels-csv').onclick = () => download(`${fileName}-labels.csv`, csv(labelRows(currentLabels())));
@@ -205,7 +359,7 @@ async function load(kind, id, name) {
   say('Loading...');
   const reply = await fetch(`/api/${kind}/${encodeURIComponent(id)}`);
   if (!reply.ok) throw new Error(reply.status === 401 ? 'Sign in in the designer first, then reload this page.' : 'That design was not found.');
-  await open(new Uint8Array(await reply.arrayBuffer()), name, `${kind} ${id}`);
+  await open(new Uint8Array(await reply.arrayBuffer()), name, `${kind} ${id}`, id);
 }
 
 guard(async () => {
