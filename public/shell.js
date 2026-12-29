@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The editor's menus, tools and tabs, drawn by the page from what the app says it has.
+import { makeEngine } from './engine.js';
+import { startInspector } from './inspector.js';
+import { startParts } from './parts.js';
+import { startPins } from './pins.js';
+import { icon as mark, say, el } from './kit.js';
+
 const $ = (id) => document.getElementById(id);
 const make = (tag, text = '') => {
   const node = document.createElement(tag);
@@ -78,50 +84,159 @@ export async function startShell(app) {
       return box;
     }));
   }
+  // Presses one of the app's menu actions by its name.
+  function pressNamed(name) {
+    const find = (items) => {
+      for (const item of items) {
+        if (item.items) {
+          const inside = find(item.items);
+          if (inside) return inside;
+        } else if (item.text === name) return item;
+      }
+      return null;
+    };
+    const item = find(state(true)?.menus.map((m) => ({ items: m.items })) || []);
+    if (item?.on) press(item.id);
+  }
+
+  const engine = makeEngine(app);
+  const pins = startPins($('pins'), engine);
+  let narrow = innerWidth <= 760;
+  let panel = !narrow; // the properties panel is out
+  let partsOpen = false;
+  let classic = false; // the app's own panel, for its rarer settings
+  const inspector = startInspector($('inspector'), engine, {
+    press: pressNamed,
+    editPins: (id) => pins.show(id),
+    classic: () => setClassic(true),
+    problems: drawProblems,
+  });
+  const parts = startParts($('parts'), engine, {
+    press: pressNamed,
+    name: () => app.tbhName(),
+    showWire(id) {
+      partsOpen = false;
+      app.tbhShowWire(id);
+      show();
+    },
+  });
+  function setClassic(on) {
+    classic = on;
+    app.tbhPanel('propertiesDock', on);
+    place();
+  }
+  function place() {
+    $('inspector').hidden = classic || !panel || partsOpen;
+    $('parts').hidden || partsOpen || parts.show(false);
+    if (partsOpen) parts.show(true);
+    $('classic-done').hidden = !classic || partsOpen;
+    $('properties').hidden = partsOpen || classic;
+    $('properties').setAttribute('aria-pressed', panel);
+    $('properties').querySelector('span').textContent = panel ? 'Close' : 'Properties';
+    $('properties').setAttribute('aria-label', panel ? 'Hide properties' : 'Show properties');
+    $('tools').hidden = partsOpen;
+  }
+  $('more').onclick = () => $('more').setAttribute('aria-expanded', $('top').classList.toggle('all'));
+  $('classic-done').onclick = () => setClassic(false);
+  $('properties').append(mark('go'), el('span', {}, 'Properties'));
+  $('properties').onclick = () => {
+    panel = !panel;
+    place();
+  };
+  addEventListener('resize', () => {
+    const now = innerWidth <= 760;
+    if (now === narrow) return;
+    narrow = now;
+    panel = !now;
+    place();
+  });
+
+  function drawProblems(list) {
+    $('problems').hidden = !list.length || partsOpen;
+    $('problems').replaceChildren(mark('warn'), `${list.length} to check`);
+    $('problems').onclick = () => ($('problem-list').hidden = !$('problem-list').hidden);
+    if (!list.length) $('problem-list').hidden = true;
+    $('problem-list').replaceChildren(el('ul', {}, list.map((p) => el('li', {}, el('button', { type: 'button', class: p.error ? 'error' : null, onclick: () => {
+      $('problem-list').hidden = true;
+      app.tbhShowProblem(p.kind, p.id);
+      show();
+    } }, p.text)))));
+  }
+  const [undo, redo] = ['undo', 'redo'].map((op) => el('button.quiet', { type: 'button', 'aria-label': op === 'undo' ? 'Undo' : 'Redo', onclick: () => engine.change({ op }) }, mark(op)));
+  $('history').append(undo, redo);
+  function follow() {
+    const now = inspector.data();
+    if (!now) return;
+    for (const [button, can, text, keys] of [[undo, now.undo, `Undo ${now.undoText}`, 'Ctrl+Z'], [redo, now.redo, `Redo ${now.redoText}`, 'Ctrl+Y']]) {
+      button.disabled = !can;
+      button.title = can ? `${text} (${keys})` : button.getAttribute('aria-label');
+    }
+    if (pins.open) pins.update(now);
+  }
+  addEventListener('tbhchange', () => setTimeout(() => (follow(), show())));
+
   let last = '';
+  let lastSaid = 'Ready';
   function show() {
     const now = state();
     if (!now) return;
-    const { name, saved } = { name: app.tbhName(), saved: !window.tbhUnsaved };
-    const text = JSON.stringify([now, name, saved]);
+    // Their parts page has been replaced by ours.
+    const bom = now.tabs.indexOf('BOM');
+    if (now.tab === bom && bom > 0) {
+      partsOpen = true;
+      app.tbhTab(0);
+      return show();
+    }
+    const name = app.tbhName();
+    document.body.classList.toggle('app-window', now.busy);
+    const text = JSON.stringify([now.tools, now.tabs, now.tab, name, window.tbhUnsaved, partsOpen]);
+    if (now.status !== lastSaid) {
+      lastSaid = now.status;
+      say(/^(Ready|\d+ .*selected.*|.*selected|Wire .*)?$/s.test(now.status) ? '' : now.status.replace('/tmp/web-files/', ''));
+    }
     if (text === last) return;
     last = text;
     $('project-name').textContent = name || 'Untitled harness';
-    $('project-state').textContent = saved ? '' : 'Unsaved changes';
+    $('project-state').textContent = window.tbhUnsaved ? 'Unsaved changes' : '';
     $('tabs').replaceChildren(...now.tabs.map((title, i) => {
-      const b = make('button', title === 'BOM' ? 'Parts and cut list' : title);
-      if (i === now.tab) b.setAttribute('aria-current', 'page');
+      const b = make('button', i === bom ? 'Parts' : title);
+      if (i === bom ? partsOpen : !partsOpen && i === now.tab) b.setAttribute('aria-current', 'page');
       b.onclick = () => {
-        app.tbhTab(i);
-        typeInDrawing();
+        partsOpen = i === bom;
+        if (!partsOpen) {
+          app.tbhTab(i);
+          typeInDrawing();
+        }
         show();
       };
       return b;
     }));
-    const parts = now.tabs[now.tab] === 'BOM';
-    $('tools').hidden = parts;
-    $('tools').replaceChildren(...now.tools.map((tool) => {
+    place();
+    $('tools').replaceChildren(...now.tools.filter((t, i, all) => !t.line || (i && i < all.length - 1)).map((tool) => {
       if (tool.line) return make('hr');
       const b = make('button');
-      b.append(icon(tool.text), tool.text.replace(/^Add /, ''));
+      b.append(icon(tool.text), el('span', {}, tool.text.replace(/^Add /, '')));
       b.title = tool.keys ? `${tool.text} (${tool.keys})` : tool.text;
       b.disabled = !tool.on;
       if (tool.checked !== undefined) b.setAttribute('aria-pressed', tool.checked);
       b.onclick = () => press(tool.id);
       return b;
     }));
-    $('said').textContent = now.status === 'Ready' ? '' : now.status.replace('/tmp/web-files/', '');
-    const count = /\d+/.exec(now.problemsDock.title)?.[0];
-    $('problems').textContent = count ? `${count} to check` : 'No problems';
-    $('problems').className = count ? 'some' : '';
-    for (const [id, dock] of [['problems', 'problemsDock'], ['properties', 'propertiesDock']]) {
-      $(id).setAttribute('aria-pressed', now[dock].shown);
-      $(id).onclick = () => {
-        app.tbhPanel(dock, !now[dock].shown);
-        show();
-      };
-    }
+    drawProblems(inspector.data()?.problems || []);
   }
+  // The app's keys work from the panels too, and typing there stays there.
+  document.addEventListener('keydown', (event) => {
+    if ($('screen').contains(event.target) || !(event.ctrlKey || event.metaKey) || document.querySelector('dialog[open]')) return;
+    const key = event.key.toLowerCase();
+    if (key === 's') document.querySelector('#account .main')?.click();
+    else if ((key === 'z' || key === 'y') && !event.target.isBusy?.() && event.target.type !== 'search') engine.change({ op: key === 'y' || event.shiftKey ? 'redo' : 'undo' });
+    else return;
+    event.preventDefault();
+  });
+  // After a click (not a key press) on a panel's button, keys go to the drawing again.
+  $('inspector').addEventListener('click', (event) => {
+    if (event.detail && event.target.closest('button') && $('pins').hidden && !document.querySelector('dialog[open]')) setTimeout(typeInDrawing);
+  });
   // The frames of the app's dialogs, in the page's colors.
   const frames = make('style', `.qt-window.has-border:not(.maximized) { border: 1px solid var(--line) !important; border-radius: 6px; overflow: hidden; }
     .title-bar, .qt-window.inactive .title-bar { background: var(--sheet) !important; color: var(--ink) !important; font: 600 16px Barlow !important; opacity: 1; }
@@ -131,11 +246,14 @@ export async function startShell(app) {
   if (root instanceof ShadowRoot) root.append(frames);
   // A press on the page closes a menu the app has open, as anywhere else.
   document.addEventListener('pointerdown', (event) => {
+    if (!$('problem-list').contains(event.target) && !$('problems').contains(event.target)) $('problem-list').hidden = true;
     if (!$('screen').contains(event.target)) app.tbhDismiss();
   }, true);
   drawMenus();
+  follow();
   show();
+  place();
   setInterval(show, 400);
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["shell.js"] = "8dd84d4";
+;if (globalThis.pageFiles) pageFiles.seen["shell.js"] = "b7dd33c";
