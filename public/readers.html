@@ -5,10 +5,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>Reader controls - Harness Designer (web app)</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="site.css">
 <style>
-  :root { color-scheme: light dark; }
-  body { margin: 0 auto; max-width: 50rem; padding: 12px; font: 16px/1.45 system-ui, sans-serif; overflow-wrap: anywhere; }
-  button, input { font: inherit; min-height: 40px; box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 50rem; padding: 12px; overflow-wrap: anywhere; }
+  button { background: var(--sheet); border: 1px solid var(--line); }
   input[type=number] { width: 6rem; }
   label { display: block; margin: 6px 0; }
   li { margin: 10px 0; }
@@ -21,6 +22,7 @@
 </style>
 </head>
 <body>
+<div class="bar noprint"><a class="brand" href="./"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M2 7h6c4 0 4 10 8 10h6" stroke="#d62728"/><path d="M2 12h20" stroke="currentColor"/><path d="M2 17h6c4 0 4-10 8-10h6" stroke="#1f5fd6"/></svg>Harness Designer</a><div data-theme-menu></div></div>
 <h1>Reader controls</h1>
 <p id="status" role="status">Loading...</p>
 <div id="all" hidden>

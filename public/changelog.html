@@ -5,9 +5,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>Changelog - Harness Designer (web app)</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="site.css">
 <style>
-  :root { color-scheme: light dark; }
-  body { max-width: 46rem; margin: 0 auto; padding: 1rem; font: 16px/1.5 system-ui, sans-serif;
+  body { max-width: 46rem; margin: 0 auto; padding: 1rem; line-height: 1.5;
          overflow-wrap: anywhere; }
   section { border-top: 2px solid #888; margin-top: 2rem; }
   li { margin: .4rem 0; }
@@ -15,6 +16,7 @@
 </style>
 </head>
 <body>
+<div class="bar noprint"><a class="brand" href="./"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M2 7h6c4 0 4 10 8 10h6" stroke="#d62728"/><path d="M2 12h20" stroke="currentColor"/><path d="M2 17h6c4 0 4-10 8-10h6" stroke="#1f5fd6"/></svg>Harness Designer</a><div data-theme-menu></div></div>
 <h1>Changelog</h1>
 <p><a href="#web">Web app additions</a> &middot; <a href="#original">Original app</a></p>
 <section id="web">
@@ -23,6 +25,14 @@
 Twisted Builds LLC.</p>
 <h2>2026-12-29</h2>
 <ul>
+<li><strong>New look:</strong> a home page with your projects, factory harnesses and shared projects, each with a picture drawn
+  from its own layout and wire colors. In the editor the menus, tools, tabs and Save are now part of the web page;
+  the drawing area and everything it does are still the original app.</li>
+<li><strong>Light and dark:</strong> pick Light, Dark or Match my device from the half-circle button at the top of every page. It is
+  remembered in this browser.</li>
+<li><strong>Phones:</strong> the editor's tools move to the bottom and Properties opens over the drawing. The bench view is still
+  the better page for a phone.</li>
+<li><strong>Fixed:</strong> some PDFs were refused by Import, and saving did not work while a right-click menu was open.</li>
 <li><strong>Import a file</strong> (was Import pin list) reads Excel, Word and WireViz files and pictures as well. A table with
   Connector columns brings in a whole harness: several connectors, the wires between them, splices and grounds.</li>
 <li><strong>Pins from a picture</strong> (Import pin list &gt; From a scan or picture): use your own AI by copy and paste, or

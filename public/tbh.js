@@ -99,7 +99,7 @@ export async function readDesign(bytes) {
         const connector = connectors.find((c) => c.id === node.refId);
         const shared = [node.refId, ...(node.sharedRefIds || node.sharedSpliceIds || [])];
         return {
-          id: node.id, type: node.type, x: node.position?.x || 0, y: node.position?.y || 0,
+          id: node.id, type: node.type, refs: shared.filter(Boolean), x: node.position?.x || 0, y: node.position?.y || 0,
           label: connector ? connector.label || '' : shared.map((id) => items.get(id)).filter(Boolean).join(' / '),
           pins: connector ? connector.pins.length : 0, partNumber: connector?.partNumber || '',
         };
