@@ -108,16 +108,18 @@
   </form>
 </dialog>
 <dialog id="pinlist">
-  <h3>Connector from a pin list</h3>
-  <p>Paste a table from a spreadsheet, web page or document, or choose a CSV, text or PDF file. It is
-     read here in your browser and not uploaded.</p>
+  <h3>Import pins or a wire list</h3>
+  <p>Paste a table, or choose a file: Excel, Word, CSV, text, PDF, a picture, or WireViz (.yml). It is read here in
+     your browser and not uploaded. With a Connector column you get several connectors; with To connector and To pin
+     columns, the wires between them too.</p>
   <p><button id="from-picture">From a scan or picture...</button></p>
   <form id="pinlist-form" method="dialog">
-    <label>Pin list <textarea name="text" rows="5" placeholder="1  Injector 1  RD/WS"></textarea></label>
-    <label>or a file <input name="file" type="file" accept=".csv,.tsv,.txt,.pdf"></label>
+    <label>Table <textarea name="text" rows="5" placeholder="1  Injector 1  RD/WS"></textarea></label>
+    <label>or a file <input name="file" type="file" accept=".xlsx,.docx,.csv,.tsv,.txt,.pdf,.yml,.yaml,image/*"></label>
+    <label id="sheets" hidden>Sheet or table <select name="sheet"></select></label>
     <label id="pages" hidden>PDF pages <input name="pages" value="1"></label>
-    <label>Connector name <input name="label" maxlength="100" placeholder="X60001"></label>
-    <label>Part number (optional) <input name="partNumber" maxlength="100"></label>
+    <label class="one-connector">Connector name <input name="label" maxlength="100" placeholder="X60001"></label>
+    <label class="one-connector">Part number (optional) <input name="partNumber" maxlength="100"></label>
     <p id="found" role="status"></p>
     <div id="preview"></div>
     <button value="add">Add to my design</button> <button value="" formnovalidate>Cancel</button>

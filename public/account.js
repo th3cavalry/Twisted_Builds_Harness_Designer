@@ -15,6 +15,8 @@ async function startAccount(app) {
   const commenting = document.querySelector('#comment');
   const lists = await import('./pinlist.js');
   const { setupReader } = await import('./readpage.js');
+  const { fromWireViz, isWholeHarness, toHarness } = await import('./wirelist.js');
+  const { officeTables } = await import('./office.js');
   const pinDialog = document.querySelector('#pinlist');
   const pinForm = document.querySelector('#pinlist-form');
   const found = document.querySelector('#found');
@@ -323,16 +325,32 @@ async function startAccount(app) {
   document.querySelector('#from-picture').onclick = (event) => {
     event.preventDefault();
     pinDialog.close();
-    report(openReader)();
+    report(() => openReader())();
   };
 
-  const fieldNames = { ignore: 'Leave out', pin: 'Pin', circuit: 'Circuit', color: 'Color', size: 'Size', notes: 'Notes' };
+  const fieldNames = { ignore: 'Leave out', pin: 'Pin', circuit: 'Circuit', color: 'Color', size: 'Size', notes: 'Notes',
+    connector: 'Connector', toConnector: 'To connector', toPin: 'To pin', length: 'Length' };
   function importPins() {
     let table = { rows: [], header: -1, columns: [] };
     let pdf = null;
     let latest = 0; // reads can finish out of order
+    let whole = null; // a whole harness, when that is what the table or file holds
+    let tables = []; // the sheets of an Excel file, or the tables of a Word file
+
+    function tellHarness() {
+      const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+      found.textContent = [
+        `${count(whole.connectors.length, 'connector')} and ${count(whole.wires.length, 'wire')} found. Check them against your source.`,
+        ...whole.warnings,
+      ].join('\n');
+    }
+    // Names and part numbers are asked for only when there is a single connector to name.
+    const single = (yes) => document.querySelectorAll('.one-connector').forEach((label) => (label.hidden = !yes));
 
     function tell(message) {
+      whole = !message && table.rows.length && isWholeHarness(table.columns) ? toHarness(table.rows, table.header, table.columns) : null;
+      single(!whole);
+      if (whole) return tellHarness();
       const { pins, warnings } = lists.toPins(table.rows, table.header, table.columns);
       found.textContent = message || (table.rows.length
         ? [`${pins.length} pins found. Check them against your source.`, ...warnings].join('\n')
@@ -366,21 +384,56 @@ async function startAccount(app) {
       if (mine === latest) draw(rows, pdf && !rows.length ? noText : '');
     }
     const fields = pinForm.elements;
+    const sheet = document.querySelector('#sheets');
+    fields.sheet.onchange = () => draw(tables[fields.sheet.value].rows);
     const pages = document.querySelector('#pages');
     const readPages = () => read(() => lists.pdfRows(pdf, lists.pageNumbers(fields.pages.value, pdf.numPages)));
 
     pinForm.reset();
     pages.hidden = true;
+    sheet.hidden = true;
     draw([]);
     fields.text.oninput = () => {
       pdf = null;
       pages.hidden = true;
+      sheet.hidden = true;
       read(async () => lists.splitRows(fields.text.value));
     };
     fields.file.onchange = report(async () => {
       const [file] = fields.file.files;
       if (!file) return;
+      pages.hidden = true;
+      sheet.hidden = true;
+      draw([]);
       const data = new Uint8Array(await file.arrayBuffer());
+      const starts = (...codes) => codes.every((c, i) => data[i] === c);
+      if (/^image\/(jpe?g|png|webp|gif|bmp|avif|hei[cf])$/.test(file.type)) { // not CAD drawings, which are "images" too
+        pinDialog.close();
+        return openReader(file);
+      }
+      if (/\.tbh$/i.test(file.name)) throw new Error('That is a harness file. Use File > Open, or Place > Insert Assembly > Insert from File to add it to this design.');
+      if (starts(0xd0, 0xcf, 0x11, 0xe0)) throw new Error('That is an old Excel or Word file. Save it as .xlsx, .docx or .csv and choose that.');
+      if (/\.ya?ml$/i.test(file.name)) {
+        const { load } = await import('./yaml/js-yaml.mjs');
+        let data2;
+        try {
+          data2 = load(new TextDecoder().decode(data));
+        } catch (e) {
+          throw new Error(`That file could not be read: ${e.reason || e.message}`);
+        }
+        whole = fromWireViz(data2);
+        single(false);
+        return tellHarness();
+      }
+      if (starts(0x50, 0x4b)) {
+        tables = await officeTables(data).catch(() => null);
+        if (!tables) throw new Error('Only Excel (.xlsx) and Word (.docx) files of that kind can be read.');
+        if (!tables.length) throw new Error('No tables in that file. If the table is a picture, use From a scan or picture.');
+        fields.sheet.replaceChildren(...tables.map((t, i) => new Option(`${t.name} (${t.rows.length} rows)`, i)));
+        sheet.hidden = tables.length < 2;
+        return draw(tables[0].rows);
+      }
+      if (data.slice(0, 1000).includes(0)) throw new Error('That kind of file cannot be read. Export it as a PDF, picture, Excel or CSV file and choose that.');
       const isPdf = data[0] === 0x25 && data[1] === 0x50; // "%P"
       pdf = isPdf ? await lists.openPdf(data) : null;
       pages.hidden = !isPdf;
@@ -394,6 +447,15 @@ async function startAccount(app) {
       if (event.submitter?.value !== 'add') return;
       event.preventDefault();
       report(async () => {
+        if (whole) {
+          if (whole.tooBig) throw new Error(whole.warnings.join('\n'));
+          if (!whole.connectors.length) throw new Error('No connectors found. Check what each column is.');
+          const { connectors, wires, splices, freeEnds } = whole;
+          const error = app.tbhAddConnectors(JSON.stringify({ connectors, wires, splices, freeEnds }));
+          if (error) throw new Error(error);
+          pinDialog.close();
+          return;
+        }
         const { pins } = lists.toPins(table.rows, table.header, table.columns);
         if (!pins.length) throw new Error('No pins found. Mark one column as Pin.');
         if (pins.length > lists.MAX_PINS) throw new Error(`A connector can have at most ${lists.MAX_PINS} pins.`);
@@ -418,7 +480,7 @@ async function startAccount(app) {
         await showList();
       }),
     );
-    browse.push(button('Import pin list', async () => importPins()));
+    browse.push(button('Import a file', async () => importPins()));
     if (!user) {
       bar.replaceChildren(
         ...browse,

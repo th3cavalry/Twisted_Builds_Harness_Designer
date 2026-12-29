@@ -62,7 +62,7 @@ export function checkCircuit(wires, fuse, loads) {
     const load = loads[wire.id] || 0;
     if (!fuse && !load) continue;
     const name = wire.circuitId || wire.name || 'A wire';
-    const size = tableSize(wire.gauge);
+    const size = wire.size ? tableSize(wire.gauge) : null; // no size: stored as 0, which is also a real size
     if (size === null) {
       found.push(`${name}: ${wire.size || 'no size set'}, ${wire.size ? 'thinner than the table covers' : 'so it cannot be compared'}.`);
       continue;

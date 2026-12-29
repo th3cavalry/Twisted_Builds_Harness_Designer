@@ -3,8 +3,14 @@
 
 const MAX_UNPACKED = 8_000_000; // bytes of one entry
 
-// One JSON entry of a .tbh file (a zip), or null if there is none. Throws on a damaged file.
+// One JSON entry of a .tbh file, or null if there is none. Throws on a damaged file.
 export async function readEntry(bytes, wanted) {
+  const text = await readText(bytes, wanted);
+  return text === null ? null : JSON.parse(text);
+}
+
+// One text entry of a zip, or null if there is none. Throws on a damaged file.
+export async function readText(bytes, wanted) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = bytes.length - 22;
   while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
@@ -28,7 +34,7 @@ export async function readEntry(bytes, wanted) {
         if (size > MAX_UNPACKED) throw new Error('too large');
         chunks.push(chunk);
       }
-      return JSON.parse(await new Blob(chunks).text());
+      return new Blob(chunks).text();
     }
     at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
   }

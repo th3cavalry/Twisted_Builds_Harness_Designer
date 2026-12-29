@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Turns a pasted or uploaded pin table into connector pins. Runs entirely in the browser.
 
-export const FIELDS = ['ignore', 'pin', 'circuit', 'color', 'size', 'notes'];
+export const FIELDS = ['ignore', 'connector', 'pin', 'toConnector', 'toPin', 'circuit', 'color', 'size', 'length', 'notes'];
 export const MAX_PINS = 999; // the app's limit per connector
 
 const HEADERS = {
-  pin: /^(pin|pins|pin ?(no|nr|number|#)\.?|cavity|cav\.?|terminal|position|pos\.?|#|no\.?)$/i,
+  connector: /^((from|source|start) ?(connector|conn\.?|component|device|plug|location|end)?|connector( (name|id|a|1))?|conn\.?|component|plug|stecker|end ?(a|1)|location a)$/i,
+  toPin: /^(to|dest\.?|destination|target|end) ?(pin|cavity|cav\.?|terminal|position|pos\.?)( ?(no|number|#)\.?)?$|^(pin|cavity|terminal|position) ?(b|2|to)$/i,
+  toConnector: /^(to|dest\.?|destination|target) ?(connector|conn\.?|component|device|plug|location)?$|^(connector|end) ?(b|2)$|^location b$/i,
+  length: /^(wire |cut )?(length|len\.?|l\u00e4nge)( ?[[(]?(mm|cm|m|in|inch|inches|ft|feet|")[\])]?)?$/i,
+  pin: /^((from|source|start) ?(pin|cavity|cav\.?|terminal|position|pos\.?)|(pin|cavity|terminal|position) ?(a|1|from)|pin|pins|pin ?(no|nr|number|#)\.?|cavity|cav\.?|terminal|position|pos\.?|#|no\.?)$/i,
   color: /^(wire )?(colou?rs?|farbe|col\.?)( code)?$/i,
   size: /^(wire )?(size|gauge|ga\.?|awg|mm.?|cross.?section|querschnitt)( \(?(awg|mm.?)\)?)?$/i,
   circuit: /^(circuit|signal|function|name|description|bezeichnung|designation|assignment|circuit (name|text|description)|signal (name|description)|pin (function|name|description))$/i,
-  notes: /^(notes?|remarks?|comments?|type|art|connection|anschluss|connected to|to|destination|measuring.*)$/i,
+  notes: /^(notes?|remarks?|comments?|type|art|connection|anschluss|connected to|measuring.*)$/i,
 };
 const COLOR = /^(bk|blk|br|brn|bn|bl|blu|bu|gn|grn|ge|gr|gy|gry|gra|or|org|og|pk|pnk|rs|rt|rd|red|sw|tn|tan|vi|vio|vt|ws|wh|wht|ye|yel|ylw|pu|ppl|black|brown|blue|green|gr[ae]y|orange|pink|purple|violet|white|yellow)([\/ -]+\w{2,6})*$/i;
 const SIZE = /^\d{1,2}([.,]\d{1,2})?( ?(awg|ga|mm.{0,2}))?$/i;
@@ -67,11 +71,19 @@ export function guessColumns(rows) {
   const columns = rows[0].map(() => 'ignore');
   const used = new Set();
   const set = (i, field) => {
+    // "From | Pin | To | Pin": the second pin column belongs to the other end.
+    if (field === 'pin' && used.has('pin') && used.has('toConnector')) field = 'toPin';
     if (field !== 'notes' && used.has(field)) field = 'notes';
     columns[i] = field;
     used.add(field);
   };
   if (header >= 0) rows[header].forEach((cell, i) => headerField(cell) && set(i, headerField(cell)));
+  // A pin list of one connector often has a "To" column in free text: that is a note.
+  if (used.has('toConnector') && !used.has('connector')) {
+    columns.forEach((field, i) => (columns[i] = field === 'toConnector' || field === 'toPin' ? 'notes' : field));
+    used.delete('toConnector');
+    used.delete('toPin');
+  }
   const values = (i) => body.map((row) => row[i]).filter(Boolean);
   const mostly = (i, test) => values(i).length > 0 && values(i).filter((v) => test.test(v)).length >= values(i).length * 0.8;
   const open = () => columns.map((c, i) => i).filter((i) => columns[i] === 'ignore' && values(i).length);

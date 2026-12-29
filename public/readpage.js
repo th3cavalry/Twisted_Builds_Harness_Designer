@@ -185,7 +185,9 @@ export function setupReader({ api, addToDesign, isModerator }) {
 
   $('picture-file').onchange = guard(async () => {
     const [file] = $('picture-file').files;
-    if (!file) return;
+    if (file) await useFile(file);
+  });
+  async function useFile(file) {
     say('');
     const start = new Uint8Array(await file.slice(0, 5).arrayBuffer());
     const isPdf = start[0] === 0x25 && start[1] === 0x50; // "%P"
@@ -202,7 +204,7 @@ export function setupReader({ api, addToDesign, isModerator }) {
       showSource(drawTo(bitmap, 0, 0, bitmap.width, bitmap.height, MAX_SIDE * 1.5));
     }
     chooseAi();
-  });
+  }
   $('picture-page-number').onchange = guard(async () => {
     const number = Math.min(pdf.numPages, Math.max(1, Math.round(Number($('picture-page-number').value) || 1)));
     showSource(await pdfPage(pdf, number));
@@ -558,7 +560,8 @@ export function setupReader({ api, addToDesign, isModerator }) {
   $('reader-close').onclick = () => dialog.close();
   dialog.onclose = () => clearTimeout(timer);
 
-  return async function open() {
+  // `file`: a picture already chosen elsewhere.
+  return async function open(file) {
     say('');
     $('moderator-link').hidden = !isModerator();
     if (!dialog.open) dialog.showModal();
@@ -576,8 +579,11 @@ export function setupReader({ api, addToDesign, isModerator }) {
     }
     if (work?.rows) {
       check(work.rows, work.model);
-      say('Your last reading, where you left it.');
+      say(file ? 'Finish or throw away this reading first, then choose the new picture.' : 'Your last reading, where you left it.');
     } else if (work) follow();
-    else step('choose');
+    else {
+      step('choose');
+      if (file) await guard(useFile)(file);
+    }
   };
 }
