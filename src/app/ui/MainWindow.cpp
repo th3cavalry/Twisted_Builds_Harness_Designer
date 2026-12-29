@@ -173,6 +173,9 @@ MainWindow::MainWindow(Theme *theme, QWidget *parent)
 
     connect(m_document, &Document::filePathChanged, this, &MainWindow::updateTitle);
     connect(m_document, &Document::modifiedChanged, this, &MainWindow::updateTitle);
+#ifdef Q_OS_WASM
+    connect(m_document->undoStack(), &QUndoStack::indexChanged, this, [this] { ++m_webRevision; });
+#endif
     HarnessModel *model = m_document->model();
     connect(model, &HarnessModel::harnessReset, this, &MainWindow::refreshProjectTree);
     connect(model, &HarnessModel::infoChanged, this, &MainWindow::refreshProjectTree);
@@ -1378,6 +1381,45 @@ bool MainWindow::openFile(const QString &path)
     return true;
 }
 
+#ifdef Q_OS_WASM
+QString MainWindow::webDesignName() const
+{
+    const QString path = m_document->filePath();
+    return path.isEmpty() ? m_document->model()->harness().info.name : QFileInfo(path).completeBaseName();
+}
+
+QByteArray MainWindow::webSnapshot(int *revision)
+{
+    const QString path = web::scratchPath(QStringLiteral("online-copy.tbh"));
+    QString error;
+    if (!m_document->writeCopy(path, &error))
+        return {};
+    *revision = m_webRevision;
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+void MainWindow::webMarkSaved(const QString &name, int revision)
+{
+    if (revision == m_webRevision)
+        m_document->markSaved(web::scratchPath(name + QLatin1Char('.') + io::kFileExtension));
+}
+
+void MainWindow::webOpen(const QString &name, const QByteArray &content)
+{
+    if (!maybeSave())
+        return;
+    const QString path = web::scratchPath(name + QLatin1Char('.') + io::kFileExtension);
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(content) != content.size()) {
+        QMessageBox::critical(this, tr("Open failed"), file.errorString());
+        return;
+    }
+    file.close();
+    openFile(path);
+}
+#endif
+
 void MainWindow::newFile()
 {
     if (maybeSave())
@@ -1733,7 +1775,8 @@ QString MainWindow::aboutText()
               "browser, and files are uploaded and downloaded. Please report web problems to its "
               "maintainer, not to Twisted Builds.</p>"
               "<p>Web version source: github.com/th3cavalry/Twisted_Builds_Harness_Designer (web branch)</p>"
-              "<p>Your designs stay in your browser; the app does not upload them.</p>"
+              "<p>Your designs stay in your browser unless you choose Save online, which stores a "
+              "copy on the web version's server.</p>"
               "<p>Licensed under the GNU General Public License v3 or later.</p>")
         .arg(QApplication::applicationDisplayName(), QApplication::applicationVersion());
 #else

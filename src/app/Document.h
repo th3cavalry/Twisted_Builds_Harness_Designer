@@ -39,6 +39,8 @@ public:
     void newHarness();
     bool open(const QString &path, QString *error);
     bool saveAs(const QString &path, QString *error);
+    // The current harness was stored somewhere else (the web build's online save).
+    void markSaved(const QString &path);
     // Opens an autosaved recovery file. The document takes `originalPath` (empty for a
     // never-saved harness) and stays modified until it is saved.
     bool openRecovered(const QString &recoveryPath, const QString &originalPath, QString *error);

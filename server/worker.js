@@ -216,7 +216,10 @@ async function handle(request, env) {
 
   const user = await currentUser(request, env);
   if (path === '/api/me' && request.method === 'GET')
-    return json({ user: user ? { name: user.name, provider: user.provider } : null });
+    return json({
+      user: user ? { name: user.name, provider: user.provider } : null,
+      providers: Object.keys(PROVIDERS).filter((p) => credentials(env, p)),
+    });
   if (!user) return fail(401, 'Sign in first.');
 
   if (path === '/api/logout' && request.method === 'POST') {

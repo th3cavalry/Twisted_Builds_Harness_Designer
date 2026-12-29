@@ -83,6 +83,14 @@ bool Document::saveAs(const QString &path, QString *error)
     return true;
 }
 
+void Document::markSaved(const QString &path)
+{
+    m_undoStack.setClean();
+    setFilePath(path);
+    setRecovered(false);
+    setCutMarksChanged(false);
+}
+
 void Document::setRecovered(bool recovered)
 {
     setFlag(m_recovered, recovered);

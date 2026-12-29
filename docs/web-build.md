@@ -16,5 +16,5 @@ Then shrink the .wasm (Cloudflare static files are limited to 25 MiB):
   wasm-opt -Oz --strip-debug --strip-producers --enable-bulk-memory --enable-sign-ext
     --enable-mutable-globals --enable-nontrapping-float-to-int in.wasm -o out.wasm
 
-The published folder holds web/index.html, LICENSE (as LICENSE.txt), qtloader.js,
+The published folder holds web/index.html, web/account.js, LICENSE (as LICENSE.txt), qtloader.js,
 twisted-harness-designer.js and the shrunk .wasm.

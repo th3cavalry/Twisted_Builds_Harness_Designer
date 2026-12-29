@@ -141,3 +141,7 @@ qt_add_translations(TARGETS tbh_app_lib
     TS_FILE_BASE twisted-harness-designer
     TS_FILE_DIR "${PROJECT_SOURCE_DIR}/translations"
     PLURALS_TS_FILE "${PROJECT_SOURCE_DIR}/translations/twisted-harness-designer_en.ts")
+
+if(EMSCRIPTEN)
+    target_sources(tbh_app_lib PRIVATE ui/WebBridge.h ui/WebBridge.cpp)
+endif()

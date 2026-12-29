@@ -44,6 +44,7 @@ async function signIn(provider) {
 const bad = await call('/auth/google/callback?code=c&state=x', { cookie: '__Host-state=google.y' });
 assert.equal(bad.headers.get('location'), '/?signin=failed', 'wrong state is rejected');
 assert.equal((await call('/api/designs')).status, 401);
+assert.deepEqual((await (await call('/api/me')).json()).providers, ['google', 'github']);
 
 const one = await signIn('google');
 person = 2;

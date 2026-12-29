@@ -2,6 +2,9 @@
 #include "Portable.h"
 #include "Translations.h"
 #include "ui/MainWindow.h"
+#ifdef Q_OS_WASM
+#include "ui/WebBridge.h"
+#endif
 #include "ui/theme/Theme.h"
 
 #include <QApplication>
@@ -51,6 +54,9 @@ int main(int argc, char *argv[])
     tbh::app::MainWindow window(&theme);
 #endif
     window.show();
+#ifdef Q_OS_WASM
+    tbh::app::web::installBridge(&window);
+#endif
     if (const QString warning = tbh::app::portable::fallbackWarning(portableSetup); !warning.isEmpty()) {
         QTimer::singleShot(0, &window, [&window, warning] {
             QMessageBox::warning(&window, QApplication::translate("main", "Portable Mode Is Off"), warning);

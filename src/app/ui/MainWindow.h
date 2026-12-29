@@ -61,6 +61,16 @@ public:
     // Opens without prompting (used for command-line arguments).
     bool openFile(const QString &path);
 
+#ifdef Q_OS_WASM
+    // For the web page's online saves (ui/WebBridge.cpp). The page does all the networking.
+    QString webDesignName() const;
+    // The harness as .tbh bytes; empty on failure. `revision` identifies what was copied.
+    QByteArray webSnapshot(int *revision);
+    // Marks the harness saved, unless it was edited after that snapshot.
+    void webMarkSaved(const QString &name, int revision);
+    void webOpen(const QString &name, const QByteArray &content);
+#endif
+
 protected:
     // Opens files the system hands to the app (double-clicking a .tbh file on macOS
     // sends a QFileOpenEvent instead of a command-line argument).
@@ -92,6 +102,9 @@ private:
     // Page size picked for printing (and last used), in landscape.
     // Offers to save unsaved changes. Returns false if the user cancels.
     bool maybeSave();
+#ifdef Q_OS_WASM
+    int m_webRevision = 0;
+#endif
 
     void addRecentFile(const QString &path);
     void rebuildRecentMenu();

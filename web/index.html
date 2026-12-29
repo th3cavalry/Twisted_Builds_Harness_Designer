@@ -12,11 +12,26 @@
   #status { position: absolute; top: 40%; width: 100%; text-align: center; font-size: 16px; }
   footer { padding: 5px 8px; text-align: center; background: #222; color: #eee; }
   footer a { color: #9cf; }
+  #account { display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: wrap;
+             padding: 4px 8px; background: #333; color: #eee; }
+  #account:empty { display: none; }
+  button, .button { font: inherit; padding: 3px 10px; border: 1px solid #777; border-radius: 4px;
+                    background: #444; color: #fff; cursor: pointer; text-decoration: none; }
+  dialog { min-width: min(420px, 90vw); max-height: 80vh; }
+  dialog button { background: #eee; color: #000; }
+  dialog li { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+  dialog li span { flex: 1; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
 <div id="status">Loading Twisted Builds Harness Designer (web app)...</div>
 <div id="screen"></div>
+<div id="account"></div>
+<dialog id="designs">
+  <h3>My designs</h3>
+  <ul id="list"></ul>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
 <footer>
   Harness Designer by
   <a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer" target="_blank" rel="noopener">Twisted Builds LLC</a>
@@ -27,6 +42,7 @@
 </footer>
 <script src="twisted-harness-designer.js"></script>
 <script src="qtloader.js"></script>
+<script src="account.js"></script>
 <script>
   const status = document.querySelector('#status');
   qtLoad({ qt: {
@@ -34,7 +50,7 @@
     onExit: () => { status.textContent = 'The app closed. Reload the page to start again.'; status.style.display = 'block'; },
     entryFunction: window.twisted_harness_designer_entry,
     containerElements: [document.querySelector('#screen')],
-  } }).catch(e => { console.error(e); status.textContent = 'The app could not start in this browser.'; });
+  } }).then(startAccount).catch(e => { console.error(e); status.textContent = 'The app could not start in this browser.'; });
 </script>
 </body>
 </html>
