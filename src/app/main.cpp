@@ -19,7 +19,11 @@ int main(int argc, char *argv[])
 #endif
     QApplication::setOrganizationName(QStringLiteral("Twisted Builds"));
     QApplication::setApplicationName(QStringLiteral("Harness Designer"));
+#ifdef Q_OS_WASM
+    QApplication::setApplicationDisplayName(QStringLiteral("Twisted Builds Harness Designer (web app)"));
+#else
     QApplication::setApplicationDisplayName(QStringLiteral("Twisted Builds Harness Designer"));
+#endif
     QApplication::setApplicationVersion(QStringLiteral(TBH_APP_VERSION));
     // Run from the USB stick (portable.ini or portable-data/ beside the program): before
     // anything reads the settings.

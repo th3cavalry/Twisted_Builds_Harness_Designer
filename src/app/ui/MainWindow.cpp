@@ -1722,6 +1722,18 @@ void MainWindow::applyViewSettings(PdfExportOptions &options)
 
 QString MainWindow::aboutText()
 {
+#ifdef Q_OS_WASM
+    return tr("<h3>%1 %2</h3>"
+              "<p>Original software by <b>Twisted Builds LLC</b>: "
+              "github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer</p>"
+              "<p>This is an unofficial web version that changes how the app is used: it runs in the "
+              "browser, and files are uploaded and downloaded. Please report web problems to its "
+              "maintainer, not to Twisted Builds.</p>"
+              "<p>Web version source: github.com/th3cavalry/Twisted_Builds_Harness_Designer (web branch)</p>"
+              "<p>Your designs stay in your browser; the app does not upload them.</p>"
+              "<p>Licensed under the GNU General Public License v3 or later.</p>")
+        .arg(QApplication::applicationDisplayName(), QApplication::applicationVersion());
+#else
     return tr("<h3>%1 %2</h3>"
            "<p>Free, open-source wiring harness design software.</p>"
            "<p>This application makes no network connections. Your designs never leave "
@@ -1729,6 +1741,7 @@ QString MainWindow::aboutText()
            "<p>Licensed under the GNU General Public License v3 or later.</p>")
                 .arg(QApplication::applicationDisplayName(), QApplication::applicationVersion())
             + portable::aboutText();
+#endif
 }
 
 } // namespace tbh::app

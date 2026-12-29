@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, height=device-height, user-scalable=0">
+<title>Twisted Builds Harness Designer (web app)</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 13px system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  #screen { flex: 1; min-height: 0; }
+  #status { position: absolute; top: 40%; width: 100%; text-align: center; font-size: 16px; }
+  footer { padding: 5px 8px; text-align: center; background: #222; color: #eee; }
+  footer a { color: #9cf; }
+</style>
+</head>
+<body>
+<div id="status">Loading Twisted Builds Harness Designer (web app)...</div>
+<div id="screen"></div>
+<footer>
+  Harness Designer by
+  <a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer" target="_blank" rel="noopener">Twisted Builds LLC</a>
+  &middot; unofficial web app &middot;
+  <a href="https://github.com/th3cavalry/Twisted_Builds_Harness_Designer/tree/web" target="_blank" rel="noopener">source</a>
+  &middot; <a href="LICENSE.txt" target="_blank">GPLv3</a>
+  &middot; built with <a href="https://github.com/qt/qtbase/tree/v6.8.3" target="_blank" rel="noopener">Qt 6.8.3</a>
+</footer>
+<script src="twisted-harness-designer.js"></script>
+<script src="qtloader.js"></script>
+<script>
+  const status = document.querySelector('#status');
+  qtLoad({ qt: {
+    onLoaded: () => { status.style.display = 'none'; },
+    onExit: () => { status.textContent = 'The app closed. Reload the page to start again.'; status.style.display = 'block'; },
+    entryFunction: window.twisted_harness_designer_entry,
+    containerElements: [document.querySelector('#screen')],
+  } }).catch(e => { console.error(e); status.textContent = 'The app could not start in this browser.'; });
+</script>
+</body>
+</html>
