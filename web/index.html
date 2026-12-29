@@ -112,6 +112,7 @@
   <a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer" target="_blank" rel="noopener">Twisted Builds LLC</a>
   &middot; unofficial web app &middot;
   <a href="https://github.com/th3cavalry/Twisted_Builds_Harness_Designer/tree/web" target="_blank" rel="noopener">source</a>
+  &middot; <a href="bench.html" target="_blank">bench view for phones</a>
   &middot; <a href="changelog.html" target="_blank">changelog</a>
   &middot; <a href="LICENSE.txt" target="_blank">GPLv3</a>
   &middot; built with <a href="https://github.com/qt/qtbase/tree/v6.8.3" target="_blank" rel="noopener">Qt 6.8.3</a>
@@ -121,12 +122,13 @@
 <script src="account.js"></script>
 <script>
   const status = document.querySelector('#status');
-  qtLoad({ qt: {
+  // The app's own files are read first, so that they are in place when it starts.
+  import('./keepfiles.js').then((keep) => keep.openKept()).then((restore) => qtLoad({ preRun: [restore], qt: {
     onLoaded: () => { status.style.display = 'none'; },
     onExit: () => { status.textContent = 'The app closed. Reload the page to start again.'; status.style.display = 'block'; },
     entryFunction: window.twisted_harness_designer_entry,
     containerElements: [document.querySelector('#screen')],
-  } }).then(startAccount).catch(e => { console.error(e); status.textContent = 'The app could not start in this browser.'; });
+  } })).then(startAccount).catch(e => { console.error(e); status.textContent = 'The app could not start in this browser.'; });
 </script>
 </body>
 </html>

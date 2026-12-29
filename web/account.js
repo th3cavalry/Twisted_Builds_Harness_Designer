@@ -107,6 +107,21 @@ async function startAccount(app) {
       alert('Sent. It is listed under Factory harnesses once the moderator approves it.');
     });
 
+  // Pins, checklist and wire labels on a light page, for a phone.
+  const bench = (list, id, name) => window.open(`bench.html?${list}=${id}&name=${encodeURIComponent(name)}`, '_blank', 'noopener');
+
+  async function showHistory(design) {
+    const { versions } = await (await api(`/api/designs/${design.id}/versions`)).json();
+    const rows = versions.map((v) =>
+      row(
+        `Saved ${new Date(v.updated * 1000).toLocaleString()} (${Math.ceil(v.size / 1024)} KB)`,
+        button('Open', () => download(`/api/designs/${design.id}/versions/${v.id}`, design.name)),
+      ),
+    );
+    show(`Earlier saves: ${design.name}`, false, rows, 'No earlier saves yet. The last 10 are kept.');
+    list.prepend(button('Back', showDesigns));
+  }
+
   async function showDesigns() {
     const { designs } = await (await api('/api/designs')).json();
     const states = {
@@ -121,6 +136,8 @@ async function startAccount(app) {
       return row(
         lines.join('\n'),
         button('Open', () => download(`/api/designs/${d.id}`, d.name)),
+        button('Bench view', async () => bench('designs', d.id, d.name)),
+        button('History', () => showHistory(d)),
         button(d.shared ? 'Edit sharing' : 'Share', async () => askToShare(d)),
         ...(d.shared
           ? [button('Make private', async () => {
@@ -202,7 +219,10 @@ async function startAccount(app) {
         d.description,
         d.reports ? `Reports: ${d.reports} (see Comments)` : '',
       ];
-      const actions = [button('Open', () => download(path, d.name))];
+      const actions = [
+        button('Open', () => download(path, d.name)),
+        button('Bench view', async () => bench(kind, d.id, d.name)),
+      ];
       if (pending) {
         actions.push(
           act('Approve', 'approve', `Approve "${d.name}" and list it for everyone?`),

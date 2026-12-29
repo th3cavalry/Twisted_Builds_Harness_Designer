@@ -28,6 +28,7 @@ Design wiring harnesses in your browser, share them, and fork other people's.
 - **Factory harnesses:** reviewed templates of harnesses as the factory built them, with "Matches my
   car" and "Found an error" votes and comments down to the pin.
 - **Find a connector** by part number, make, model, chassis or engine.
+- **Bench view** for phones: pins, wire colors, a depinning checklist and printable wire labels.
 - **Import a pin list** from a pasted table, CSV or PDF.
 
 Pinouts here come from other users. Check them against your own car before you cut or power anything.

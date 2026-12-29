@@ -16,7 +16,7 @@ Then shrink the .wasm (Cloudflare static files are limited to 25 MiB):
   wasm-opt -Oz --strip-debug --strip-producers --enable-bulk-memory --enable-sign-ext
     --enable-mutable-globals --enable-nontrapping-float-to-int in.wasm -o out.wasm
 
-The published folder holds web/index.html, web/account.js, web/pinlist.js, changelog.html (written by
+The published folder holds web/*.html, web/*.js, server/tbh.js (also beside worker.js), web/pinlist.js, changelog.html (written by
 `web/make-changelog.py`; add web changes to web/CHANGELOG.md), LICENSE (as LICENSE.txt), qtloader.js,
 twisted-harness-designer.js and the shrunk .wasm.
 
@@ -43,3 +43,6 @@ folder. Page tests: `node web/test.mjs`.
   git switch web && git merge FETCH_HEAD
 Then rebuild, run all the tests and publish. The fork's front page is .github/README.md, which GitHub
 shows instead of README.md, so the original's README merges without conflicts.
+
+web/keepfiles.js keeps the app's data folder in IndexedDB. web/bench.html is the phone page; it reads
+.tbh files itself (server/tbh.js) and never loads the app.

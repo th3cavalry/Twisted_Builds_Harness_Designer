@@ -209,6 +209,26 @@ for (const broken of [new Uint8Array([0x50, 0x4b, 3, 4, 9]), tbh({ 'connectors.j
   assert.equal(await status(`/api/designs/${odd.id}/factory`, one, 'POST', oem), 400);
 }
 
+// Earlier saves: the last ten, for the owner only.
+const { id: kept } = await (await call('/api/designs?name=Kept', { method: 'PUT', cookie: one, body: zip })).json();
+const saves = [];
+for (let n = 0; n < 12; n++) {
+  saves.push(tbh({ 'connectors.json': [{ ...dde, label: `N${n}` }] }));
+  await call('/api/designs?name=Kept', { method: 'PUT', cookie: one, body: saves[n] });
+}
+const history = (await (await call(`/api/designs/${kept}/versions`, { cookie: one })).json()).versions;
+assert.equal(history.length, 10);
+assert.deepEqual(await bytes(`/api/designs/${kept}/versions/${history[0].id}`, one), [...saves[10]]);
+assert.deepEqual(await bytes(`/api/designs/${kept}/versions/${history[9].id}`, one), [...saves[1]]);
+assert.equal((await call(`/api/designs/${kept}/versions`, { cookie: two })).status, 404);
+assert.equal((await call(`/api/designs/${kept}/versions/${history[0].id}`, { cookie: two })).status, 404);
+// Over the storage limit the oldest go first (29 designs of 1.4 MB leave no room).
+const big = new Uint8Array(1_400_000);
+big.set(zip);
+for (let n = 0; n < 28; n++) await call(`/api/designs?name=Big${n}`, { method: 'PUT', cookie: one, body: big });
+await call('/api/designs?name=Big0', { method: 'PUT', cookie: one, body: big });
+assert.equal((await (await call(`/api/designs/${kept}/versions`, { cookie: one })).json()).versions.length, 0);
+
 // Leave a template and a vote behind for the account deletion below.
 const again = await (await put(one, zip)).json();
 await send(`/api/designs/${again.id}/factory`, one, 'POST', oem);
@@ -220,5 +240,5 @@ assert.equal((await call('/api/designs', { cookie: two })).status, 401);
 assert.equal((await call('/api/account', { method: 'DELETE', cookie: one })).status, 200);
 assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM designs WHERE user_id = (SELECT id FROM users WHERE provider = \'google\')').get().n, 0);
 assert.equal((await call('/api/designs', { cookie: one })).status, 401);
-for (const table of ['factory', 'comments', 'votes', 'factory_connectors']) assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0, table);
+for (const table of ['factory', 'comments', 'votes', 'factory_connectors', 'versions']) assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0, table);
 console.log('all server tests passed');

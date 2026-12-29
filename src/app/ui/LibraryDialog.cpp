@@ -5,6 +5,7 @@
 #include "io/PartsCsv.h"
 #include "ui/LibraryPartsPages.h"
 #include "ui/TableColumns.h"
+#include "ui/WebFiles.h"
 
 #include <QComboBox>
 #include <QCoreApplication>
@@ -304,11 +305,19 @@ bool LibraryDialog::importPartsCsv(const QByteArray &data, QString *summary)
 
 void LibraryDialog::importPartsCsvFile()
 {
+    const QString filter = tr("CSV files (*.csv);;All files (*)");
+#ifdef Q_OS_WASM
+    web::upload(this, filter, [this](const QString &path) { readPartsCsvFile(path); });
+#else
     const QString path = QFileDialog::getOpenFileName(
-        this, tr("Import Parts CSV"), QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation),
-        tr("CSV files (*.csv);;All files (*)"));
-    if (path.isEmpty())
-        return;
+        this, tr("Import Parts CSV"), QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation), filter);
+    if (!path.isEmpty())
+        readPartsCsvFile(path);
+#endif
+}
+
+void LibraryDialog::readPartsCsvFile(const QString &path)
+{
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
         QMessageBox::warning(this, tr("Import Parts CSV"),
@@ -324,17 +333,26 @@ void LibraryDialog::importPartsCsvFile()
 
 void LibraryDialog::saveCsvTemplate()
 {
+#ifdef Q_OS_WASM
+    const QString path = web::scratchPath(tr("parts-template.csv"));
+#else
     const QString path = QFileDialog::getSaveFileName(
         this, tr("Save CSV Template"),
         QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath(tr("parts-template.csv")),
         tr("CSV files (*.csv)"));
+#endif
     if (path.isEmpty())
         return;
     QSaveFile file(path);
     const QByteArray data = io::partsCsvTemplate();
-    if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit())
+    if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit()) {
         QMessageBox::warning(this, tr("Save CSV Template"),
                              tr("Could not save %1: %2").arg(QDir::toNativeSeparators(path), file.errorString()));
+        return;
+    }
+#ifdef Q_OS_WASM
+    web::download(path);
+#endif
 }
 
 void LibraryDialog::loadTypes()

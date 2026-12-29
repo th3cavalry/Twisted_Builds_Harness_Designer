@@ -95,3 +95,12 @@ CREATE TABLE IF NOT EXISTS factory_connectors (
   pins TEXT NOT NULL, -- JSON: [{label, circuit, wires, notes}]
   PRIMARY KEY (factory_id, position)
 );
+-- Earlier saves of a design. Only its owner sees them.
+CREATE TABLE IF NOT EXISTS versions (
+  id TEXT PRIMARY KEY,
+  design_id TEXT NOT NULL,
+  data BLOB NOT NULL,
+  size INTEGER NOT NULL,
+  updated INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS versions_design ON versions (design_id);

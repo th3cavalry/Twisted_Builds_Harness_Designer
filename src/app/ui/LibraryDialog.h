@@ -57,6 +57,7 @@ public:
 
 private:
     void importPartsCsvFile();
+    void readPartsCsvFile(const QString &path);
     void saveCsvTemplate();
     void loadTypes();
     void showType(int index);

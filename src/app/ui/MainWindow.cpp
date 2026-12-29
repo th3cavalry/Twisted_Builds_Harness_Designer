@@ -1452,18 +1452,7 @@ void MainWindow::openWithDialog()
     if (!maybeSave())
         return;
 #ifdef Q_OS_WASM
-    QFileDialog::getOpenFileContent(fileFilter(), [this](const QString &name, const QByteArray &content) {
-        if (name.isEmpty())
-            return;
-        const QString path = web::scratchPath(name);
-        QFile file(path);
-        if (!file.open(QIODevice::WriteOnly) || file.write(content) != content.size()) {
-            QMessageBox::critical(this, tr("Open failed"), file.errorString());
-            return;
-        }
-        file.close();
-        openFile(path);
-    });
+    web::upload(this, fileFilter(), [this](const QString &path) { openFile(path); });
 #else
     const QString path = QFileDialog::getOpenFileName(this, tr("Open harness"), {}, fileFilter());
     if (!path.isEmpty())

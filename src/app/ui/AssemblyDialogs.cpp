@@ -2,6 +2,7 @@
 #include "ui/AssemblyDialogs.h"
 
 #include "ui/properties/PremadeIncludesEditor.h"
+#include "ui/WebFiles.h"
 
 #include "model/Assembly.h"
 #include "model/Queries.h"
@@ -215,10 +216,14 @@ InsertAssemblyDialog::InsertAssemblyDialog(std::vector<libraryStore::AssemblyFil
     connect(m_table, &QTableWidget::cellDoubleClicked, this, [this](int row) { chooseRow(row); });
     connect(m_insert, &QPushButton::clicked, this, [this] { chooseRow(m_table->currentRow()); });
     connect(fromFile, &QPushButton::clicked, this, [this] {
-        const QString path = QFileDialog::getOpenFileName(this, tr("Insert from File"), QString(),
-                                                          tr("Harness files (*.tbh)"));
+        const QString filter = tr("Harness files (*.tbh)");
+#ifdef Q_OS_WASM
+        web::upload(this, filter, [this](const QString &path) { chooseFile(path); });
+#else
+        const QString path = QFileDialog::getOpenFileName(this, tr("Insert from File"), QString(), filter);
         if (!path.isEmpty())
             chooseFile(path);
+#endif
     });
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
     auto *buttons = new QHBoxLayout;

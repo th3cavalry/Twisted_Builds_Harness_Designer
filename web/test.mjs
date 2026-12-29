@@ -46,4 +46,13 @@ assert.deepEqual(
   [['DDE plug', '', ''], ['1', 'Injector 1', 'RD'], ['2', 'Ground', ''], ['3', '', 'BL']],
 );
 assert.deepEqual(pageNumbers('2-4, 9, x', 5), [2, 3, 4]);
+// Bench page lists.
+const { csv, labelsOf, labelLines, pinRows } = await import(`data:text/javascript,${encodeURIComponent(readFileSync(new URL('./benchlist.js', import.meta.url), 'utf8'))}`);
+const w1 = { circuitId: 'C001', name: '+12V', color: 'RED', size: '18 AWG', to: 'S1' };
+const j1 = { id: 'a', label: 'J1', pins: [{ id: '1', label: 'A1', circuit: 'x', notes: '', wires: [w1] }, { id: '2', label: 'A2', circuit: '', notes: '', wires: [] }] };
+assert.deepEqual(labelsOf([j1]).map(labelLines), [['C001 +12V', 'J1 : A1 \u2192 S1', 'RED 18 AWG']]);
+assert.equal(labelsOf([j1], { skip: (key) => key === 'a 1' }).length, 0);
+assert.equal(labelsOf([j1], { only: 'b' }).length, 0);
+assert.deepEqual(pinRows([j1], { 'a 1': { plan: 'keep', done: true } })[1], ['J1', 'A1', 'x', 'RED', '18 AWG', 'S1', 'keep', 'yes', '']);
+assert.equal(csv([['+12V', '=1+1', 'a"b,c', '-cmd|x']]), '\uFEFF+12V,\'=1+1,"a""b,c",\'-cmd|x\r\n');
 console.log('all page tests passed');

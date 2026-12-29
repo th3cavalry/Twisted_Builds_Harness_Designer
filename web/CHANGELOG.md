@@ -1,5 +1,12 @@
 ## 2026-12-29
 
+- **Bench view:** a light page for phones with each connector's pins and wire colors, a checklist to plan
+  a depin (Keep, Extend, Remove, done), and wire labels to print or export for a label printer.
+- **Earlier saves:** the last 10 online saves of a design are kept, under My designs > History.
+- **Fixed:** the parts library, saved assemblies and recovery of unsaved work were lost when the page was
+  reloaded. They are now kept in the browser.
+- **Fixed:** importing parts from CSV, the title block logo and Insert from File did not work in the browser,
+  and cancelling a save could mark the design as saved.
 - **Find a connector:** search the connectors of approved factory harnesses by part number, make, model,
   chassis or engine, see their pins, and add one to the open design.
 - **Import a pin list:** turn a pasted table, CSV or PDF with selectable text into a connector. The file

@@ -4,9 +4,11 @@
 
 #include "ui/LibraryFoldersBox.h"
 
+#include "Portable.h"
 #include "Preferences.h"
 #include "ui/TextSizeCombo.h"
 #include "ui/UnitsCombo.h"
+#include "ui/WebFiles.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -132,10 +134,22 @@ PreferencesDialog::PreferencesDialog(QWidget *parent, const Library *library)
                           "block, scaled to fit 0.5 in tall."));
     auto *browse = new QPushButton(tr("&Browse..."), this);
     connect(browse, &QPushButton::clicked, this, [this] {
-        const QString path = QFileDialog::getOpenFileName(this, tr("Title Block Logo"), m_logo->text(),
-                                                          tr("Images (*.png *.jpg *.jpeg)"));
+        const QString filter = tr("Images (*.png *.jpg *.jpeg)");
+#ifdef Q_OS_WASM
+        // The uploaded copy goes in the data folder, which the browser keeps.
+        web::upload(this, filter, [this](const QString &path) {
+            const QString kept = portable::dataLocation() + QStringLiteral("/logo-")
+                                 + QFileInfo(path).fileName();
+            QDir().mkpath(portable::dataLocation());
+            QFile::remove(kept);
+            if (QFile::copy(path, kept))
+                m_logo->setText(kept);
+        });
+#else
+        const QString path = QFileDialog::getOpenFileName(this, tr("Title Block Logo"), m_logo->text(), filter);
         if (!path.isEmpty())
             m_logo->setText(path);
+#endif
     });
     auto *clear = new QPushButton(tr("Clea&r"), this);
     connect(clear, &QPushButton::clicked, m_logo, &QLineEdit::clear);
@@ -236,6 +250,9 @@ PreferencesDialog::PreferencesDialog(QWidget *parent, const Library *library)
     auto *librariesLayout = new QVBoxLayout;
     librariesLayout->addWidget(m_libraries);
     page(librariesLayout, nullptr, tr("Parts Libraries"));
+#ifdef Q_OS_WASM
+    tabs->removeTab(tabs->count() - 1); // a browser page cannot read folders
+#endif
     layout->addWidget(tabs, 1);
     layout->addWidget(buttons);
 }
