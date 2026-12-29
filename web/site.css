@@ -1,0 +1,105 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+@font-face { font-family: Barlow; font-weight: 400; src: url(fonts/barlow-latin-400-normal.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Barlow; font-weight: 500; src: url(fonts/barlow-latin-500-normal.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Barlow; font-weight: 600; src: url(fonts/barlow-latin-600-normal.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 600; src: url(fonts/barlow-semi-condensed-latin-600-normal.woff2) format('woff2'); font-display: swap; }
+/* The accents are the app's own wire colors: BLU for actions, RED and YEL for trouble. */
+:root {
+  color-scheme: light dark;
+  --bench: light-dark(#e6eaed, #1b1f23); --sheet: light-dark(#ffffff, #24292e); --soft: light-dark(#eef1f3, #2f353b);
+  --line: light-dark(#d5dadf, #3b4148); --ink: light-dark(#20262b, #e6eaed); --quiet: light-dark(#58626b, #a3adb6);
+  --blue: light-dark(#1f5fd6, #7aa7f7); --action: #1f5fd6;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bench); color: var(--ink); font: 16px/1.45 Barlow, system-ui, sans-serif; }
+h1, h2, h3 { font-family: 'Barlow Semi Condensed', Barlow, sans-serif; font-weight: 600; line-height: 1.1; text-wrap: balance; }
+a { color: var(--blue); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+button, .button, summary { font: 500 15px/1 Barlow, system-ui, sans-serif; }
+button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 14px; border: 0; border-radius: 4px;
+  background: var(--soft); color: var(--ink); cursor: pointer; text-decoration: none; }
+button:hover, .button:hover { background: var(--line); }
+button.main, .button.main { background: var(--action); color: #fff; }
+button.main:hover, .button.main:hover { background: #174cb0; }
+[hidden] { display: none !important; }
+
+.brand { display: flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; font: 600 19px/1 'Barlow Semi Condensed', sans-serif; }
+.brand svg { fill: none; stroke-width: 3; stroke-linecap: round; }
+.menu { position: relative; }
+.menu summary { list-style: none; cursor: pointer; padding: 11px 12px; border-radius: 4px; white-space: nowrap; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu summary:hover, .menu[open] summary { background: var(--soft); }
+.menu > div { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 210px; padding: 6px; background: var(--sheet);
+  border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px #0003; }
+.menu > div button { width: 100%; justify-content: flex-start; background: none; font-weight: 400; }
+.menu > div button:hover { background: var(--soft); }
+
+/* Editor */
+.editor { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+#top { display: flex; align-items: center; gap: 14px; padding: 7px 12px; background: var(--sheet); }
+#project { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+#project strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 34ch; }
+#project-state { color: var(--quiet); font-size: 13px; }
+#tabs { display: flex; margin: 0 auto; background: var(--soft); border-radius: 6px; padding: 3px; }
+#tabs button { background: none; min-height: 32px; }
+#tabs button[aria-current=page] { background: var(--sheet); box-shadow: 0 1px 2px #0003; }
+#account { display: flex; align-items: center; gap: 6px; }
+#menus { display: flex; gap: 2px; padding: 0 8px 5px; background: var(--sheet); border-bottom: 1px solid var(--line); }
+#menus .menu summary { padding: 7px 9px; font-weight: 400; color: var(--quiet); }
+#menus .menu > div { left: 0; right: auto; min-width: 270px; max-height: 75vh; overflow: auto; }
+#menus hr { border: 0; border-top: 1px solid var(--line); margin: 5px 0; }
+#menus .menu div button { min-height: 32px; justify-content: space-between; gap: 20px; }
+#menus kbd { font: 13px Barlow; color: var(--quiet); }
+#menus button:disabled, #tools button:disabled { opacity: .4; cursor: default; }
+#menus .menu div button { padding-left: 30px; position: relative; }
+#menus button[aria-checked=true]::before { content: '\2713'; position: absolute; left: 10px; }
+#menus h4 { margin: 8px 14px 2px 10px; font: 500 13px Barlow; color: var(--quiet); }
+.editor main { flex: 1; min-height: 0; display: flex; }
+#tools { display: flex; flex-direction: column; gap: 3px; padding: 8px 6px; width: 92px; background: var(--sheet); border-right: 1px solid var(--line); overflow-y: auto; }
+#tools button { flex-direction: column; gap: 5px; min-height: 58px; padding: 7px 2px; background: none; font: 500 12.5px/1.1 Barlow; text-align: center; }
+#tools button:hover:not(:disabled) { background: var(--soft); }
+#tools button[aria-pressed=true] { background: light-dark(#dfe9fb, #22375c); color: var(--blue); }
+#tools svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#tools hr { width: 60%; border: 0; border-top: 1px solid var(--line); margin: 4px auto; }
+#stage { position: relative; flex: 1; min-width: 0; }
+#screen { position: absolute; inset: 0; }
+#stage #status { position: absolute; inset: 40% 0 auto; text-align: center; color: var(--quiet); }
+#bottom { display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: var(--sheet); border-top: 1px solid var(--line); }
+#bottom span { flex: 1; color: var(--quiet); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#bottom button { min-height: 30px; font-size: 14px; background: none; }
+#bottom button[aria-pressed=true] { background: var(--soft); }
+#problems.some { color: light-dark(#a35400, #f2b84b); }
+@media (max-width: 760px) {
+  #top { flex-wrap: wrap; gap: 8px; } #tabs { order: 5; margin: 0; width: 100%; } #tabs button { flex: 1; } #account { margin-left: auto; }
+  .editor main { flex-direction: column-reverse; } #tools { flex-direction: row; width: auto; border: 0; border-top: 1px solid var(--line); overflow-x: auto; }
+  #tools button { min-width: 74px; } #tools hr { display: none; } #menus { overflow-x: auto; }
+}
+
+/* Home and library pages */
+.page { max-width: 1160px; margin: 0 auto; padding: 0 20px 60px; }
+.bar { display: flex; align-items: center; gap: 8px; padding: 14px 0; }
+.bar nav { display: flex; gap: 4px; margin-left: 18px; flex: 1; }
+.bar nav a { color: var(--ink); text-decoration: none; padding: 9px 10px; border-radius: 4px; font-weight: 500; }
+.bar nav a:hover { background: var(--line); }
+.hero { background: var(--sheet); border-radius: 10px; overflow: hidden; }
+.hero .picture { height: min(46vh, 430px); }
+.hero .words { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px 40px; padding: 8px 32px 30px; }
+.hero h1 { font-size: clamp(2.1rem, 5vw, 3.4rem); margin: 0 0 10px; max-width: 17ch; letter-spacing: -.01em; }
+.hero p { margin: 0; max-width: 52ch; color: var(--quiet); font-size: 18px; }
+.go { display: flex; flex-wrap: wrap; gap: 8px; }
+.go .button { min-height: 46px; padding: 0 20px; font-size: 17px; }
+.picture { display: block; width: 100%; }
+section.shelf { margin-top: 38px; }
+.shelf header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 12px; }
+.shelf h2 { margin: 0; font-size: 26px; flex: 1; }
+.shelf input { font: inherit; min-height: 40px; padding: 0 12px; width: min(320px, 50vw); border: 1px solid var(--line); border-radius: 4px; background: var(--sheet); color: var(--ink); }
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 22px 20px; margin: 0; padding: 0; list-style: none; }
+.list a.open { display: block; color: inherit; text-decoration: none; }
+.list .picture { height: 170px; background: var(--sheet); border-radius: 6px; }
+.list a.open:hover .picture { outline: 2px solid var(--blue); }
+.list strong { display: block; margin-top: 9px; font-weight: 600; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
+.list small { display: block; color: var(--quiet); font-size: 14.5px; }
+.list .more { font-size: 14.5px; display: flex; gap: 14px; margin-top: 2px; }
+.empty { background: var(--sheet); border-radius: 6px; padding: 24px; margin: 0; color: var(--quiet); }
+.credit { margin-top: 56px; color: var(--quiet); font-size: 15px; max-width: 75ch; }
+@media (max-width: 640px) { .bar nav { display: none; } .bar > :last-child { margin-left: auto; } .hero .words { padding: 6px 20px 24px; } .hero .picture { height: 34vh; } }

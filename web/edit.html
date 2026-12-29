@@ -1,0 +1,225 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Editor - Harness Designer (web app)</title>
+<link rel="stylesheet" href="site.css">
+<style>
+  dialog { box-sizing: border-box; width: min(640px, 94vw); max-height: 85vh; }
+  dialog button { background: #eee; color: #000; }
+  dialog ul { padding: 0; }
+  dialog li { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0; border-top: 1px solid #ccc; }
+  dialog li span { flex: 1 0 100%; overflow-wrap: anywhere; white-space: pre-line; }
+  dialog button:disabled { opacity: .5; cursor: default; }
+  dialog button[aria-pressed=true] { background: #1a5fb4; color: #fff; }
+  dialog label { display: block; margin: 8px 0; }
+  dialog label :is(input, textarea, select) { display: block; width: 100%; box-sizing: border-box; }
+  #preview { overflow: auto; max-height: 35vh; margin-bottom: 8px; }
+  #preview table { border-collapse: collapse; }
+  #preview :is(td, th) { border: 1px solid #ccc; padding: 3px 6px; text-align: left; }
+  #found { white-space: pre-line; }
+  dialog details { flex: 1 0 100%; }
+  [hidden] { display: none !important; }
+  #reader { width: min(1200px, 98vw); max-height: 96vh; }
+  #reader-status:empty { display: none; }
+  #reader-status { background: #fff3cd; color: #000; padding: 6px; }
+  #reader-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; }
+  #scroll { overflow: auto; max-height: 60vh; border: 1px solid #ccc; }
+  #page { position: relative; }
+  #picture { display: block; width: 100%; }
+  #selected { position: absolute; border: 2px solid #d62728; background: #d6272822; pointer-events: none; box-sizing: border-box; }
+  #reading-box { overflow: auto; max-height: 45vh; }
+  #reading input { width: 100%; min-width: 3.5rem; box-sizing: border-box; font: inherit; }
+  #reading .cell-circuit input { min-width: 9rem; }
+  #reading td.doubt { background: #ffd54f; white-space: nowrap; }
+  #reading td.doubt input { width: calc(100% - 2.2rem); }
+  dialog label :is(input[type=radio], input[type=checkbox]) { display: inline; width: auto; }
+  #share, #submit { width: min(480px, 94vw); }
+</style>
+</head>
+<body class="editor">
+<header id="top">
+  <a class="brand" href="./" aria-label="Home"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 7h6c4 0 4 10 8 10h6" stroke="#d62728"/><path d="M2 12h20" stroke="currentColor"/><path d="M2 17h6c4 0 4-10 8-10h6" stroke="#1f5fd6"/></svg></a>
+  <div id="project"><strong id="project-name">Untitled harness</strong><span id="project-state"></span></div>
+  <nav id="tabs" aria-label="Views"></nav>
+  <div id="account"></div>
+</header>
+<nav id="menus" aria-label="Menus"></nav>
+<main>
+  <nav id="tools" aria-label="Tools"></nav>
+  <div id="stage"><div id="screen"></div><p id="status">Opening the editor...</p></div>
+</main>
+<div id="bottom"><span id="said" role="status"></span>
+  <button id="problems"></button><button id="properties" aria-pressed="true">Properties</button></div>
+<dialog id="designs">
+  <h3 id="title">My designs</h3>
+  <form id="search" hidden><input id="words"> <button>Search</button></form>
+  <ul id="list"></ul>
+  <form id="comment" hidden>
+    <label>Connector and pin (optional) <input name="place" maxlength="60" placeholder="X60001 pin 12"></label>
+    <label>Comment <textarea name="text" rows="3" maxlength="1000" required></textarea></label>
+    <button>Add comment</button>
+  </form>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<dialog id="share">
+  <h3>Share publicly</h3>
+  <p>Anyone can download the whole file, including any names and notes in it, and your display name
+     is shown. Share your own work, not scans of factory manuals. Later online saves under this name
+     update the public copy.</p>
+  <form id="details" method="dialog">
+    <label>Vehicle <input name="vehicle" maxlength="80"></label>
+    <label>Engine <input name="engine" maxlength="80"></label>
+    <label>Checked how?
+      <select name="status" required>
+        <option value="">Choose...</option>
+        <option value="untested">Untested</option>
+        <option value="measured">Measured on the car</option>
+        <option value="verified">Verified and running</option>
+      </select></label>
+    <label>Description <textarea name="description" rows="4" maxlength="1000"></textarea></label>
+    <button value="send">Share</button> <button value="" formnovalidate>Cancel</button>
+  </form>
+</dialog>
+<dialog id="submit">
+  <h3>Submit as a factory harness</h3>
+  <p>For harnesses drawn as the factory built them. The moderator reviews a copy; once approved, anyone
+     can fork it, with credit to you. Later saves do not change it until you submit again. An approved
+     template stays listed if you delete the design; use Remove from list to withdraw it. Enter pin
+     information yourself; do not include scans of factory manuals.</p>
+  <form id="factory-details" method="dialog">
+    <label>Make <input name="make" maxlength="60" required placeholder="BMW"></label>
+    <label>Model <input name="model" maxlength="60" placeholder="X5"></label>
+    <label>Chassis <input name="chassis" maxlength="60" placeholder="E70"></label>
+    <label>Engine <input name="engine" maxlength="60" placeholder="M57"></label>
+    <label>Years <input name="years" maxlength="60" placeholder="2009-2013"></label>
+    <label>Checked how?
+      <select name="status" required>
+        <option value="">Choose...</option>
+        <option value="untested">Untested</option>
+        <option value="measured">Measured on the car</option>
+        <option value="verified">Verified and running</option>
+      </select></label>
+    <label>Description: which harness, connector numbers, where the information came from
+      <textarea name="description" rows="4" maxlength="1000"></textarea></label>
+    <button value="send">Submit</button> <button value="" formnovalidate>Cancel</button>
+  </form>
+</dialog>
+<dialog id="pinlist">
+  <h3>Import pins or a wire list</h3>
+  <p>Paste a table, or choose a file: Excel, Word, CSV, text, PDF, a picture, or WireViz (.yml). It is read here in
+     your browser and not uploaded. With a Connector column you get several connectors; with To connector and To pin
+     columns, the wires between them too.</p>
+  <p><button id="from-picture">From a scan or picture...</button></p>
+  <form id="pinlist-form" method="dialog">
+    <label>Table <textarea name="text" rows="5" placeholder="1  Injector 1  RD/WS"></textarea></label>
+    <label>or a file <input name="file" type="file" accept=".xlsx,.docx,.csv,.tsv,.txt,.pdf,.yml,.yaml,image/*"></label>
+    <label id="sheets" hidden>Sheet or table <select name="sheet"></select></label>
+    <label id="pages" hidden>PDF pages <input name="pages" value="1"></label>
+    <label class="one-connector">Connector name <input name="label" maxlength="100" placeholder="X60001"></label>
+    <label class="one-connector">Part number (optional) <input name="partNumber" maxlength="100"></label>
+    <p id="found" role="status"></p>
+    <div id="preview"></div>
+    <button value="add">Add to my design</button> <button value="" formnovalidate>Cancel</button>
+  </form>
+</dialog>
+<dialog id="reader">
+  <h3>Pins from a picture</h3>
+  <p id="reader-status" role="status"></p>
+  <div id="reader-parts">
+    <div id="viewer" hidden>
+      <p><button id="select" aria-pressed="false">Select an area</button>
+        <button id="select-clear" hidden>Whole picture</button>
+        <button id="bigger" aria-label="Zoom in">+</button> <button id="smaller" aria-label="Zoom out">&minus;</button>
+        <button id="rotate">Turn</button></p>
+      <div id="scroll"><div id="page"><canvas id="picture"></canvas><div id="selected" hidden></div></div></div>
+    </div>
+    <div>
+      <div id="step-choose">
+        <p>Choose a photo, scan or PDF page of a pin table. AI makes mistakes, so you check every pin before it
+           goes into your design.</p>
+        <label>Picture or PDF <input id="picture-file" type="file" accept="image/*,.pdf"></label>
+        <label id="picture-page" hidden>Page <input id="picture-page-number" type="number" min="1" value="1"></label>
+        <div id="ai-choice" hidden>
+          <p>Tip: use Select an area to pick just the table. Close-ups are read better.</p>
+          <label>Anything tricky about it? <select id="first-hint"></select></label>
+          <fieldset><legend>Which AI?</legend>
+            <label id="site-option"><input type="radio" name="which-ai" value="site"> Built-in</label>
+            <label><input type="radio" name="which-ai" value="chat"> My own, by copy and paste</label>
+            <label><input type="radio" name="which-ai" value="direct"> My own, connected (advanced)</label>
+          </fieldset>
+          <div id="ai-site" hidden>
+            <p id="site-status"></p>
+            <p>The picture is sent to this site and read on its operator's own machine. It is deleted from the site
+               once it is read.</p>
+            <div id="bot-check"></div>
+            <button id="read-site">Read it</button>
+          </div>
+          <div id="ai-chat" hidden>
+            <ol>
+              <li><button id="copy-prompt">Copy the instructions</button> <button id="save-picture">Save the picture</button></li>
+              <li>Give both to any AI that can read pictures. What it does with them is between you and it.</li>
+              <li>Paste its answer here:</li>
+            </ol>
+            <label><textarea id="answer" rows="5" aria-label="The AI's answer"></textarea></label>
+            <button id="use-answer">Check the answer</button>
+          </div>
+          <div id="ai-direct" hidden>
+            <p>For an OpenAI-compatible service, or Ollama on this computer (allow this site in OLLAMA_ORIGINS). The
+               picture and key go straight from your browser to that address, never to this site. The key is
+               forgotten when you close the page.</p>
+            <label>Address <input id="direct-url" placeholder="http://localhost:11434/v1"></label>
+            <label>Model <input id="direct-model" placeholder="qwen3-vl:8b-instruct"></label>
+            <label>Key, if it needs one <input id="direct-key" type="password" autocomplete="off"></label>
+            <button id="read-direct">Read it</button>
+          </div>
+        </div>
+      </div>
+      <div id="step-wait" hidden>
+        <p id="wait-text"></p>
+        <p>You can close this page. Open it again in this browser to see the result.</p>
+        <button id="cancel-page">Cancel</button>
+      </div>
+      <div id="step-check" hidden>
+        <p id="check-text" role="status"></p>
+        <p>Compare every row with the picture. The marks are only the likely mistakes; there can be others.</p>
+        <div id="reading-box"><table id="reading"></table></div>
+        <p><button id="add-row">Add a row</button></p>
+        <details><summary>A part is wrong: read it again</summary>
+          <p>Select that part of the picture first.</p>
+          <label>What went wrong? <select id="hint"></select></label>
+          <button id="again" disabled>Read that part again</button>
+        </details>
+        <details><summary>A whole column is off</summary>
+          <label>Column <select id="column"></select></label>
+          <button id="shift-up">Move up a row</button> <button id="shift-down">Move down a row</button>
+          <label>Swap with <select id="swap-with"></select></label> <button id="swap">Swap</button>
+        </details>
+        <label>Connector name <input id="read-label" maxlength="100" placeholder="X60001"></label>
+        <label>Part number (optional) <input id="read-part" maxlength="100"></label>
+        <label id="share-correction"><input id="agree" type="checkbox"> Let the moderator keep this picture and my
+          corrections, to test and improve the reader. They are not published, and go when I delete my account.</label>
+        <p><button id="use-pins">Add to my design</button> <button id="bad">Bad reading, throw it away</button></p>
+      </div>
+    </div>
+  </div>
+  <p><button id="reader-close">Close</button> <a id="moderator-link" href="readers.html" target="_blank" hidden>Moderator: reader controls</a></p>
+</dialog>
+
+<script src="twisted-harness-designer.js"></script>
+<script src="qtloader.js"></script>
+<script src="account.js"></script>
+<script>
+  const status = document.querySelector('#status');
+  // The app's own files are read first, so that they are in place when it starts.
+  import('./keepfiles.js').then((keep) => keep.openKept()).then((restore) => qtLoad({ preRun: [restore], qt: {
+    onLoaded: () => { status.style.display = 'none'; },
+    onExit: () => { status.textContent = 'The app closed. Reload the page to start again.'; status.style.display = 'block'; },
+    entryFunction: window.twisted_harness_designer_entry,
+    containerElements: [document.querySelector('#screen')],
+  } })).then((app) => import('./shell.js').then(({ startShell }) => startShell(app)).then(() => startAccount(app))).catch(e => { console.error(e); status.textContent = 'The app could not start in this browser.'; });
+</script>
+</body>
+</html>

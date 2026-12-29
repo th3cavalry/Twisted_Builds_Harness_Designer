@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { readDesign } from './tbh.js';
+import { harnessPicture } from './picture.js';
+
+const $ = (id) => document.getElementById(id);
+const make = (tag, text = '', className = '') => {
+  const node = document.createElement(tag);
+  node.textContent = text; // never innerHTML: names are other people's text
+  if (className) node.className = className;
+  return node;
+};
+const get = async (path) => {
+  const reply = await fetch(path);
+  if (!reply.ok) throw new Error(`The server answered ${reply.status}.`);
+  return reply;
+};
+const design = async (path) => readDesign(new Uint8Array(await (await get(path)).arrayBuffer()));
+
+// Pictures are drawn when they come into view: each needs its whole design.
+const drawing = new IntersectionObserver((entries) => {
+  for (const { isIntersecting, target } of entries) {
+    if (!isIntersecting) continue;
+    drawing.unobserve(target);
+    design(target.dataset.from).then((d) => target.replaceWith(harnessPicture(d))).catch(() => {});
+  }
+}, { rootMargin: '200px' });
+
+function card(list, d, lines) {
+  const item = make('li');
+  const query = `${list}=${d.id}&name=${encodeURIComponent(d.name)}`;
+  const open = make('a', '', 'open');
+  open.href = `edit.html?${query}`;
+  const picture = make('div', '', 'picture');
+  picture.dataset.from = `/api/${list}/${d.id}`;
+  open.append(picture, make('strong', d.name), ...lines.filter(Boolean).map((line) => make('small', line)));
+  const more = make('div', '', 'more');
+  const bench = make('a', 'Bench view');
+  bench.href = `bench.html?${query}`;
+  more.append(bench);
+  item.append(open, more);
+  drawing.observe(picture);
+  return item;
+}
+const fill = (list, cards, empty) => {
+  $(`${list}-list`).replaceChildren(...cards);
+  if (!cards.length) $(`${list}-list`).append(make('li', empty, 'empty'));
+};
+
+const checked = { verified: 'Verified and running', measured: 'Measured on the car', untested: 'Untested' };
+async function browse(list, words = '') {
+  const { designs } = await (await get(`/api/${list}?q=${encodeURIComponent(words)}`)).json();
+  fill(list, designs.filter((d) => d.state !== 'pending').map((d) => card(list, d, [
+    [d.vehicle, d.engine].filter(Boolean).join(', '),
+    `${checked[d.status]}, by ${d.author}`,
+    list === 'factory' && (d.up || d.down) ? `${d.up} say it matches, ${d.down} found an error` : '',
+  ])), words ? 'Nothing matches. Try fewer words.' : list === 'factory'
+    ? 'None yet. Draw a harness as the factory built it, then choose Submit as factory under My projects.'
+    : 'None yet. Share one of yours from My projects in the editor.');
+}
+for (const box of document.querySelectorAll('[data-list]')) {
+  let timer;
+  box.oninput = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => browse(box.dataset.list, box.value).catch(() => {}), 250);
+  };
+}
+
+const { user, providers = [] } = await get('/api/me').then((r) => r.json()).catch(() => ({ user: null }));
+if (user) {
+  $('who').textContent = user.name;
+  $('mine').hidden = false;
+  const { designs } = await (await get('/api/designs')).json();
+  fill('mine', designs.map((d) => card('designs', d, [`${d.shared ? 'Public' : 'Private'}, saved ${new Date(d.updated * 1000).toLocaleDateString()}`])),
+    'Nothing here yet. Start a project, or import a wire list you already have.');
+} else {
+  $('hero').hidden = false;
+  design('example.tbh').then((d) => $('hero-picture').append(harnessPicture(d))).catch(() => {});
+  $('who').append(...providers.map((p) => {
+    const link = make('a', `Sign in with ${{ github: 'GitHub', google: 'Google' }[p]}`, 'button');
+    link.href = `/auth/${p}`;
+    return link;
+  }));
+}
+for (const list of ['factory', 'shared']) browse(list).catch(() => fill(list, [], 'The library could not be loaded. Reload the page to try again.'));

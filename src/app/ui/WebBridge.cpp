@@ -2,6 +2,7 @@
 #include "WebBridge.h"
 
 #include "MainWindow.h"
+#include "WebShell.h"
 
 #include <QTimer>
 #include <emscripten/bind.h>
@@ -48,6 +49,18 @@ std::string addConnectors(const std::string &json)
     return g_window->webAddConnectors(QByteArray::fromStdString(json)).toStdString();
 }
 
+void start(const emscripten::val &font, bool dark)
+{
+    const std::vector<unsigned char> bytes = emscripten::convertJSArrayToNumberVector<unsigned char>(font);
+    startShell(g_window, QByteArray(reinterpret_cast<const char *>(bytes.data()), qsizetype(bytes.size())), dark);
+}
+std::string name() { return g_window->webDesignName().toStdString(); }
+std::string state(bool withMenus) { return shellState(g_window, withMenus).toStdString(); }
+void press(int id) { shellPress(g_window, id); }
+void tab(int index) { shellTab(g_window, index); }
+void panel(const std::string &name, bool shown) { shellPanel(g_window, QByteArray::fromStdString(name), shown); }
+void find(const std::string &text) { shellFind(g_window, QByteArray::fromStdString(text)); }
+
 } // namespace
 
 void installBridge(MainWindow *window)
@@ -63,4 +76,11 @@ EMSCRIPTEN_BINDINGS(tbh_web)
     emscripten::function("tbhMarkSaved", &tbh::app::web::markSaved);
     emscripten::function("tbhOpen", &tbh::app::web::open);
     emscripten::function("tbhAddConnectors", &tbh::app::web::addConnectors);
+    emscripten::function("tbhShell", &tbh::app::web::start);
+    emscripten::function("tbhName", &tbh::app::web::name);
+    emscripten::function("tbhState", &tbh::app::web::state);
+    emscripten::function("tbhPress", &tbh::app::web::press);
+    emscripten::function("tbhTab", &tbh::app::web::tab);
+    emscripten::function("tbhPanel", &tbh::app::web::panel);
+    emscripten::function("tbhFind", &tbh::app::web::find);
 }

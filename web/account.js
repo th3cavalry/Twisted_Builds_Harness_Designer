@@ -473,6 +473,19 @@ async function startAccount(app) {
     const { user, providers = [], admin: moderator, waiting } = await reply.json();
     signedIn = user;
     admin = !!moderator;
+    // A button that opens a short list.
+    const menu = (title, items) => {
+      const box = document.createElement('details');
+      box.className = 'menu';
+      box.name = 'menu';
+      const summary = document.createElement('summary');
+      summary.textContent = title;
+      const inside = document.createElement('div');
+      inside.append(...items);
+      inside.onclick = () => (box.open = false);
+      box.append(summary, inside);
+      return box;
+    };
     const browse = Object.keys(kinds).map((which) =>
       button(kinds[which].title + (which === 'factory' && waiting ? ` (${waiting} waiting)` : ''), async () => {
         kind = which;
@@ -480,39 +493,43 @@ async function startAccount(app) {
         await showList();
       }),
     );
-    browse.push(button('Import a file', async () => importPins()));
+    const add = button('Import', async () => importPins());
     if (!user) {
-      bar.replaceChildren(
-        ...browse,
-        ...providers.map((p) => {
-          const link = document.createElement('a');
-          link.className = 'button';
-          link.href = `/auth/${p}`;
-          link.textContent = `Sign in with ${names[p]}`;
-          return link;
-        }),
-      );
+      const links = providers.map((p) => {
+        const link = document.createElement('a');
+        link.className = 'button main';
+        link.href = `/auth/${p}`;
+        link.textContent = `Sign in with ${names[p]}`;
+        return link;
+      });
+      bar.replaceChildren(add, menu('Library', browse), ...links);
       return;
     }
-    const who = document.createElement('span');
-    who.textContent = `Signed in as ${user.name}`;
+    const saveButton = button('Save', save);
+    saveButton.className = 'main';
     bar.replaceChildren(
-      who,
-      button('Save online', save),
-      button('My designs', showDesigns),
-      ...browse,
-      button('Sign out', async () => {
-        await api('/api/logout', { method: 'POST' });
-        await refresh();
-      }),
-      button('Delete account', async () => {
-        if (!confirm('Delete your account, every design saved online, your factory templates, votes and comments? This cannot be undone.')) return;
-        await api('/api/account', { method: 'DELETE' });
-        await refresh();
-      }),
+      add,
+      menu(`Library${waiting ? ` (${waiting})` : ''}`, [button('My projects', showDesigns), ...browse]),
+      menu(user.name, [
+        button('Sign out', async () => {
+          await api('/api/logout', { method: 'POST' });
+          await refresh();
+        }),
+        button('Delete account', async () => {
+          if (!confirm('Delete your account, every design saved online, your factory templates, votes and comments? This cannot be undone.')) return;
+          await api('/api/account', { method: 'DELETE' });
+          await refresh();
+        }),
+      ]),
+      saveButton,
     );
   }
 
   if (new URLSearchParams(location.search).get('signin') === 'failed') alert('Sign-in did not work. Please try again.');
   await refresh();
+  // Links from the other pages: ?designs=<id>, ?factory=<id> or ?shared=<id> opens one, ?import starts an import.
+  const query = new URLSearchParams(location.search);
+  for (const list of ['designs', 'factory', 'shared'])
+    if (query.get(list)) await download(`/api/${list}/${query.get(list)}`, query.get('name') || 'Harness').catch((e) => alert(e.message));
+  if (query.has('import')) importPins();
 }
