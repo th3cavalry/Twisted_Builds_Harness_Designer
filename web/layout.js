@@ -80,7 +80,7 @@ export function startLayout(box, engine, { changed }) {
       legs.get(g.a).push({ d: art.directionAt(a, mid, b, 0), width });
       legs.get(g.b).push({ d: art.directionAt(a, mid, b, 1).map((v) => -v), width });
       const end = (id) => (nodes.get(id).type === 'connector' ? 13 : nodes.get(id).type === 'branch' ? 0 : 9);
-      return { ...g, from: a, to: b, mid, list, width, wires: g.wires.map((i) => data.wires[i]), bareA: end(g.a), bareB: end(g.b), chosen: picked('segments', g.id), hover: hover?.id === g.id };
+      return { ...g, from: a, to: b, mid, list, width, wires: g.wires.map((i) => data.wires[i]), covers: data.cables, bareA: end(g.a), bareB: end(g.b), chosen: picked('segments', g.id), hover: hover?.id === g.id };
     });
     const list = data.nodes.filter((n) => !hidden(n)).map((n) => {
       const mine = legs.get(n.id);

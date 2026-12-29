@@ -267,6 +267,48 @@ private slots:
         QVERIFY(model()->harness().notes.empty());
     }
 
+    void makesCables()
+    {
+        Harness h = small();
+        Wire w = h.wires[0];
+        w.id = u"w2"_s;
+        w.circuitId = u"C002"_s;
+        w.endA = PinRef{u"a"_s, u"a2"_s};
+        w.endB = PinRef{u"b"_s, u"b2"_s};
+        h.wires.push_back(w);
+        model()->reset(h);
+        const QJsonArray both{u"w1"_s, u"w2"_s};
+        const int before = m_document->undoStack()->count();
+        change({{u"op"_s, u"makeCable"_s}, {u"wires"_s, both}, {u"preset"_s, u"can"_s}});
+        QCOMPARE(m_document->undoStack()->count(), before + 1);
+        QCOMPARE(model()->harness().cables[0].label, u"CAN 1"_s);
+        QCOMPARE(*model()->harness().cables[0].layLengthMm, 25.4);
+        QVERIFY(change({{u"op"_s, u"makeCable"_s}, {u"wires"_s, both}}).contains(u"error")); // already in one
+        const auto reminders = [&] {
+            const QJsonArray list = web::selectionData(m_document, m_selection)[u"problems"].toArray();
+            return std::count_if(list.begin(), list.end(), [](const QJsonValue &p) { return !p[u"cable"].isUndefined(); });
+        };
+        QVERIFY(web::selectionData(m_document, m_selection)[u"can"].toBool());
+        QCOMPARE(reminders(), 1);
+        const QString id = model()->harness().cables[0].id;
+        set(u"cable"_s, id, {{u"canEnds"_s, u"modules"_s}});
+        QCOMPARE(reminders(), 0);
+        QCOMPARE(web::selectionData(m_document, m_selection)[u"items"][0][u"canEnds"].toString(), u"modules"_s);
+        change({{u"op"_s, u"shield"_s}, {u"id"_s, id}});
+        QVERIFY(model()->harness().cables[0].shielded());
+        QCOMPARE(web::layoutData(m_document, m_selection)[u"cables"][0].toString(), u"shield"_s);
+        change({{u"op"_s, u"shield"_s}, {u"id"_s, id}});
+        QVERIFY(!model()->harness().cables[0].shielded());
+        change({{u"op"_s, u"ungroup"_s}, {u"id"_s, id}});
+        QVERIFY(model()->harness().cables.empty());
+        QCOMPARE(model()->harness().wires.size(), size_t(2));
+        change({{u"op"_s, u"makeCable"_s}, {u"wires"_s, both}, {u"preset"_s, u"shielded"_s}});
+        QVERIFY(model()->harness().cables[0].shielded());
+        change({{u"op"_s, u"undo"_s}});
+        QVERIFY(model()->harness().cables.empty()); // one step
+        QCOMPARE(model()->harness().wires.size(), size_t(2));
+    }
+
     void cutListAndMarks()
     {
         QJsonObject parts = web::partsData(m_document);

@@ -3,6 +3,9 @@
 - **Our own Layout view,** with mouse, trackpad and touch. Bundles are drawn with their real wire colors, braid, loom
   and heat shrink look like themselves, and picking a wire shows its path through the sleeving. Drag parts onto the
   board, pull out branches, and type lengths on the drawing. View > Original layout view brings the original back.
+- **Cables in one press:** select two or more wires and pick CAN pair, Shielded pair or a plain cable in the panel. CAN
+  pairs start at one twist an inch, and a reminder asks where the bus's two 120 ohm end resistors are. Shields and
+  jackets are drawn in the Layout view.
 - **Our own Properties, pin table and Parts screens,** running on the original's engine. A wire shows its colors and
   length, a branch its bundle in cross-section with sleeving sizes that fit, and pins are edited like a spreadsheet,
   with paste from Excel. A few rare settings still open the original panel from a link.

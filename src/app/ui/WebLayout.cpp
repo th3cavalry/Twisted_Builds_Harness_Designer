@@ -339,10 +339,14 @@ QJsonObject layoutData(Document *document, const SelectionModel *selection)
         || !s.layoutSegments.isEmpty() || !s.cables.isEmpty()))
         related = calc::relatedItems(h, graph, {s.connectors, s.pins, s.splices, s.freeEnds, s.wires, s.layoutNodes, s.layoutSegments, s.cables});
 
-    QHash<QString, int> twist; // conductor wire id -> its twisted cable
+    QHash<QString, int> twist; // conductor wire id -> its cable, twisted or not
+    QJsonArray cables;
     for (size_t c = 0; c < h.cables.size(); ++c) {
-        for (const QString &id : h.cables[c].twisted ? h.cables[c].wireIds : std::vector<QString>{})
+        const Cable &cable = h.cables[c];
+        for (const QString &id : cable.wireIds)
             twist.insert(id, int(c));
+        // What is seen from outside: a bought cable's jacket, or the shield put on here.
+        cables.append(cable.source == CableSource::Bought ? u"jacket"_s : cable.shielded() ? u"shield"_s : QString());
     }
     QHash<QString, int> wireIndex;
     QJsonArray wires;
@@ -351,8 +355,11 @@ QJsonObject layoutData(Document *document, const SelectionModel *selection)
         QJsonObject o{{u"id"_s, w.id}, {u"base"_s, w.baseColor}, {u"stripe"_s, w.stripeColor}, {u"name"_s, w.name}};
         if (w.factory)
             o[u"factory"] = true;
-        if (twist.contains(w.id))
-            o[u"twist"] = twist.value(w.id);
+        if (twist.contains(w.id)) {
+            o[u"cable"] = twist.value(w.id);
+            if (h.cables[size_t(twist.value(w.id))].twisted)
+                o[u"twist"] = twist.value(w.id);
+        }
         if (related && !related->wires.contains(w.id))
             o[u"dim"] = true;
         wires.append(o);
@@ -457,7 +464,7 @@ QJsonObject layoutData(Document *document, const SelectionModel *selection)
         if (n.canvas == NoteCanvas::Layout)
             notes.append(QJsonObject{{u"id"_s, n.id}, {u"at"_s, listOf(n.position)}, {u"text"_s, n.text}, {u"flag"_s, n.flag ? flags.value(n.id) : 0}});
     }
-    return {{u"units"_s, unitsSymbol(units)}, {u"wires"_s, wires}, {u"nodes"_s, nodes}, {u"segments"_s, segments}, {u"accessories"_s, accessories},
+    return {{u"units"_s, unitsSymbol(units)}, {u"wires"_s, wires}, {u"cables"_s, cables}, {u"nodes"_s, nodes}, {u"segments"_s, segments}, {u"accessories"_s, accessories},
             {u"notes"_s, notes}, {u"unplaced"_s, unplaced},
             {u"show"_s, QJsonObject{{u"across"_s, settings.value(u"view/bundleDiameters"_s, true).toBool()},
                                     {u"factory"_s, settings.value(u"view/factoryHarness"_s, true).toBool()},

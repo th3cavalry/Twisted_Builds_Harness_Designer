@@ -125,6 +125,9 @@ input[role=switch]:checked { background: var(--action); } input[role=switch]:che
 .fold { padding: 0 16px; } .fold summary { display: flex; justify-content: space-between; align-items: center; padding: 13px 0; font: 600 14px Barlow; cursor: pointer; list-style: none; } .fold summary::-webkit-details-marker { display: none; } .fold summary .icon { width: 15px; opacity: .5; transition: rotate .16s var(--ease); } .fold[open] summary .icon { rotate: 90deg; } .fold[open] { padding-bottom: 12px; }
 .fit { display: flex; gap: 7px; margin: 9px 0 0; font-size: 14px; line-height: 1.3; } .fit.good { color: var(--good); } .fit.poor { color: var(--bad); } .picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; } .picks small { flex: 1 0 100%; color: var(--quiet); }
 
+.choice { width: 100%; justify-content: flex-start; text-align: left; gap: 11px; min-height: 50px; padding: 7px 11px; margin-top: 6px; background: var(--field); border-radius: 9px; font-weight: 400; } .choice:hover { background: var(--chosen); } .choice .icon { color: var(--blue); } .choice strong { display: block; font-weight: 600; line-height: 1.2; } .choice small { color: var(--quiet); font-size: 13.5px; }
+.explain { margin: 0 0 9px; color: var(--quiet); font-size: 14px; line-height: 1.35; }
+
 /* Suggestions */
 .suggest { position: fixed; z-index: 40; max-width: min(460px, calc(100vw - 16px)); overflow: auto; padding: 5px; background: var(--sheet); border: 1px solid var(--edge); border-radius: 10px; box-shadow: var(--lift); }
 .suggest button { width: 100%; min-height: 34px; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 9px; background: none; text-align: left; border-radius: 6px; } .suggest button:hover, .suggest [aria-selected] { background: var(--chosen); } .suggest strong { font-weight: 500; } .suggest small { color: var(--quiet); font-weight: 400; line-height: 1.25; }

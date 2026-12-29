@@ -180,7 +180,7 @@ export async function startShell(app) {
     if (!list.length) $('problem-list').hidden = true;
     $('problem-list').replaceChildren(el('ul', {}, list.map((p) => el('li', {}, el('button', { type: 'button', class: p.error ? 'error' : null, onclick: () => {
       $('problem-list').hidden = true;
-      app.tbhShowProblem(p.kind, p.id);
+      p.cable ? engine.change({ op: 'select', kind: 'cable', id: p.cable }) : app.tbhShowProblem(p.kind, p.id);
       show();
     } }, p.text)))));
   }

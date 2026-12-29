@@ -100,9 +100,40 @@ export function drawBundle(ctx, g, c, zoom, single) {
     });
     g.found = found.length < g.wires.length ? found : [];
     g.each = each;
+    // A shield or jacket over its cable's wires, cut back at the ends so they show.
+    g.wires.forEach((w, i) => {
+      const cover = g.covers?.[w.cable];
+      if (!cover || g.wires.findIndex((x) => x.cable === w.cable) !== i) return;
+      const mates = g.wires.filter((x) => x.cable === w.cable);
+      const wide = mates.length * each * 1.06;
+      const middle = (i + mates.length / 2) * each - width / 2;
+      const from = Math.min(0.3, (g.bareA ? g.bareA + 16 : 0) / total);
+      const to = 1 - Math.min(0.3, (g.bareB ? g.bareB + 16 : 0) / total);
+      ctx.save();
+      ctx.globalAlpha *= (1 - 0.7 * g.xray) * (mates.every((x) => x.dim) ? 0.3 : 1);
+      trace(ctx, list, middle, from, to);
+      line(ctx, '#0006', wide + 0.7);
+      line(ctx, cover === 'shield' ? '#aeb7be' : '#30363c', wide);
+      if (cover === 'shield' && wide * zoom > 4) {
+        // Woven wire: short strands crossing both ways.
+        ctx.beginPath();
+        for (let s = from * total; s < to * total - 2; s += Math.max(1.6, wide * 0.36)) {
+          const p = along(list, s);
+          const [x, y] = [p.p[0] - p.d[1] * middle, p.p[1] + p.d[0] * middle];
+          for (const side of [1, -1]) {
+            ctx.moveTo(x - (p.d[0] + p.d[1] * side) * wide * 0.42, y - (p.d[1] - p.d[0] * side) * wide * 0.42);
+            ctx.lineTo(x + (p.d[0] + p.d[1] * side) * wide * 0.42, y + (p.d[1] - p.d[0] * side) * wide * 0.42);
+          }
+        }
+        line(ctx, '#6d777f', 0.35);
+      }
+      trace(ctx, list, middle - wide * 0.2, from, to);
+      line(ctx, '#ffffff59', wide * 0.2);
+      ctx.restore();
+    });
     if (width * zoom > 9 && g.wires.length > 1) {
       for (let i = 1; i < g.wires.length; i++) {
-        if (g.wires[i].twist !== undefined && g.wires[i].twist === g.wires[i - 1].twist) continue;
+        if (g.wires[i].cable !== undefined && g.wires[i].cable === g.wires[i - 1].cable) continue;
         trace(ctx, list, i * each - width / 2);
         line(ctx, '#0004', 0.35);
       }

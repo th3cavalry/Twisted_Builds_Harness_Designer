@@ -17,6 +17,7 @@
 #include "io/HarnessJson.h"
 #include "model/Library.h"
 #include "model/Queries.h"
+#include "schematic/SchematicView.h"
 #include "ui/ConnectorEdits.h"
 #include "ui/Format.h"
 
@@ -24,6 +25,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 
+#include <QRegularExpression>
 #include <QUndoStack>
 
 #include <algorithm>
@@ -359,6 +361,77 @@ QJsonArray toJsonArray(const std::vector<T> &items)
     return array;
 }
 
+// A twisted pair named as a CAN bus, by its own name or its wires'.
+bool isCanPair(const HarnessModel *model, const Cable &c)
+{
+    static const QRegularExpression name(u"\\bCAN([ _+-]|[HL]\\b|\\d|$)"_s);
+    if (!c.twisted || c.wireIds.size() != 2)
+        return false;
+    return name.match(c.label).hasMatch() || std::any_of(c.wireIds.begin(), c.wireIds.end(), [&](const QString &id) {
+        const Wire *w = model->find<Wire>(id);
+        return w && name.match(w->name).hasMatch();
+    });
+}
+// Where a CAN pair's end resistors are: "modules", "harness", or empty until someone has said.
+// Kept with the cable; the original keeps fields it does not know.
+constexpr auto kCanEnds = "canEnds"_L1;
+
+QString nextCanLabel(const Harness &h)
+{
+    int highest = 0;
+    static const QRegularExpression pattern(u"^CAN (\\d+)$"_s);
+    for (const Cable &c : h.cables) {
+        if (const auto match = pattern.match(c.label); match.hasMatch())
+            highest = std::max(highest, match.captured(1).toInt());
+    }
+    return u"CAN %1"_s.arg(highest + 1);
+}
+
+// Beside the wires on the schematic, when it is there.
+bool addShield(Document *document, const QString &cableId)
+{
+    if (auto *view = document->parent() ? document->parent()->findChild<SchematicView *>() : nullptr)
+        return view->addShieldWire(cableId);
+    auto command = tbh::app::addShieldWire(document->model(), cableId, {}, {200, 0}, {});
+    if (!command)
+        return false;
+    document->undoStack()->push(command.release());
+    return true;
+}
+
+// {"wires": [...], "preset": "can", "shielded" or ""}
+QJsonObject groupWires(Document *document, SelectionModel *selection, const QJsonObject &change)
+{
+    HarnessModel *model = document->model();
+    const QString preset = change[u"preset"].toString();
+    std::vector<QString> ids;
+    for (const QJsonValue &id : change[u"wires"].toArray())
+        ids.push_back(id.toString());
+    for (const Cable &c : model->harness().cables) {
+        if (std::any_of(ids.begin(), ids.end(), [&](const QString &id) { return c.contains(id); }))
+            return {{u"error"_s, Tr::tr("One of these wires is already in the cable \"%1\".").arg(c.label)}};
+    }
+    QString cableId;
+    auto command = makeCable(model, ids, preset == "can"_L1 ? nextCanLabel(model->harness()) : nextCableLabel(model->harness()), &cableId);
+    if (!command)
+        return {{u"error"_s, Tr::tr("Select two or more wires to make a cable.")}};
+    UndoBatch batch(document->undoStack(), Tr::tr("Make cable"));
+    batch.push(std::move(command));
+    if (preset == "can"_L1) {
+        // One twist an inch: about 39 a meter. Truck makers ask for 33 a meter (Volvo, Mack) or
+        // one an inch (Eaton). A starting point the person can change.
+        Cable cable = *model->find<Cable>(cableId);
+        cable.layLengthMm = 25.4;
+        batch.push(std::make_unique<UpdateEntityCommand<Cable>>(model, cable, QString()));
+    }
+    if (preset == "shielded"_L1)
+        addShield(document, cableId);
+    Selection s;
+    s.cables.insert(cableId);
+    selection->setSelection(s);
+    return {};
+}
+
 QJsonArray problemsData(const Document *document, const HarnessModel *model)
 {
     Q_UNUSED(document);
@@ -367,6 +440,10 @@ QJsonArray problemsData(const Document *document, const HarnessModel *model)
         if (p.kind == calc::Problem::Kind::PartMismatch && !preferences::checkParts())
             continue;
         list.append(QJsonObject{{u"kind"_s, int(p.kind)}, {u"id"_s, p.itemId}, {u"text"_s, p.message}, {u"error"_s, p.error}});
+    }
+    for (const Cable &c : model->harness().cables) {
+        if (isCanPair(model, c) && c.extra[kCanEnds].toString().isEmpty())
+            list.append(QJsonObject{{u"cable"_s, c.id}, {u"text"_s, Tr::tr("%1: say where the 120 ohm resistors at the two ends of the bus are.").arg(c.label.isEmpty() ? Tr::tr("CAN pair") : c.label)}, {u"error"_s, false}});
     }
     return list;
 }
@@ -652,6 +729,7 @@ QJsonObject selectionData(Document *document, const SelectionModel *selection)
                 }
             }
             o[u"wires"] = wires;
+            o[u"can"] = isCanPair(model, c);
             const std::optional<double> run = calc::cableRunLengthMm(calc::LayoutGraph(h), h, c);
             o[u"length"] = run ? formatLength(*run, h.info.units) : QString();
         }
@@ -712,6 +790,12 @@ QJsonObject selectionData(Document *document, const SelectionModel *selection)
         if (!wires.empty()) {
             give(u"wire"_s, toJsonArray(wires));
             o[u"summary"] = wiresSummary(document, wires);
+            QJsonArray cables;
+            for (const Cable &c : h.cables) {
+                if (std::any_of(wires.begin(), wires.end(), [&](const Wire &w) { return c.contains(w.id); }))
+                    cables.append(QJsonObject{{u"kind"_s, u"cable"_s}, {u"id"_s, c.id}, {u"text"_s, c.label.isEmpty() ? Tr::tr("Unnamed cable") : c.label}});
+            }
+            o[u"cables"] = cables;
         }
     }
     if (s.notes.size() == 1 && total == 0 && s.cables.isEmpty()) {
@@ -954,6 +1038,19 @@ QJsonObject edit(Document *document, SelectionModel *selection, const QJsonObjec
         document->undoStack()->undo();
     } else if (op == "redo"_L1) {
         document->undoStack()->redo();
+    } else if (op == "makeCable"_L1) {
+        return groupWires(document, selection, change);
+    } else if (op == "ungroup"_L1) { // the wires stay
+        document->undoStack()->push(removeItems(model, {}, {}, {}, {}, {}, {id}).release());
+    } else if (op == "shield"_L1) {
+        const Cable *cable = model->find<Cable>(id);
+        if (cable && cable->shielded())
+            document->undoStack()->push(removeShieldWire(model, id).release());
+        else if (cable && addShield(document, id)) {
+            Selection s;
+            s.cables.insert(id);
+            selection->setSelection(s);
+        }
     } else if (op == "select"_L1) {
         Selection s;
         if (kind == "wire"_L1)
@@ -964,6 +1061,8 @@ QJsonObject edit(Document *document, SelectionModel *selection, const QJsonObjec
             s.splices.insert(id);
         else if (kind == "freeEnd"_L1)
             s.freeEnds.insert(id);
+        else if (kind == "cable"_L1)
+            s.cables.insert(id);
         selection->setSelection(s);
     } else {
         return failed(Tr::tr("Unknown change \"%1\".").arg(op));

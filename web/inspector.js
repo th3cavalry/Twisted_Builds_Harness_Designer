@@ -146,6 +146,7 @@ export function startInspector(box, engine, act) {
         one ? section('Runs between', jump(s.endA), jump(s.endB)) : null,
         section(null, one ? row('Name', input('name', { options: () => engine.choices({ what: 'circuits' }) })) : null, one ? row('Circuit', input('circuitId')) : null, row('Size', size),
           row('Type', select('wireTypeId', [['', 'None'], ...s.wireTypes.map((t) => [t.value, t.text])], { disabled: supplied }), one ? `${s.diameter} across${s.diameterNote ? `, ${s.diameterNote}` : ''}` : null)),
+        data.cables.length ? section(data.cables.length === 1 ? 'Part of a cable' : 'Part of cables', data.cables.map(jump)) : one || supplied ? null : group(items),
         colors(supplied),
         section('Length', row('Set by hand', input('lengthOverrideMm', { length: true, placeholder: 'From the layout', disabled: supplied })),
           s.trimmable ? row('Trim to', input('trimToMm', { length: true, placeholder: 'What the route needs' })) : null),
@@ -202,7 +203,11 @@ export function startInspector(box, engine, act) {
         section(null, row('Name', input('label')), row('Source', select('source', { built: 'Built here', bought: 'Bought ready-made' })), bought ? row('Part number', input('partNumber')) : null,
           bought ? row('Jacket across', input('jacketOdMm', { length: true, placeholder: 'Not set' })) : null, toggle('twisted', 'Twisted'), c.twisted ? row('One twist', input('layLengthMm', { length: true, placeholder: 'Not set' })) : null,
           c.shieldWireId && !bought ? row('Shield part', input('shieldPartNumber')) : null),
-        section('Wires', wireList(data.wires)), section(null, row('Notes', input('notes', { area: true }))), more(c.shieldWireId ? 'Remove the shield' : 'Add a shield')];
+        data.can ? section('Bus end resistors', el('p.explain', {}, 'A CAN bus needs one 120 ohm resistor at each of its two ends, often inside a module.'),
+          row('Where', select('canEnds', { '': 'Not decided', modules: 'Inside the modules', harness: 'Added in this harness' }, { empty: '' }), c.canEnds === 'harness' ? 'Add the resistors under Parts > Other items to order them' : null)) : null,
+        bought ? null : section('Shield', c.shieldWireId ? [jump({ kind: 'wire', id: c.shieldWireId, text: 'Shield wire' }), el('p.explain', {}, 'Its ends start bare. On the schematic, drag one to where the shield grounds and leave the other cut back.')] : el('p.explain', {}, 'Braid or foil around the wires, with a drain wire of its own.'),
+          el('button.small', { type: 'button', onclick: () => engine.change({ op: 'shield', id: c.id }) }, c.shieldWireId ? 'Remove the shield' : 'Add a shield')),
+        section('Wires', wireList(data.wires)), section(null, row('Notes', input('notes', { area: true }))), el('button.more', { type: 'button', onclick: () => engine.change({ op: 'ungroup', id: c.id }) }, 'Take the cable apart and keep the wires')];
     },
     segment(items) {
       const s = data.summary;
@@ -247,6 +252,15 @@ export function startInspector(box, engine, act) {
   const wireList = (wires) => el('ul.wires', {}, wires.map((w) => el('li', {}, el('button', { type: 'button', onclick: () => engine.change({ op: 'select', kind: 'wire', id: w.id }) }, dot(w.base, w.stripe), el('span', {}, w.text)))));
   const points = () => (data.points.length ? section('Joins', el('ul.wires', {}, data.points.map((p) => el('li', {}, el('button', { type: 'button', disabled: !p.wire, onclick: () => engine.change({ op: 'select', kind: 'wire', id: p.wire.id }) },
     p.wire ? dot(p.wire.base, p.wire.stripe) : el('span.dot.empty'), el('span', {}, p.wired || 'Open', p.circuit ? el('small', {}, p.circuit) : null)))))) : null);
+
+  // Several loose wires can become one cable.
+  function group(items) {
+    const make = (preset) => engine.change({ op: 'makeCable', wires: items.map((w) => w.id), preset });
+    const pair = items.length === 2;
+    const choice = (title, text, preset, icon2) => el('button.choice', { type: 'button', onclick: () => make(preset) }, icon(icon2), el('span', {}, el('strong', {}, title), el('small', {}, text)));
+    return section('Make a cable', pair ? choice('CAN pair', 'Twisted once an inch', 'can', 'cable') : null, pair ? choice('Shielded pair', 'Twisted, with a shield and drain wire', 'shielded', 'segment') : null,
+      choice(pair ? 'Plain twisted pair' : `Cable of ${items.length} wires`, pair ? 'Set the rest yourself' : 'Twisted; add a shield or jacket after', '', 'harness'));
+  }
 
   // The bundle cut through: every wire in its color, packed round.
   function bundle(wires) {
