@@ -36,3 +36,10 @@ submitted before that table existed are not in the search until they are submitt
 Import pin list needs `pdf/pdf.min.mjs`, `pdf/pdf.worker.min.mjs` (legacy/build of the npm package
 pdfjs-dist 6.5.438, Apache-2.0) and that package's LICENSE as `pdf/LICENSE.txt` in the published
 folder. Page tests: `node web/test.mjs`.
+
+## Taking in a new version of the original
+  git fetch https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer.git main
+  git push origin FETCH_HEAD:main          (keeps `main` an exact copy)
+  git switch web && git merge FETCH_HEAD
+Then rebuild, run all the tests and publish. The fork's front page is .github/README.md, which GitHub
+shows instead of README.md, so the original's README merges without conflicts.
