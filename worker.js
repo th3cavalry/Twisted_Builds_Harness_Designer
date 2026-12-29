@@ -4,6 +4,8 @@
 // Bindings: DB (D1). Variable: ADMIN_USER (users.id of who moderates shared designs).
 // Secrets: GOOGLE_CLIENT_ID/_SECRET, GITHUB_CLIENT_ID/_SECRET.
 
+import { readHarness } from './tbh.js';
+
 const MAX_BYTES = 1_500_000; // under D1's row limit
 const MAX_DESIGNS = 100;
 const SESSION_SECONDS = 30 * 24 * 3600;
@@ -11,7 +13,8 @@ const STATUSES = ['verified', 'measured', 'untested'];
 const PAGE = 50;
 const MAX_WAITING = 5; // factory submissions per person waiting for approval
 const COMMENTS_PER_HOUR = 20;
-const MAX_UNPACKED = 8_000_000; // bytes of one entry in a .tbh file
+const KEEP_VERSIONS = 10; // earlier saves kept per design
+const MAX_STORED = 40_000_000; // bytes per person, earlier saves included
 const MAX_INDEX = 1_500_000; // characters of a template's connector list
 
 const PROVIDERS = {
@@ -187,7 +190,7 @@ function removeDesigns(env, where, ...args) {
   return env.DB.batch([
     ...removeFeedback(env, ids, ...args),
     env.DB.prepare(`DELETE FROM factory WHERE state != 'approved' AND design_id IN (${ids})`).bind(...args),
-    ...['shares', 'credits'].map((table) =>
+    ...['shares', 'credits', 'versions'].map((table) =>
       env.DB.prepare(`DELETE FROM ${table} WHERE design_id IN (${ids})`).bind(...args),
     ),
     env.DB.prepare(`DELETE FROM designs WHERE ${where}`).bind(...args),
@@ -228,55 +231,9 @@ async function share(request, env, user, id) {
   return json({});
 }
 
-// One JSON entry of a .tbh file (a zip), or null if there is none. Throws on a damaged file.
-async function readEntry(bytes, wanted) {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let end = bytes.length - 22;
-  while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
-  if (end < 0) throw new Error('not a zip');
-  let at = view.getUint32(end + 16, true);
-  for (let left = view.getUint16(end + 10, true); left > 0; left--) {
-    if (view.getUint32(at, true) !== 0x02014b50) throw new Error('bad directory');
-    const nameLength = view.getUint16(at + 28, true);
-    const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLength));
-    if (name === wanted) {
-      const method = view.getUint16(at + 10, true);
-      const local = view.getUint32(at + 42, true);
-      const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
-      const packed = bytes.subarray(start, start + view.getUint32(at + 20, true));
-      if (method !== 0 && method !== 8) throw new Error('unknown compression');
-      const stream = new Blob([packed]).stream();
-      const chunks = [];
-      let size = 0;
-      for await (const chunk of method ? stream.pipeThrough(new DecompressionStream('deflate-raw')) : stream) {
-        size += chunk.byteLength;
-        if (size > MAX_UNPACKED) throw new Error('too large');
-        chunks.push(chunk);
-      }
-      return JSON.parse(await new Blob(chunks).text());
-    }
-    at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
-  }
-  return null;
-}
-
 // The connectors of a .tbh file as rows for factory_connectors.
 async function connectorRows(bytes) {
-  const connectors = (await readEntry(bytes, 'connectors.json')) || [];
-  const wires = (await readEntry(bytes, 'wires.json')) || [];
-  const onPin = new Map();
-  for (const wire of wires) {
-    const color = [wire.baseColor, wire.stripeColor].filter(Boolean).join('/');
-    const { value, system } = wire.gauge || {};
-    const size = value ? (system === 'awg' ? `${value} AWG` : `${value} mm2`) : '';
-    const wireText = [color, size].filter(Boolean).join(' ');
-    for (const end of [wire.endA, wire.endB]) {
-      if (!wireText || !end || end.type !== 'pin') continue;
-      const key = `${end.connectorId} ${end.pinId}`;
-      onPin.set(key, [...(onPin.get(key) || []), wireText]);
-    }
-  }
-  return connectors.map((c) => ({
+  return (await readHarness(bytes)).map((c) => ({
     label: text(c.label, 100),
     part_number: text(c.partNumber, 100),
     manufacturer: text(c.manufacturer, 100),
@@ -285,8 +242,8 @@ async function connectorRows(bytes) {
     pins: JSON.stringify(
       c.pins.map((p) => ({
         label: text(p.label, 40),
-        circuit: text(p.circuitText, 200),
-        wires: (onPin.get(`${c.id} ${p.id}`) || []).join(', '),
+        circuit: text(p.circuit, 200),
+        wires: p.wires.map((w) => [w.color, w.size].filter(Boolean).join(' ')).filter(Boolean).join(', '),
         notes: text(p.notes, 300),
       })),
     ),
@@ -535,6 +492,39 @@ async function library(request, env, user, url, kind, id, action) {
   return fail(405, 'Method not allowed.');
 }
 
+// Before a save replaces a design: keeps what is there as an earlier version, then drops the
+// oldest versions over the limits.
+async function keepVersion(env, user, name, adding) {
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO versions (id, design_id, data, size, updated)
+       SELECT ?, id, data, size, updated FROM designs WHERE user_id = ? AND name = ?`,
+    ).bind(crypto.randomUUID(), user.id, name),
+    env.DB.prepare(
+      `DELETE FROM versions WHERE id IN (SELECT id FROM (
+         SELECT versions.id, row_number() OVER (PARTITION BY design_id ORDER BY versions.updated DESC, versions.rowid DESC) AS nth,
+           sum(versions.size) OVER (ORDER BY versions.updated DESC, versions.rowid DESC) AS total
+         FROM versions JOIN designs ON designs.id = design_id WHERE user_id = ?)
+       WHERE nth > ? OR total > ? - (SELECT COALESCE(sum(size), 0) FROM designs WHERE user_id = ?))`,
+    ).bind(user.id, KEEP_VERSIONS, MAX_STORED - adding, user.id),
+  ]);
+}
+
+async function versions(request, env, user, id, version) {
+  if (request.method !== 'GET') return fail(405, 'Method not allowed.');
+  if (!(await owns(env, user, id))) return fail(404, 'Not found.');
+  if (!version) {
+    const { results } = await env.DB.prepare(
+      'SELECT id, size, updated FROM versions WHERE design_id = ? ORDER BY updated DESC, rowid DESC',
+    )
+      .bind(id)
+      .all();
+    return json({ versions: results });
+  }
+  const row = await env.DB.prepare('SELECT data FROM versions WHERE id = ? AND design_id = ?').bind(version, id).first();
+  return row ? octets(row.data) : fail(404, 'Not found.');
+}
+
 async function designs(request, env, user, url, id) {
   const method = request.method;
   if (!id && method === 'GET') {
@@ -561,6 +551,7 @@ async function designs(request, env, user, url, id) {
       .bind(user.id, name)
       .first();
     if (others >= MAX_DESIGNS) return fail(409, `You can keep up to ${MAX_DESIGNS} designs.`);
+    await keepVersion(env, user, name, data.length);
     const saved = await env.DB.prepare(
       `INSERT INTO designs (id, user_id, name, data, size, updated) VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT (user_id, name) DO UPDATE SET data = excluded.data, size = excluded.size, updated = excluded.updated
@@ -637,6 +628,8 @@ async function handle(request, env) {
   }
   const sharing = path.match(/^\/api\/designs\/([0-9a-f-]{36})\/share$/);
   if (sharing) return share(request, env, user, sharing[1]);
+  const history = path.match(/^\/api\/designs\/([0-9a-f-]{36})\/versions(?:\/([0-9a-f-]{36}))?$/);
+  if (history) return versions(request, env, user, history[1], history[2]);
   const submission = path.match(/^\/api\/designs\/([0-9a-f-]{36})\/factory$/);
   if (submission) return submit(request, env, user, submission[1]);
   const comment = path.match(/^\/api\/comments\/([0-9a-f-]{36})$/);
