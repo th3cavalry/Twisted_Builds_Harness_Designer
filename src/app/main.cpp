@@ -55,7 +55,7 @@ int main(int argc, char *argv[])
 #endif
     window.show();
 #ifdef Q_OS_WASM
-    tbh::app::web::installBridge(&window);
+    tbh::app::web::installBridge(&window, &theme);
 #endif
     if (const QString warning = tbh::app::portable::fallbackWarning(portableSetup); !warning.isEmpty()) {
         QTimer::singleShot(0, &window, [&window, warning] {

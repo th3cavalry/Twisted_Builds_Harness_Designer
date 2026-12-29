@@ -50,7 +50,18 @@ async function startAccount(app) {
     return b;
   }
 
+  // While one of the app's own menus or windows is open it cannot answer. A menu is closed for the person.
+  async function ready() {
+    app.tbhDismiss();
+    for (let i = 0; i < 12; i++) {
+      if (app.tbhReady() === true) return;
+      await new Promise((done) => setTimeout(done, 80));
+    }
+    throw new Error('Close the window that is open in the editor first, then try again.');
+  }
+
   async function save() {
+    await ready();
     const copy = app.tbhSnapshot();
     if (!copy.data.length) throw new Error('The design could not be copied out of the app.');
     const name = (prompt('Save online as (an existing name is replaced):', copy.name || 'Untitled') || '').trim();
@@ -68,6 +79,7 @@ async function startAccount(app) {
   async function download(path, name) {
     const data = new Uint8Array(await (await api(path)).arrayBuffer());
     dialog.close();
+    await ready();
     app.tbhOpen(name, data);
   }
 
@@ -156,7 +168,7 @@ async function startAccount(app) {
         }),
       );
     });
-    show('My designs', false, rows, 'Nothing saved online yet.');
+    show('My projects', false, rows, 'Nothing saved online yet.');
   }
 
   const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body || {}) });
@@ -246,9 +258,9 @@ async function startAccount(app) {
       );
       if (signedIn) {
         actions.push(
-          button('Fork to my designs', async () => {
+          button('Fork to my projects', async () => {
             const { name } = await (await post(`${path}/copy`)).json();
-            alert(`Copied to My designs as "${name}".`);
+            alert(`Copied to My projects as "${name}".`);
           }),
         );
         if (!d.mine) {
@@ -433,8 +445,8 @@ async function startAccount(app) {
         sheet.hidden = tables.length < 2;
         return draw(tables[0].rows);
       }
-      if (data.slice(0, 1000).includes(0)) throw new Error('That kind of file cannot be read. Export it as a PDF, picture, Excel or CSV file and choose that.');
-      const isPdf = data[0] === 0x25 && data[1] === 0x50; // "%P"
+      const isPdf = starts(0x25, 0x50, 0x44, 0x46);
+      if (!isPdf && data.slice(0, 1000).includes(0)) throw new Error('That kind of file cannot be read. Export it as a PDF, picture, Excel or CSV file and choose that.');
       pdf = isPdf ? await lists.openPdf(data) : null;
       pages.hidden = !isPdf;
       if (isPdf) {
@@ -493,7 +505,7 @@ async function startAccount(app) {
         await showList();
       }),
     );
-    const add = button('Import', async () => importPins());
+    const add = button('Import', async () => ready().then(() => importPins()));
     if (!user) {
       const links = providers.map((p) => {
         const link = document.createElement('a');

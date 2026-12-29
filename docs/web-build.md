@@ -21,6 +21,16 @@ server/prompt.js (all of server/*.js but the tests also goes beside worker.js), 
 `web/make-changelog.py`; add web changes to web/CHANGELOG.md), LICENSE (as LICENSE.txt), qtloader.js,
 twisted-harness-designer.js and the shrunk .wasm.
 
+## The page around the app
+web/index.html is the home page and web/edit.html the editor. web/shell.js draws the menus, tools and tabs from
+what src/app/ui/WebShell.cpp reports, so new ones in the original show up by themselves; it hides the app's own.
+A tool the page has no picture for gets a plain square: add one to ICONS in web/shell.js. web/theme.js keeps light or
+dark (localStorage `theme`) and must be loaded in <head> before site.css. web/picture.js draws the project pictures.
+The published folder also needs example.tbh (example_harness/S10_harness_design.tbh) and fonts/: barlow-latin-400,
+-500 and -600-normal.woff2 and barlow-semi-condensed-latin-600-normal.woff2 (npm @fontsource/barlow and
+@fontsource/barlow-semi-condensed, SIL OFL, with the LICENSE), and barlow-400.ttf, the 400 file converted with
+fontTools for the drawing area.
+
 ## Shared designs
 Online designs are private. Share (in My designs) makes one public: anyone can search, open it, and,
 when signed in, copy it (the copy keeps the author's credit) or report it. Database tables are in

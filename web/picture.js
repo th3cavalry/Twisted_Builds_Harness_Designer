@@ -3,8 +3,8 @@
 // readDesign() in tbh.js gives.
 const SVG = 'http://www.w3.org/2000/svg';
 const COLORS = {
-  BLK: '#2b3035', BRN: '#7b4a24', RED: '#d62728', ORN: '#ff8c1a', YEL: '#f2d21b', GRN: '#2ca02c', BLU: '#1f5fd6', VIO: '#8e44ad', GRY: '#8c8c8c',
-  WHT: '#cfd6db', PNK: '#f48fb1', TAN: '#d2b48c', 'LT GRN': '#90ee90', 'DK GRN': '#1b5e20', 'LT BLU': '#81c3f5', 'DK BLU': '#0d2b6b',
+  BLK: 'light-dark(#2b3035, #717c87)', BRN: '#7b4a24', RED: '#d62728', ORN: '#ff8c1a', YEL: '#f2d21b', GRN: '#2ca02c', BLU: '#1f5fd6', VIO: '#8e44ad', GRY: '#8c8c8c',
+  WHT: '#cfd6db', PNK: '#f48fb1', TAN: '#d2b48c', 'LT GRN': '#90ee90', 'DK GRN': '#1b5e20', 'LT BLU': '#81c3f5', 'DK BLU': 'light-dark(#0d2b6b, #3a5fb0)',
 };
 const MOST = 16; // wires drawn side by side in one bundle
 

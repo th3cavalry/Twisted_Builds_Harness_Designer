@@ -4,8 +4,9 @@
 
 namespace tbh::app {
 class MainWindow;
+class Theme;
 }
 
 namespace tbh::app::web {
-void installBridge(MainWindow *window);
+void installBridge(MainWindow *window, Theme *theme);
 }

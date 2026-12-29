@@ -1,5 +1,13 @@
 ## 2026-12-29
 
+- **New look:** a home page with your projects, factory harnesses and shared projects, each with a picture drawn
+  from its own layout and wire colors. In the editor the menus, tools, tabs and Save are now part of the web page;
+  the drawing area and everything it does are still the original app.
+- **Light and dark:** pick Light, Dark or Match my device from the half-circle button at the top of every page. It is
+  remembered in this browser.
+- **Phones:** the editor's tools move to the bottom and Properties opens over the drawing. The bench view is still
+  the better page for a phone.
+- **Fixed:** some PDFs were refused by Import, and saving did not work while a right-click menu was open.
 - **Import a file** (was Import pin list) reads Excel, Word and WireViz files and pictures as well. A table with
   Connector columns brings in a whole harness: several connectors, the wires between them, splices and grounds.
 - **Pins from a picture** (Import pin list > From a scan or picture): use your own AI by copy and paste, or

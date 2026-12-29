@@ -25,18 +25,37 @@ function icon(text) {
 
 export async function startShell(app) {
   const font = await fetch('fonts/barlow-400.ttf').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
-  app.tbhShell(new Uint8Array(font || 0), matchMedia('(prefers-color-scheme: dark)').matches);
-  const state = (menus = false) => JSON.parse(app.tbhState(menus));
-  // Typing should go back to the drawing after a press.
+  app.tbhShell(new Uint8Array(font || 0), theme.isDark());
+  addEventListener('themechange', () => app.tbhDark(theme.isDark()));
+  // Qt only notices when the browser window changes, not when the page moves its parts around.
+  new ResizeObserver(() => {
+    visualViewport.dispatchEvent(new Event('resize'));
+    setTimeout(() => app.tbhFit(), 30);
+  }).observe($('screen'));
+  // Null while the app is in the middle of something, such as opening a dialog.
+  const state = (menus = false) => {
+    const text = app.tbhState(menus);
+    return typeof text === 'string' ? JSON.parse(text) : null;
+  };
+  // Typing goes back to the drawing after a press.
+  const canvases = (node) => [...node.querySelectorAll('*')].flatMap((n) => (n.shadowRoot ? canvases(n.shadowRoot) : n.tagName === 'CANVAS' ? [n] : []));
+  const typeInDrawing = () => ($('screen').shadowRoot ? canvases($('screen').shadowRoot) : canvases($('screen')))[0]?.focus();
   const press = (id) => {
     app.tbhPress(id);
-    document.activeElement?.blur();
+    typeInDrawing();
     setTimeout(show, 60);
   };
 
   function menuItems(items) {
     return items.flatMap((item) => {
       if (item.line) return [item.text ? make('h4', item.text) : make('hr')];
+      // The app's own light and dark: the page decides, for all its parts.
+      if (item.text === 'Theme') return [make('h4', item.text), ...Object.entries(theme.names).map(([id, name]) => {
+        const b = make('button', name);
+        b.setAttribute('aria-checked', theme.choice === id);
+        b.onclick = () => theme.set(id);
+        return b;
+      })];
       if (item.items) return item.items.length ? [make('h4', item.text), ...menuItems(item.items)] : [];
       const b = make('button', item.text);
       b.disabled = !item.on;
@@ -54,21 +73,15 @@ export async function startShell(app) {
       const inside = make('div');
       box.append(make('summary', menu.text), inside);
       // Read again each time: what is possible changes with the selection.
-      box.ontoggle = () => box.open && inside.replaceChildren(...menuItems(state(true).menus[i].items));
+      box.ontoggle = () => !box.open ? typeInDrawing() : inside.replaceChildren(...menuItems(state(true)?.menus[i].items || []));
       inside.onclick = () => (box.open = false);
       return box;
     }));
   }
-  document.addEventListener('pointerdown', (event) => {
-    for (const box of document.querySelectorAll('.menu[open]')) if (!box.contains(event.target)) box.open = false;
-  }, true);
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') for (const box of document.querySelectorAll('.menu[open]')) box.open = false;
-  }, true);
-
   let last = '';
   function show() {
     const now = state();
+    if (!now) return;
     const { name, saved } = { name: app.tbhName(), saved: !window.tbhUnsaved };
     const text = JSON.stringify([now, name, saved]);
     if (text === last) return;
@@ -80,6 +93,7 @@ export async function startShell(app) {
       if (i === now.tab) b.setAttribute('aria-current', 'page');
       b.onclick = () => {
         app.tbhTab(i);
+        typeInDrawing();
         show();
       };
       return b;
@@ -96,7 +110,7 @@ export async function startShell(app) {
       b.onclick = () => press(tool.id);
       return b;
     }));
-    $('said').textContent = now.status === 'Ready' ? '' : now.status;
+    $('said').textContent = now.status === 'Ready' ? '' : now.status.replace('/tmp/web-files/', '');
     const count = /\d+/.exec(now.problemsDock.title)?.[0];
     $('problems').textContent = count ? `${count} to check` : 'No problems';
     $('problems').className = count ? 'some' : '';
@@ -108,6 +122,17 @@ export async function startShell(app) {
       };
     }
   }
+  // The frames of the app's dialogs, in the page's colors.
+  const frames = make('style', `.qt-window.has-border:not(.maximized) { border: 1px solid var(--line) !important; border-radius: 6px; overflow: hidden; }
+    .title-bar, .qt-window.inactive .title-bar { background: var(--sheet) !important; color: var(--ink) !important; font: 600 16px Barlow !important; opacity: 1; }
+    .title-bar .window-name { color: var(--ink) !important; font: 600 16px Barlow !important; }
+    .title-bar img { filter: var(--mark); }`);
+  const root = canvases($('screen'))[0]?.getRootNode();
+  if (root instanceof ShadowRoot) root.append(frames);
+  // A press on the page closes a menu the app has open, as anywhere else.
+  document.addEventListener('pointerdown', (event) => {
+    if (!$('screen').contains(event.target)) app.tbhDismiss();
+  }, true);
   drawMenus();
   show();
   setInterval(show, 400);

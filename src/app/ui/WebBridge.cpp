@@ -3,7 +3,9 @@
 
 #include "MainWindow.h"
 #include "WebShell.h"
+#include "theme/Theme.h"
 
+#include <QApplication>
 #include <QTimer>
 #include <emscripten/bind.h>
 #include <emscripten/val.h>
@@ -14,6 +16,7 @@ namespace tbh::app::web {
 namespace {
 
 MainWindow *g_window = nullptr;
+Theme *g_theme = nullptr;
 
 // {name, revision, data: Uint8Array}; data is empty if the copy failed.
 emscripten::val snapshot()
@@ -49,11 +52,27 @@ std::string addConnectors(const std::string &json)
     return g_window->webAddConnectors(QByteArray::fromStdString(json)).toStdString();
 }
 
+void setDark(bool dark)
+{
+    g_theme->setMode(dark ? Theme::Mode::Dark : Theme::Mode::Light);
+    styleShell(g_window, dark);
+}
+
 void start(const emscripten::val &font, bool dark)
 {
     const std::vector<unsigned char> bytes = emscripten::convertJSArrayToNumberVector<unsigned char>(font);
-    startShell(g_window, QByteArray(reinterpret_cast<const char *>(bytes.data()), qsizetype(bytes.size())), dark);
+    startShell(g_window, QByteArray(reinterpret_cast<const char *>(bytes.data()), qsizetype(bytes.size())));
+    setDark(dark);
+    shellFit(g_window);
 }
+// False while a dialog or menu of the app is open.
+bool ready() { return !QApplication::activePopupWidget() && !QApplication::activeModalWidget(); }
+void dismiss()
+{
+    if (QWidget *popup = QApplication::activePopupWidget())
+        popup->close();
+}
+void fit() { shellFit(g_window); }
 std::string name() { return g_window->webDesignName().toStdString(); }
 std::string state(bool withMenus) { return shellState(g_window, withMenus).toStdString(); }
 void press(int id) { shellPress(g_window, id); }
@@ -63,9 +82,10 @@ void find(const std::string &text) { shellFind(g_window, QByteArray::fromStdStri
 
 } // namespace
 
-void installBridge(MainWindow *window)
+void installBridge(MainWindow *window, Theme *theme)
 {
     g_window = window;
+    g_theme = theme;
 }
 
 } // namespace tbh::app::web
@@ -77,6 +97,10 @@ EMSCRIPTEN_BINDINGS(tbh_web)
     emscripten::function("tbhOpen", &tbh::app::web::open);
     emscripten::function("tbhAddConnectors", &tbh::app::web::addConnectors);
     emscripten::function("tbhShell", &tbh::app::web::start);
+    emscripten::function("tbhDark", &tbh::app::web::setDark);
+    emscripten::function("tbhReady", &tbh::app::web::ready);
+    emscripten::function("tbhDismiss", &tbh::app::web::dismiss);
+    emscripten::function("tbhFit", &tbh::app::web::fit);
     emscripten::function("tbhName", &tbh::app::web::name);
     emscripten::function("tbhState", &tbh::app::web::state);
     emscripten::function("tbhPress", &tbh::app::web::press);

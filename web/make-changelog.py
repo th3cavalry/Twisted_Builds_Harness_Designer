@@ -25,9 +25,10 @@ PAGE = f'''<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>Changelog - Harness Designer (web app)</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="site.css">
 <style>
-  :root {{ color-scheme: light dark; }}
-  body {{ max-width: 46rem; margin: 0 auto; padding: 1rem; font: 16px/1.5 system-ui, sans-serif;
+  body {{ max-width: 46rem; margin: 0 auto; padding: 1rem; line-height: 1.5;
          overflow-wrap: anywhere; }}
   section {{ border-top: 2px solid #888; margin-top: 2rem; }}
   li {{ margin: .4rem 0; }}
@@ -35,6 +36,7 @@ PAGE = f'''<!doctype html>
 </style>
 </head>
 <body>
+<div class="bar noprint"><a class="brand" href="./"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M2 7h6c4 0 4 10 8 10h6" stroke="#d62728"/><path d="M2 12h20" stroke="currentColor"/><path d="M2 17h6c4 0 4-10 8-10h6" stroke="#1f5fd6"/></svg>Harness Designer</a><div data-theme-menu></div></div>
 <h1>Changelog</h1>
 <p><a href="#web">Web app additions</a> &middot; <a href="#original">Original app</a></p>
 <section id="web">

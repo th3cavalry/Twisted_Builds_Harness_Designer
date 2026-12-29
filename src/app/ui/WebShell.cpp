@@ -3,8 +3,11 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QComboBox>
+#include <QDir>
 #include <QDockWidget>
 #include <QFontDatabase>
+#include <QFormLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -12,12 +15,18 @@
 #include <QMainWindow>
 #include <QMenu>
 #include <QMenuBar>
+#include <QPainter>
+#include <QPixmap>
 #include <QPointer>
+#include <QScreen>
+#include <QStackedWidget>
 #include <QStatusBar>
 #include <QTabBar>
 #include <QTabWidget>
 #include <QToolBar>
 #include <QWindow>
+
+using namespace Qt::StringLiterals;
 
 namespace tbh::app::web {
 namespace {
@@ -86,6 +95,51 @@ void takeKeys(QMainWindow *window)
         handle->requestActivate();
 }
 
+// A panel only as wide as what it shows now, not as its widest page.
+void slim(QDockWidget *dock)
+{
+    for (QFormLayout *form : dock->findChildren<QFormLayout *>())
+        form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    for (QComboBox *box : dock->findChildren<QComboBox *>()) {
+        box->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+        box->setMinimumContentsLength(6);
+    }
+    for (QStackedWidget *stack : dock->findChildren<QStackedWidget *>()) {
+        const auto fit = [stack](int current) {
+            for (int i = 0; i < stack->count(); ++i) {
+                const auto across = i == current ? QSizePolicy::Preferred : QSizePolicy::Ignored;
+                stack->widget(i)->setSizePolicy(across, stack->widget(i)->sizePolicy().verticalPolicy());
+            }
+        };
+        QObject::connect(stack, &QStackedWidget::currentChanged, stack, fit);
+        fit(stack->currentIndex());
+    }
+}
+
+// Phones: a panel takes the whole width instead of a side.
+bool isNarrow(QMainWindow *window)
+{
+    return window->screen()->geometry().width() < 700;
+}
+
+// A small mark (10 x 6) for boxes and lists, as a file: style sheets take pictures only from files.
+QString mark(const QString &name, const QString &color, const QPolygonF &line)
+{
+    const QString path = QDir::tempPath() + QStringLiteral("/%1-%2").arg(name, color.mid(1));
+    for (int scale : {1, 2}) {
+        QPixmap picture(QSize(10, 6) * scale);
+        picture.fill(Qt::transparent);
+        QPainter painter(&picture);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.scale(scale, scale);
+        painter.setPen(QPen(QColor(color), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        painter.drawPolyline(line);
+        painter.end();
+        picture.save(path + (scale == 2 ? QStringLiteral("@2x.png") : QStringLiteral(".png")));
+    }
+    return path + QStringLiteral(".png");
+}
+
 QTabWidget *tabsOf(QMainWindow *window)
 {
     return qobject_cast<QTabWidget *>(window->centralWidget());
@@ -93,18 +147,76 @@ QTabWidget *tabsOf(QMainWindow *window)
 
 } // namespace
 
-void startShell(QMainWindow *window, const QByteArray &font, bool dark)
+void styleShell(QMainWindow *window, bool dark)
 {
-    QString family = QApplication::font().family();
+    const QString line = dark ? QStringLiteral("#3a3e45") : QStringLiteral("#d5dadf");
+    const QString field = dark ? QStringLiteral("#1b1d21") : QStringLiteral("#ffffff");
+    const QString panel = dark ? QStringLiteral("#24262b") : QStringLiteral("#ffffff");
+    const QString soft = dark ? QStringLiteral("#2e3137") : QStringLiteral("#eef1f3");
+    const QString quiet = dark ? QStringLiteral("#a3adb6") : QStringLiteral("#58626b");
+    const QString ink = dark ? QStringLiteral("#e6e8eb") : QStringLiteral("#20262b");
+    const QString blue = dark ? QStringLiteral("#7aa7f7") : QStringLiteral("#1f5fd6");
+    const QString down = mark(u"down"_s, quiet, {{1.5, 1}, {5, 4.5}, {8.5, 1}});
+    const QString up = mark(u"up"_s, quiet, {{1.5, 5}, {5, 1.5}, {8.5, 5}});
+    const QString tick = mark(u"tick"_s, u"#ffffff"_s, {{1.8, 2.8}, {4, 5}, {8, 1}});
+    QString style = QStringLiteral(
+        "* { font-family: \"@family\"; }"
+        "QMainWindow, QDialog, QTabWidget, QStackedWidget { background: @panel; }"
+        "QMainWindow::separator { background: @line; width: 1px; height: 1px; }"
+        "QToolBar { border: 0; padding: 0; margin: 0; }"
+        "QDockWidget > QWidget, QScrollArea, QScrollArea > QWidget > QWidget { background: @panel; }"
+        "QLineEdit, QComboBox, QAbstractSpinBox, QPlainTextEdit, QTextEdit { background: @field; border: 1px solid @line; border-radius: 4px; padding: 4px 6px; }"
+        "QLineEdit:focus, QComboBox:focus, QAbstractSpinBox:focus, QPlainTextEdit:focus, QTextEdit:focus { border: 1px solid @blue; }"
+        "QLineEdit:disabled, QComboBox:disabled, QAbstractSpinBox:disabled { background: @panel; }"
+        "QComboBox::drop-down { border: 0; width: 22px; }"
+        "QComboBox::down-arrow, QAbstractSpinBox::down-arrow { image: url(@down); width: 10px; height: 6px; }"
+        "QAbstractSpinBox::up-arrow { image: url(@up); width: 10px; height: 6px; }"
+        "QAbstractSpinBox::up-button, QAbstractSpinBox::down-button { border: 0; width: 20px; background: transparent; }"
+        "QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover { background: @soft; }"
+        "QAbstractItemView QLineEdit, QAbstractItemView QComboBox, QAbstractItemView QAbstractSpinBox, QGraphicsView QLineEdit { border-radius: 0; padding: 0 2px; }"
+        "QPushButton { background: @soft; border: 0; border-radius: 4px; padding: 6px 12px; }"
+        "QPushButton:hover, QPushButton:focus { background: @line; }"
+        "QPushButton:disabled { color: @quiet; }"
+        "QPushButton:default { background: #1f5fd6; color: #ffffff; }"
+        "QCheckBox::indicator { width: 14px; height: 14px; border: 1px solid @quiet; border-radius: 3px; background: @field; }"
+        "QCheckBox::indicator:checked { background: #1f5fd6; border-color: #1f5fd6; image: url(@tick); }"
+        "QCheckBox::indicator:disabled { border-color: @line; }"
+        "QGroupBox { border: 0; border-top: 1px solid @line; margin-top: 24px; padding-top: 6px; font-weight: 600; }"
+        "QGroupBox::title { subcontrol-origin: margin; left: 0; top: 4px; }"
+        "QTabWidget::pane { border: 0; border-top: 1px solid @line; }"
+        "QTabBar { background: transparent; }"
+        "QTabBar::tab { background: transparent; color: @quiet; border: 0; border-bottom: 2px solid transparent; padding: 6px 12px; }"
+        "QTabBar::tab:hover { color: @ink; }"
+        "QTabBar::tab:selected { color: @ink; border-bottom: 2px solid @blue; }"
+        "QTabBar QToolButton { background: @soft; border: 0; }"
+        "QMenu { background: @panel; border: 1px solid @line; padding: 5px; }"
+        "QMenu::item { padding: 6px 26px 6px 24px; border-radius: 4px; }"
+        "QMenu::item:selected { background: @soft; color: @ink; }"
+        "QMenu::item:disabled { color: @quiet; }"
+        "QMenu::separator { height: 1px; background: @line; margin: 5px 4px; }"
+        "QHeaderView::section { background: @soft; border: 0; border-right: 1px solid @line; padding: 5px; }"
+        "QTableView, QListView, QTreeView { border: 1px solid @line; gridline-color: @line; }"
+        "QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }"
+        "QScrollBar:horizontal { background: transparent; height: 10px; margin: 0; }"
+        "QScrollBar::handle { background: @line; border-radius: 4px; min-height: 28px; min-width: 28px; margin: 1px; }"
+        "QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }"
+        "QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }");
+    const std::pair<QLatin1StringView, QString> values[] = {
+        {"@family"_L1, QApplication::font().family()}, {"@line"_L1, line}, {"@field"_L1, field}, {"@panel"_L1, panel},
+        {"@soft"_L1, soft}, {"@quiet"_L1, quiet}, {"@ink"_L1, ink}, {"@blue"_L1, blue}, {"@down"_L1, down}, {"@up"_L1, up}, {"@tick"_L1, tick}};
+    for (const auto &[name, value] : values)
+        style.replace(name, value);
+    window->setStyleSheet(style);
+}
+
+void startShell(QMainWindow *window, const QByteArray &font)
+{
     if (!font.isEmpty()) {
-        const int id = QFontDatabase::addApplicationFontFromData(font);
-        const QStringList families = QFontDatabase::applicationFontFamilies(id);
-        if (!families.isEmpty()) {
-            family = families.constFirst();
-            QFont all(family);
-            all.setPixelSize(14);
-            QApplication::setFont(all);
-        }
+        const QStringList families =
+            QFontDatabase::applicationFontFamilies(QFontDatabase::addApplicationFontFromData(font));
+        // In points: the app works its text sizes out from them.
+        if (!families.isEmpty())
+            QApplication::setFont(QFont(families.constFirst(), 11));
     }
     adopt(window, window->menuBar()->actions());
     window->menuBar()->setFixedHeight(0);
@@ -116,38 +228,27 @@ void startShell(QMainWindow *window, const QByteArray &font, bool dark)
         tabs->tabBar()->hide();
         if (QWidget *corner = tabs->cornerWidget(Qt::TopRightCorner))
             corner->hide();
+        tabs->setMinimumSize(1, 1);
     }
+    // A set minimum lets the window get as small as the page, whatever its contents would like.
+    window->setMinimumSize(1, 1);
+    const bool narrow = isNarrow(window);
     for (QDockWidget *dock : window->findChildren<QDockWidget *>()) {
         dock->setTitleBarWidget(new QWidget(dock));
-        dock->setVisible(dock->objectName() == QLatin1StringView("propertiesDock"));
+        dock->setMinimumSize(1, 1);
+        dock->setVisible(!narrow && dock->objectName() == "propertiesDock"_L1);
     }
-    const QString line = dark ? QStringLiteral("#3b4148") : QStringLiteral("#d5dadf");
-    const QString field = dark ? QStringLiteral("#1b1f23") : QStringLiteral("#ffffff");
-    const QString panel = dark ? QStringLiteral("#24292e") : QStringLiteral("#ffffff");
-    const QString soft = dark ? QStringLiteral("#2f353b") : QStringLiteral("#eef1f3");
-    window->setStyleSheet(QStringLiteral(
-        "* { font-family: \"%5\"; font-size: 14px; }"
-        "QMainWindow { background: %3; }"
-        "QMainWindow::separator { background: %1; width: 1px; height: 1px; }"
-        "QToolBar { border: 0; padding: 0; margin: 0; }"
-        "QDockWidget > QWidget, QDockWidget QScrollArea, QDockWidget QScrollArea > QWidget > QWidget { background: %3; }"
-        "QDockWidget QLineEdit, QDockWidget QComboBox, QDockWidget QSpinBox, QDockWidget QDoubleSpinBox,"
-        "QDockWidget QPlainTextEdit, QDockWidget QTextEdit { background: %2; border: 1px solid %1; border-radius: 4px; padding: 4px 6px; }"
-        "QDockWidget QLineEdit:focus, QDockWidget QComboBox:focus, QDockWidget QSpinBox:focus,"
-        "QDockWidget QDoubleSpinBox:focus, QDockWidget QPlainTextEdit:focus { border: 1px solid #1f5fd6; }"
-        "QDockWidget QPushButton { background: %4; border: 0; border-radius: 4px; padding: 6px 10px; }"
-        "QDockWidget QPushButton:hover { background: %1; }"
-        "QDockWidget QGroupBox { border: 0; border-top: 1px solid %1; margin-top: 22px; padding-top: 6px; font-weight: 600; }"
-        "QDockWidget QGroupBox::title { subcontrol-origin: margin; left: 0; top: 4px; }"
-        "QHeaderView::section { background: %4; border: 0; border-right: 1px solid %1; padding: 5px; }"
-        "QTableView { border: 1px solid %1; gridline-color: %1; }"
-        "QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }"
-        "QScrollBar:horizontal { background: transparent; height: 10px; margin: 0; }"
-        "QScrollBar::handle { background: %1; border-radius: 4px; min-height: 28px; min-width: 28px; margin: 1px; }"
-        "QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }"
-        "QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }").arg(line, field, panel, soft, family));
-    if (auto *properties = window->findChild<QDockWidget *>(QStringLiteral("propertiesDock")))
-        window->resizeDocks({properties}, {420}, Qt::Horizontal);
+    if (auto *properties = window->findChild<QDockWidget *>(QStringLiteral("propertiesDock"))) {
+        slim(properties);
+        window->resizeDocks({properties}, {400}, Qt::Horizontal);
+    }
+}
+
+void shellFit(QMainWindow *window)
+{
+    const QRect room = window->screen()->geometry();
+    if (window->geometry() != room)
+        window->setGeometry(room);
 }
 
 QByteArray shellState(QMainWindow *window, bool withMenus)
@@ -209,8 +310,11 @@ void shellTab(QMainWindow *window, int index)
 
 void shellPanel(QMainWindow *window, const QByteArray &name, bool shown)
 {
-    if (auto *dock = window->findChild<QDockWidget *>(QString::fromUtf8(name)))
+    if (auto *dock = window->findChild<QDockWidget *>(QString::fromUtf8(name))) {
         dock->setVisible(shown);
+        if (shown && isNarrow(window))
+            window->resizeDocks({dock}, {window->width()}, Qt::Horizontal);
+    }
 }
 
 void shellFind(QMainWindow *window, const QByteArray &text)

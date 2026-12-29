@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width">
 <title>Harness Designer (web app)</title>
 <meta name="description" content="Design wiring harnesses in your browser, find factory pinouts, and share your own.">
+<script src="theme.js"></script>
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
@@ -13,7 +14,8 @@
   <header class="bar">
     <a class="brand" href="./"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M2 7h6c4 0 4 10 8 10h6" stroke="#d62728"/><path d="M2 12h20" stroke="currentColor"/><path d="M2 17h6c4 0 4-10 8-10h6" stroke="#1f5fd6"/></svg>Harness Designer</a>
     <nav><a href="#factory">Factory harnesses</a><a href="#shared">Shared projects</a><a href="bench.html">Bench view</a></nav>
-    <span id="who"></span>
+    <div data-theme-menu></div>
+    <div id="who"></div>
   </header>
   <section class="hero" id="hero" hidden>
     <div id="hero-picture"></div>

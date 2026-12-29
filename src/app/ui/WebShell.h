@@ -10,7 +10,11 @@ class QMainWindow;
 namespace tbh::app::web {
 
 // Hides the window's own menu bar, toolbars, tabs and status bar, and gives the rest a plainer look.
-void startShell(QMainWindow *window, const QByteArray &font, bool dark);
+void startShell(QMainWindow *window, const QByteArray &font);
+// The plainer look itself, in the page's light or dark colors.
+void styleShell(QMainWindow *window, bool dark);
+// Makes the window fill the page again after the page gave it more or less room.
+void shellFit(QMainWindow *window);
 // JSON: {"menus": [{"text", "items": [...]}], "tools": [...], "tabs": [...], "tab", "problems", "status"}.
 // Items: {"id", "text", "keys", "on", "checked", "items", "line"}.
 QByteArray shellState(QMainWindow *window, bool withMenus);

@@ -65,9 +65,20 @@ for (const box of document.querySelectorAll('[data-list]')) {
   };
 }
 
+if (new URLSearchParams(location.search).get('signin') === 'failed') alert('Sign-in did not work. Please try again.');
 const { user, providers = [] } = await get('/api/me').then((r) => r.json()).catch(() => ({ user: null }));
 if (user) {
-  $('who').textContent = user.name;
+  const box = make('details', '', 'menu');
+  box.name = 'menu';
+  const out = make('button', 'Sign out');
+  out.onclick = async () => {
+    await fetch('/api/logout', { method: 'POST' });
+    location.reload();
+  };
+  const inside = make('div');
+  inside.append(out);
+  box.append(make('summary', user.name), inside);
+  $('who').append(box);
   $('mine').hidden = false;
   const { designs } = await (await get('/api/designs')).json();
   fill('mine', designs.map((d) => card('designs', d, [`${d.shared ? 'Public' : 'Private'}, saved ${new Date(d.updated * 1000).toLocaleDateString()}`])),
