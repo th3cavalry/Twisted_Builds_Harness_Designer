@@ -2,11 +2,20 @@
 #include "WebBridge.h"
 
 #include "MainWindow.h"
+#include "Document.h"
+#include "PartWarnings.h"
+#include "ProblemsPanel.h"
+#include "SelectionModel.h"
+#include "WebData.h"
 #include "WebShell.h"
+#include "bom/BomView.h"
 #include "theme/Theme.h"
 
 #include <QApplication>
+#include <QJsonDocument>
 #include <QTimer>
+#include <QUndoStack>
+#include <emscripten.h>
 #include <emscripten/bind.h>
 #include <emscripten/val.h>
 #include <string>
@@ -17,6 +26,47 @@ namespace {
 
 MainWindow *g_window = nullptr;
 Theme *g_theme = nullptr;
+
+Document *document() { return g_window->findChild<Document *>(); }
+SelectionModel *selection() { return g_window->findChild<SelectionModel *>(); }
+QJsonObject parsed(const std::string &json) { return QJsonDocument::fromJson(QByteArray::fromStdString(json)).object(); }
+std::string text(const QJsonDocument &json) { return json.toJson(QJsonDocument::Compact).toStdString(); }
+
+// The page's own screens: see WebData.h.
+std::string selectionJson() { return text(QJsonDocument(selectionData(document(), selection()))); }
+std::string partsJson() { return text(QJsonDocument(partsData(document()))); }
+std::string choicesJson(const std::string &request) { return text(QJsonDocument(choices(document(), parsed(request)))); }
+std::string editJson(const std::string &change) { return text(QJsonDocument(edit(document(), selection(), parsed(change)))); }
+void showWire(const std::string &id)
+{
+    if (auto *bom = g_window->findChild<BomView *>())
+        emit bom->wireActivated(QString::fromStdString(id));
+}
+void showProblem(int kind, const std::string &id)
+{
+    if (auto *problems = g_window->findChild<ProblemsPanel *>())
+        emit problems->problemActivated(calc::Problem::Kind(kind), QString::fromStdString(id));
+}
+
+// Tells the page, once per turn of the event loop, that what it shows may have changed.
+void watchChanges()
+{
+    auto *timer = new QTimer(g_window);
+    timer->setSingleShot(true);
+    timer->setInterval(0);
+    QObject::connect(timer, &QTimer::timeout, g_window, [] { EM_ASM({ window.dispatchEvent(new Event('tbhchange')); }); });
+    const auto changed = [timer] { timer->start(); };
+    HarnessModel *model = document()->model();
+    for (auto signal : {&HarnessModel::harnessReset, &HarnessModel::infoChanged, &HarnessModel::settingsChanged,
+                        &HarnessModel::libraryChanged, &HarnessModel::cutMarksChanged})
+        QObject::connect(model, signal, timer, changed);
+    for (auto signal : {&HarnessModel::entityAdded, &HarnessModel::entityChanged, &HarnessModel::entityRemoved})
+        QObject::connect(model, signal, timer, changed);
+    QObject::connect(selection(), &SelectionModel::selectionChanged, timer, changed);
+    QObject::connect(document()->partWarnings(), &PartWarnings::changed, timer, changed);
+    QObject::connect(document()->undoStack(), &QUndoStack::indexChanged, timer, changed);
+    QObject::connect(document(), &Document::modifiedChanged, timer, changed);
+}
 
 // {name, revision, data: Uint8Array}; data is empty if the copy failed.
 emscripten::val snapshot()
@@ -64,6 +114,7 @@ void start(const emscripten::val &font, bool dark)
     startShell(g_window, QByteArray(reinterpret_cast<const char *>(bytes.data()), qsizetype(bytes.size())));
     setDark(dark);
     shellFit(g_window);
+    watchChanges();
 }
 // False while a dialog or menu of the app is open.
 bool ready() { return !QApplication::activePopupWidget() && !QApplication::activeModalWidget(); }
@@ -100,6 +151,12 @@ EMSCRIPTEN_BINDINGS(tbh_web)
     emscripten::function("tbhDark", &tbh::app::web::setDark);
     emscripten::function("tbhReady", &tbh::app::web::ready);
     emscripten::function("tbhDismiss", &tbh::app::web::dismiss);
+    emscripten::function("tbhSelection", &tbh::app::web::selectionJson);
+    emscripten::function("tbhParts", &tbh::app::web::partsJson);
+    emscripten::function("tbhChoices", &tbh::app::web::choicesJson);
+    emscripten::function("tbhEdit", &tbh::app::web::editJson);
+    emscripten::function("tbhShowWire", &tbh::app::web::showWire);
+    emscripten::function("tbhShowProblem", &tbh::app::web::showProblem);
     emscripten::function("tbhFit", &tbh::app::web::fit);
     emscripten::function("tbhName", &tbh::app::web::name);
     emscripten::function("tbhState", &tbh::app::web::state);

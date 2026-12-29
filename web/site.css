@@ -47,49 +47,6 @@ dialog::backdrop { background: #0006; }
 dialog h3 { margin: 0 0 12px; font-size: 24px; }
 @media print { :root { color-scheme: light !important; } body { background: none; } }
 
-/* Editor */
-.editor { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
-#top { display: flex; align-items: center; gap: 14px; padding: 7px 12px; background: var(--sheet); }
-#project { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
-#project strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 34ch; }
-#project-state { color: var(--quiet); font-size: 13px; }
-#tabs { display: flex; margin: 0 auto; background: var(--soft); border-radius: 6px; padding: 3px; }
-#tabs button { background: none; min-height: 32px; }
-#tabs button[aria-current=page] { background: var(--sheet); box-shadow: 0 1px 2px #0003; }
-#account { display: flex; align-items: center; gap: 6px; }
-#menus { display: flex; gap: 2px; padding: 0 8px 5px; background: var(--sheet); border-bottom: 1px solid var(--line); }
-#menus .menu summary { padding: 7px 9px; font-weight: 400; color: var(--quiet); }
-#menus .menu > div { left: 0; right: auto; min-width: 270px; max-height: 75vh; overflow: auto; }
-#menus hr { border: 0; border-top: 1px solid var(--line); margin: 5px 0; }
-#menus .menu div button { min-height: 32px; justify-content: space-between; gap: 20px; }
-#menus kbd { font: 13px Barlow; color: var(--quiet); }
-#menus button:disabled, .editor #tools button:disabled { opacity: .4; cursor: default; }
-#menus .menu div button, .theme div button { padding-left: 30px; position: relative; }
-.menu button[aria-checked=true]::before { content: '\2713'; position: absolute; left: 10px; }
-#menus h4 { margin: 8px 14px 2px 10px; font: 500 13px Barlow; color: var(--quiet); }
-.editor main { flex: 1; min-height: 0; display: flex; }
-.editor #tools { display: flex; flex-direction: column; gap: 3px; padding: 8px 6px; width: 92px; background: var(--sheet); border-right: 1px solid var(--line); overflow-y: auto; }
-.editor #tools button { flex-direction: column; gap: 5px; min-height: 58px; padding: 7px 2px; background: none; font: 500 12.5px/1.1 Barlow; text-align: center; }
-.editor #tools button:hover:not(:disabled) { background: var(--soft); }
-.editor #tools button[aria-pressed=true] { background: light-dark(#dfe9fb, #22375c); color: var(--blue); }
-.editor #tools svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.editor #tools hr { width: 60%; border: 0; border-top: 1px solid var(--line); margin: 4px auto; }
-#stage { position: relative; flex: 1; min-width: 0; }
-#screen { position: absolute; inset: 0; }
-#stage #status { position: absolute; inset: 40% 0 auto; text-align: center; color: var(--quiet); }
-#bottom { display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: var(--sheet); border-top: 1px solid var(--line); }
-#bottom span { flex: 1; color: var(--quiet); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#bottom button { min-height: 30px; font-size: 14px; background: none; }
-#bottom button[aria-pressed=true] { background: var(--soft); }
-#problems.some { color: light-dark(#a35400, #f2b84b); }
-@media (max-width: 760px) {
-  #top { flex-wrap: wrap; gap: 8px; } #tabs { order: 5; margin: 0; width: 100%; } #tabs button { flex: 1; } #account { margin-left: auto; }
-  .editor main { flex-direction: column-reverse; } .editor #tools { flex-direction: row; width: auto; border: 0; border-top: 1px solid var(--line); overflow-x: auto; }
-  .editor #tools button { min-width: 74px; } .editor #tools hr { display: none; } #menus { overflow-x: auto; }
-  /* Fixed: the row scrolls sideways and would cut its own lists off. */
-  .editor .menu > div { position: fixed; top: auto; left: auto; right: 8px; } #menus .menu > div { left: 8px; right: 8px; max-height: 60vh; }
-}
-
 /* Home and library pages */
 .page { max-width: 1160px; margin: 0 auto; padding: 0 20px 60px; }
 .bar { display: flex; align-items: center; gap: 8px; padding: 14px 0; }

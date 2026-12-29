@@ -34,6 +34,13 @@ fontTools for the drawing area.
 After copying the files to the published folder run `python3 web/stamp.py FOLDER VERSION`: web/load.js then reloads a
 page that got a mix of old and new files, which happens for a minute after each publish.
 
+## Our own screens
+Properties (web/inspector.js), the pin table (web/pins.js) and Parts (web/parts.js) are drawn by the page. They read
+and change the harness through src/app/ui/WebData.cpp, which has no browser code and is tested by tst_webdata: every
+change goes through the original's own undo commands, and fields have the names the .tbh format gives them. The app
+sends a `tbhchange` event when anything may have changed. Rare settings still open the original panel ("more" links).
+After taking in a new version of the original, look for new fields in its panels and add them here.
+
 ## Shared designs
 Online designs are private. Share (in My designs) makes one public: anyone can search, open it, and,
 when signed in, copy it (the copy keeps the author's credit) or report it. Database tables are in

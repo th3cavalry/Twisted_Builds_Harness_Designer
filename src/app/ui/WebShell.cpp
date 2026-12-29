@@ -232,11 +232,10 @@ void startShell(QMainWindow *window, const QByteArray &font)
     }
     // A set minimum lets the window get as small as the page, whatever its contents would like.
     window->setMinimumSize(1, 1);
-    const bool narrow = isNarrow(window);
     for (QDockWidget *dock : window->findChildren<QDockWidget *>()) {
         dock->setTitleBarWidget(new QWidget(dock));
         dock->setMinimumSize(1, 1);
-        dock->setVisible(!narrow && dock->objectName() == "propertiesDock"_L1);
+        dock->hide(); // the page has its own
     }
     if (auto *properties = window->findChild<QDockWidget *>(QStringLiteral("propertiesDock"))) {
         slim(properties);

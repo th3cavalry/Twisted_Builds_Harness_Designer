@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include <QJsonArray>
+#include <QJsonObject>
+
+namespace tbh::app {
+class Document;
+class SelectionModel;
+}
+
+// What the web page's own screens show and change, as JSON. No browser code here, so it is
+// tested with the rest of the app.
+namespace tbh::app::web {
+
+// The selected items (or, with nothing selected, the harness) with what the app works out
+// about them, and the problems found.
+QJsonObject selectionData(Document *document, const SelectionModel *selection);
+// The bill of materials and cut list.
+QJsonObject partsData(Document *document);
+// Things to pick from: {"what": "housings" | "boots" | "wired" | "pinParts" | "sleeving", ...}.
+QJsonArray choices(Document *document, const QJsonObject &request);
+// Does one change as one undo step. Returns {} when done, {"error": text}, or {"ask": text}
+// when wires would be deleted: the page asks and sends the same change with "sure": true.
+QJsonObject edit(Document *document, SelectionModel *selection, const QJsonObject &change);
+
+} // namespace tbh::app::web

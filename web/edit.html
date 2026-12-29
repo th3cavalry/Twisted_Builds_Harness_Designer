@@ -8,6 +8,7 @@
 <script src="load.js" data-version="dev"></script>
 <script src="theme.js"></script>
 <link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="editor.css">
 <style>
   dialog { box-sizing: border-box; width: min(640px, 94vw); max-height: 85vh; }
   dialog ul { padding: 0; }
@@ -44,17 +45,27 @@
 <header id="top">
   <a class="brand" href="./" aria-label="Home"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 7h6c4 0 4 10 8 10h6" stroke="#d62728"/><path d="M2 12h20" stroke="currentColor"/><path d="M2 17h6c4 0 4-10 8-10h6" stroke="#1f5fd6"/></svg></a>
   <div id="project"><strong id="project-name">Untitled harness</strong><span id="project-state"></span></div>
+  <nav id="menus" aria-label="Menus"></nav>
   <nav id="tabs" aria-label="Views"></nav>
+  <div id="history"></div>
   <div data-theme-menu></div>
   <div id="account"></div>
+  <button id="more" class="quiet" aria-expanded="false" aria-label="All menus"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </header>
-<nav id="menus" aria-label="Menus"></nav>
 <main>
-  <nav id="tools" aria-label="Tools"></nav>
-  <div id="stage"><div id="screen"></div><p id="status">Opening the editor...</p></div>
+  <div id="stage">
+    <div id="screen"></div><p id="status">Opening the editor...</p>
+    <nav id="tools" aria-label="Tools" hidden></nav>
+    <button id="problems" hidden></button>
+    <section id="problem-list" aria-label="Things to check" hidden></section>
+    <button id="classic-done" hidden>Back to the main panel</button>
+    <section id="pins" aria-label="Pin table" hidden></section>
+  </div>
+  <aside id="inspector" aria-label="Properties" hidden></aside>
+  <section id="parts" aria-label="Parts and cut list" hidden></section>
+  <button id="properties" aria-pressed="true" title="Show or hide the properties panel" hidden></button>
 </main>
-<div id="bottom"><span id="said" role="status"></span>
-  <button id="problems"></button><button id="properties" aria-pressed="true">Properties</button></div>
+<p id="said" role="status"></p>
 <dialog id="designs">
   <h3 id="title">My projects</h3>
   <form id="search" hidden><input id="words"> <button>Search</button></form>
