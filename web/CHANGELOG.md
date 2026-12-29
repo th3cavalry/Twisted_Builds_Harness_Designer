@@ -1,5 +1,11 @@
 ## 2026-12-29
 
+- **Our own Properties, pin table and Parts screens,** running on the original's engine. A wire shows its colors and
+  length, a branch its bundle in cross-section with sleeving sizes that fit, and pins are edited like a spreadsheet,
+  with paste from Excel. A few rare settings still open the original panel from a link.
+- **Cutting mode:** Parts > Start cutting shows one wire at a time in large type and ticks it off as you go. The cut
+  list draws each wire in its color and can be searched.
+- **Editor:** one top bar, a floating toolbar, undo and redo buttons, and a list of problems that jumps to each one.
 - **New look:** a home page with your projects, factory harnesses and shared projects, each with a picture drawn
   from its own layout and wire colors. In the editor the menus, tools, tabs and Save are now part of the web page;
   the drawing area and everything it does are still the original app.
