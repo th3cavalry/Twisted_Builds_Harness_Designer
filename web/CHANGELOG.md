@@ -7,6 +7,7 @@
   remembered in this browser.
 - **Phones:** the editor's tools move to the bottom and Properties opens over the drawing. The bench view is still
   the better page for a phone.
+- **Fixed:** a page opened while the site was being updated could come up half-finished; it now reloads itself.
 - **Fixed:** some PDFs were refused by Import, and saving did not work while a right-click menu was open.
 - **Import a file** (was Import pin list) reads Excel, Word and WireViz files and pictures as well. A table with
   Connector columns brings in a whole harness: several connectors, the wires between them, splices and grounds.

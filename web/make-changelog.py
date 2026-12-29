@@ -25,6 +25,7 @@ PAGE = f'''<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>Changelog - Harness Designer (web app)</title>
+<script src="load.js" data-version="dev"></script>
 <script src="theme.js"></script>
 <link rel="stylesheet" href="site.css">
 <style>

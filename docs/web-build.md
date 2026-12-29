@@ -31,6 +31,9 @@ The published folder also needs example.tbh (example_harness/S10_harness_design.
 @fontsource/barlow-semi-condensed, SIL OFL, with the LICENSE), and barlow-400.ttf, the 400 file converted with
 fontTools for the drawing area.
 
+After copying the files to the published folder run `python3 web/stamp.py FOLDER VERSION`: web/load.js then reloads a
+page that got a mix of old and new files, which happens for a minute after each publish.
+
 ## Shared designs
 Online designs are private. Share (in My designs) makes one public: anyone can search, open it, and,
 when signed in, copy it (the copy keeps the author's credit) or report it. Database tables are in
