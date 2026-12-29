@@ -212,4 +212,4 @@ export function startParts(box, engine, act) {
   };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["parts.js"] = "b7dd33c";
+;if (globalThis.pageFiles) pageFiles.seen["parts.js"] = "9f9007c";

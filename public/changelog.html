@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>Changelog - Harness Designer (web app)</title>
-<script data-version="b7dd33c">
+<script data-version="9f9007c">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // For a minute after a publish the servers can mix old and new files. This notices and loads the page again.
 // web/stamp.py puts it inside each published page and marks every script with the version it belongs to.
@@ -61,6 +61,12 @@ addEventListener('load', () => {
 Twisted Builds LLC.</p>
 <h2>2026-12-29</h2>
 <ul>
+<li><strong>Our own Layout view,</strong> with mouse, trackpad and touch. Bundles are drawn with their real wire colors, braid, loom
+  and heat shrink look like themselves, and picking a wire shows its path through the sleeving. Drag parts onto the
+  board, pull out branches, and type lengths on the drawing. View &gt; Original layout view brings the original back.</li>
+<li><strong>Cables in one press:</strong> select two or more wires and pick CAN pair, Shielded pair or a plain cable in the panel. CAN
+  pairs start at one twist an inch, and a reminder asks where the bus's two 120 ohm end resistors are. Shields and
+  jackets are drawn in the Layout view.</li>
 <li><strong>Our own Properties, pin table and Parts screens,</strong> running on the original's engine. A wire shows its colors and
   length, a branch its bundle in cross-section with sleeving sizes that fit, and pins are edited like a spreadsheet,
   with paste from Excel. A few rare settings still open the original panel from a link.</li>
