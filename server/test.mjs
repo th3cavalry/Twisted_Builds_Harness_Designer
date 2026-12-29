@@ -4,7 +4,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import worker, { MAX_BYTES } from './worker.js';
+import worker from './worker.js';
+
+const MAX_BYTES = 1_500_000; // must match worker.js
 
 const sqlite = new DatabaseSync(':memory:');
 sqlite.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));

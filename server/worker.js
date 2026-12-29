@@ -3,8 +3,8 @@
 // email addresses are stored: only the provider's account id and a display name.
 // Bindings: DB (D1). Secrets: GOOGLE_CLIENT_ID/_SECRET, GITHUB_CLIENT_ID/_SECRET.
 
-export const MAX_BYTES = 1_500_000; // under D1's row limit
-export const MAX_DESIGNS = 100;
+const MAX_BYTES = 1_500_000; // under D1's row limit
+const MAX_DESIGNS = 100;
 const SESSION_SECONDS = 30 * 24 * 3600;
 
 const PROVIDERS = {
