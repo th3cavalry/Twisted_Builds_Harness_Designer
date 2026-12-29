@@ -76,3 +76,5 @@ export async function openKept() {
     window.addEventListener('pagehide', store);
   };
 }
+
+;if (globalThis.pageFiles) pageFiles.seen["keepfiles.js"] = "8dd84d4";

@@ -379,3 +379,5 @@ guard(async () => {
   }
   if (!designs.length) $('mine').textContent = 'Nothing saved online yet.';
 })();
+
+;if (globalThis.pageFiles) pageFiles.seen["bench.js"] = "8dd84d4";

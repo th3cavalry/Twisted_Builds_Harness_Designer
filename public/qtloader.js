@@ -307,3 +307,5 @@ function QtLoader(qtConfig) {
 
     return qtloader;
 };
+
+;if (globalThis.pageFiles) pageFiles.seen["qtloader.js"] = "8dd84d4";

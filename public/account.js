@@ -545,3 +545,5 @@ async function startAccount(app) {
     if (query.get(list)) await download(`/api/${list}/${query.get(list)}`, query.get('name') || 'Harness').catch((e) => alert(e.message));
   if (query.has('import')) importPins();
 }
+
+;if (globalThis.pageFiles) pageFiles.seen["account.js"] = "8dd84d4";

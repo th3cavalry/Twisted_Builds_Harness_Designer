@@ -264,3 +264,5 @@ export async function pdfRows(pdf, pages) {
   const width = Math.max(0, ...rows.map((row) => row.length));
   return rows.map((row) => [...row, ...Array(width - row.length).fill('')]);
 }
+
+;if (globalThis.pageFiles) pageFiles.seen["pinlist.js"] = "8dd84d4";

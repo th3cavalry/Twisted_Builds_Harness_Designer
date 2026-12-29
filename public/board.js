@@ -328,3 +328,5 @@ export function boardPdf(board, layout, paper, name) {
   out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
   return `${out}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
 }
+
+;if (globalThis.pageFiles) pageFiles.seen["board.js"] = "8dd84d4";

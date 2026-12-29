@@ -123,3 +123,5 @@ $('add').onsubmit = guard(async () => {
   $('key').textContent = `READER_KEY=${key}  (Put this line in reader.env on that machine now. It is not shown again.)`;
 });
 guard(show)();
+
+;if (globalThis.pageFiles) pageFiles.seen["readers.js"] = "8dd84d4";

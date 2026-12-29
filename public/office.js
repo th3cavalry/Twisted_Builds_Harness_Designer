@@ -65,3 +65,5 @@ export async function officeTables(bytes) {
     return { name, rows: rows.filter((row) => row.some(Boolean)).map((row) => [...row, ...Array(width - row.length).fill('')]) };
   }).filter(({ rows }) => rows.length);
 }
+
+;if (globalThis.pageFiles) pageFiles.seen["office.js"] = "8dd84d4";

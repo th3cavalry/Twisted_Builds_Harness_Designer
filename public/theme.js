@@ -71,3 +71,5 @@
     if (event.key === 'Escape') for (const box of document.querySelectorAll('.menu[open]')) box.open = false;
   }, true);
 })();
+
+;if (globalThis.pageFiles) pageFiles.seen["theme.js"] = "8dd84d4";

@@ -243,3 +243,5 @@ export function fromWireViz(data) {
   if (other) warnings.push(`${other} connection${other === 1 ? '' : 's'} without a cable (mated connectors, for example) left out.`);
   return harness.finish(warnings);
 }
+
+;if (globalThis.pageFiles) pageFiles.seen["wirelist.js"] = "8dd84d4";
