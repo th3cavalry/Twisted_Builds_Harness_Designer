@@ -119,4 +119,41 @@ assert.deepEqual(parseReading('Here is the table:\n```text\nPin\tSignal\tColor\t
 assert.deepEqual(parseReading('I cannot read that.').length, 0);
 assert.deepEqual(doubts(want, [want]), []);
 assert.deepEqual(doubts({ ...want, color: 'RDWX9', size: '0.57' }, [want, want]), ['pin', 'color', 'size']);
+// Whole harnesses. From | Pin | To | Pin, merged cells, German colors, metric sizes.
+const { toHarness, isWholeHarness, colorReader, sizeReader, lengthReader, fromWireViz } = await load('./wirelist.js');
+const harnessOf = (text) => {
+  const rows = splitRows(text);
+  const { header, columns } = guessColumns(rows);
+  assert.ok(isWholeHarness(columns), columns.join());
+  return toHarness(rows, header, columns);
+};
+let h = harnessOf('From\tPin\tTo\tPin\tSignal\tColor\tSize\tLength (cm)\nX1\t2\tX2\t1\tRail\tSW/GE\t0,5\t120\n\t1\tX2\t2\tGround\tBR\t2.5\t\nX1\t3\tS1\t\tFeed\tRT\t1\t10 mm\nX2\t3\tS1\t\tFeed\tRT\t1\t\nX2\t4\tGND stud\t\tEarth\tBR\t4\t\n');
+assert.deepEqual(h.connectors.map((c) => [c.label, c.pins.map((p) => p.label)]), [['X1', ['1', '2', '3']], ['X2', ['1', '2', '3', '4']]]);
+assert.deepEqual([h.wires.length, h.splices.map((s) => s.label), h.freeEnds.map((f) => [f.kind, f.label])], [5, ['S1'], [['eyelet', 'GND stud']]]);
+let [w] = h.wires;
+assert.deepEqual([w.baseColor, w.stripeColor, w.gauge, w.lengthOverrideMm, w.name], ['BLK', 'YEL', { system: 'mm2', value: 0.5 }, 1200, 'Rail']);
+assert.equal(h.connectors[0].pins.find((p) => p.id === w.endA.pinId).label, '2', 'sorting pins keeps the wire on its pin');
+assert.equal(h.wires[2].lengthOverrideMm, 10);
+assert.deepEqual(h.warnings, []);
+// A connector column without wires; places and pins in one cell; an unclear size and length.
+h = harnessOf('Connector,Pin,Circuit,Color\nJ1,1,A,RED\nJ1,2,B,BL\nJ2,1,C,');
+assert.deepEqual([h.connectors.length, h.wires.length, h.connectors[0].pins[1].notes], [2, 0, 'BL']);
+assert.deepEqual(h.warnings, ['Colors kept as written: BL.']);
+h = harnessOf('From;To;Gauge;Length\nJ1:4;J2 pin 7;6;20');
+assert.deepEqual([h.connectors.map((c) => c.pins[0].label), h.wires[0].gauge.value], [['4', '7'], 0]);
+assert.equal(h.warnings.length, 2);
+assert.deepEqual(['GR', 'BL/WS'].map((c) => colorReader(['SW'])(c).baseColor), ['GRY', 'BLU']);
+assert.deepEqual([sizeReader(['18', '6'])('6'), sizeReader(['6'], 'AWG')('6'), sizeReader(['0.5', '6'])('6')], [{ system: 'awg', value: 6 }, { system: 'awg', value: 6 }, { system: 'mm2', value: 6 }]);
+assert.deepEqual([lengthReader('Length (in)')('2'), lengthReader('Length')('2 ft'), lengthReader('Length')('2')], [50.8, 609.6, null]);
+// One connector's list with a "To" column stays a plain pin list.
+assert.deepEqual(guessColumns(splitRows('Pin\tSignal\tTo\n1\tA\tFuse F12\n2\tB\tGround')).columns, ['pin', 'circuit', 'notes']);
+// WireViz, as its loader gives it.
+h = fromWireViz({
+  connectors: { X1: { type: 'D-Sub', subtype: 'female', pinlabels: ['GND', 'RX', 'TX'] }, X2: { pincount: 3 }, F: { style: 'simple', type: 'Ferrule' } },
+  cables: { W1: { gauge: '0.25 mm2', length: 0.2, colors: ['WH', 'BN', 'GNYE'], wirecount: 3, shield: true } },
+  connections: [[{ X1: ['GND', 'RX'] }, { W1: ['1-2'] }, { X2: [3, 1] }], [{ X1: [3] }, { W1: [3] }, 'F'], [{ X1: 1 }, { W1: 's' }]],
+});
+assert.deepEqual(h.wires.map((x) => [x.baseColor, x.stripeColor, x.gauge.value, x.lengthOverrideMm]), [['WHT', '', 0.25, 200], ['BRN', '', 0.25, 200], ['GRN', 'YEL', 0.25, 200]]);
+assert.equal(h.connectors[0].pins[0].circuitText, 'GND');
+assert.equal(h.freeEnds[0].label, 'F Ferrule');
 console.log('all page tests passed');

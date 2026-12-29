@@ -1,5 +1,7 @@
 ## 2026-12-29
 
+- **Import a file** (was Import pin list) reads Excel, Word and WireViz files and pictures as well. A table with
+  Connector columns brings in a whole harness: several connectors, the wires between them, splices and grounds.
 - **Pins from a picture** (Import pin list > From a scan or picture): use your own AI by copy and paste, or
   connect it directly, then check the pins side by side with the picture. Likely mistakes are marked, parts can
   be read again, and shifted columns fixed. A built-in reader is prepared but not open yet.

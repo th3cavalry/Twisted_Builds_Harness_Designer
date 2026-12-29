@@ -30,7 +30,7 @@ Design wiring harnesses in your browser, share them, and fork other people's.
 - **Find a connector** by part number, make, model, chassis or engine.
 - **Bench view** for phones: pins, wire colors, a depinning checklist, wire labels, a fuse check and a
   full-size printout to build on.
-- **Import a pin list** from a pasted table, CSV or PDF.
+- **Import** pin tables and whole wire lists from Excel, Word, CSV, PDF, pictures and WireViz.
 
 Pinouts here come from other users. Check them against your own car before you cut or power anything.
 
@@ -58,4 +58,4 @@ GPL-3.0-or-later, the same as the original; see [LICENSE](../LICENSE).
 - Harness Designer: Twisted Builds LLC and its contributors
 - Web version and additions: [th3cavalry](https://github.com/th3cavalry)
 - [Qt](https://www.qt.io) 6.8.3, [miniz](https://github.com/richgel999/miniz) and
-  [PDF.js](https://github.com/mozilla/pdf.js)
+  [PDF.js](https://github.com/mozilla/pdf.js), [js-yaml](https://github.com/nodeca/js-yaml)

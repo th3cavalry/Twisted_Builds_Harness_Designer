@@ -45,6 +45,11 @@
 #include <QDockWidget>
 #include <QFileDialog>
 #include <QInputDialog>
+#ifdef Q_OS_WASM
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#endif
 #include <QFileInfo>
 #include <QFileOpenEvent>
 #include <QInputDialog>
@@ -1425,16 +1430,37 @@ void MainWindow::webOpen(const QString &name, const QByteArray &content)
 QString MainWindow::webAddConnectors(const QByteArray &json)
 {
     io::ZipEntries entries = io::serializeHarness(Harness{});
-    entries[QStringLiteral("connectors.json")] = json;
+    const QJsonDocument given = QJsonDocument::fromJson(json);
+    if (given.isObject()) {
+        for (const char *part : {"connectors", "wires", "splices", "freeEnds"})
+            entries[QLatin1StringView(part) + QStringLiteral(".json")] =
+                QJsonDocument(given.object().value(QLatin1StringView(part)).toArray()).toJson();
+    } else {
+        entries[QStringLiteral("connectors.json")] = json;
+    }
     QString error;
     std::optional<Harness> harness = io::deserializeHarness(entries, &error);
     if (!harness)
         return error;
-    qreal x = 0;
-    for (const Connector &c : harness->connectors) {
-        harness->schematic.placements[c.id].position = QPointF(x, 0);
-        x += 400;
-    }
+    // Rows of connectors, each row below the tallest of the one before; splices and free ends last.
+    constexpr int kPerRow = 4;
+    qreal top = 0, tallest = 0;
+    int column = 0;
+    auto place = [&](const QString &id, qreal height) {
+        harness->schematic.placements[id].position = QPointF(column * 480, top);
+        tallest = std::max(tallest, height);
+        if (++column == kPerRow) {
+            column = 0;
+            top += tallest + 80;
+            tallest = 0;
+        }
+    };
+    for (const Connector &c : harness->connectors)
+        place(c.id, 60 + 24 * qreal(c.pins.size()));
+    for (const Splice &s : harness->splices)
+        place(s.id, 60);
+    for (const FreeEnd &f : harness->freeEnds)
+        place(f.id, 60);
     showEditor(m_schematic);
     m_schematic->insertAssembly(std::move(*harness));
     return {};

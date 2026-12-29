@@ -36,7 +36,8 @@ submitted before that table existed are not in the search until they are submitt
 
 Import pin list needs `pdf/pdf.min.mjs`, `pdf/pdf.worker.min.mjs` (legacy/build of the npm package
 pdfjs-dist 6.5.438, Apache-2.0) and that package's LICENSE as `pdf/LICENSE.txt` in the published
-folder. Page tests: `node web/test.mjs`.
+folder. Import a file needs `yaml/js-yaml.mjs` (npm js-yaml 5.6.2, MIT) with its
+LICENSE as `yaml/LICENSE.txt` for WireViz files. Page tests: `node web/test.mjs`.
 
 ## Taking in a new version of the original
   git fetch https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer.git main
