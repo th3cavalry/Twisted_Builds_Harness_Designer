@@ -11,6 +11,8 @@ const STATUSES = ['verified', 'measured', 'untested'];
 const PAGE = 50;
 const MAX_WAITING = 5; // factory submissions per person waiting for approval
 const COMMENTS_PER_HOUR = 20;
+const MAX_UNPACKED = 8_000_000; // bytes of one entry in a .tbh file
+const MAX_INDEX = 1_500_000; // characters of a template's connector list
 
 const PROVIDERS = {
   google: {
@@ -175,6 +177,9 @@ const FEEDBACK = [['votes', 'item_id'], ['comments', 'item_id'], ['reports', 'de
 const removeFeedback = (env, ids, ...args) =>
   FEEDBACK.map(([table, key]) => env.DB.prepare(`DELETE FROM ${table} WHERE ${key} IN (${ids})`).bind(...args));
 
+const dropStrayConnectors = (env) =>
+  env.DB.prepare('DELETE FROM factory_connectors WHERE factory_id NOT IN (SELECT id FROM factory)');
+
 // Removes designs matching `where` (on the designs table) and everything hanging off them.
 // Approved factory templates are frozen copies and stay; their author can withdraw them.
 function removeDesigns(env, where, ...args) {
@@ -186,6 +191,7 @@ function removeDesigns(env, where, ...args) {
       env.DB.prepare(`DELETE FROM ${table} WHERE design_id IN (${ids})`).bind(...args),
     ),
     env.DB.prepare(`DELETE FROM designs WHERE ${where}`).bind(...args),
+    dropStrayConnectors(env),
   ]);
 }
 
@@ -193,6 +199,7 @@ const removeTemplates = (env, column, value) =>
   env.DB.batch([
     ...removeFeedback(env, `SELECT id FROM factory WHERE ${column} = ?`, value),
     env.DB.prepare(`DELETE FROM factory WHERE ${column} = ?`).bind(value),
+    dropStrayConnectors(env),
   ]);
 
 const owns = (env, user, id) =>
@@ -221,6 +228,71 @@ async function share(request, env, user, id) {
   return json({});
 }
 
+// One JSON entry of a .tbh file (a zip), or null if there is none. Throws on a damaged file.
+async function readEntry(bytes, wanted) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = bytes.length - 22;
+  while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw new Error('not a zip');
+  let at = view.getUint32(end + 16, true);
+  for (let left = view.getUint16(end + 10, true); left > 0; left--) {
+    if (view.getUint32(at, true) !== 0x02014b50) throw new Error('bad directory');
+    const nameLength = view.getUint16(at + 28, true);
+    const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLength));
+    if (name === wanted) {
+      const method = view.getUint16(at + 10, true);
+      const local = view.getUint32(at + 42, true);
+      const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+      const packed = bytes.subarray(start, start + view.getUint32(at + 20, true));
+      if (method !== 0 && method !== 8) throw new Error('unknown compression');
+      const stream = new Blob([packed]).stream();
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of method ? stream.pipeThrough(new DecompressionStream('deflate-raw')) : stream) {
+        size += chunk.byteLength;
+        if (size > MAX_UNPACKED) throw new Error('too large');
+        chunks.push(chunk);
+      }
+      return JSON.parse(await new Blob(chunks).text());
+    }
+    at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+  }
+  return null;
+}
+
+// The connectors of a .tbh file as rows for factory_connectors.
+async function connectorRows(bytes) {
+  const connectors = (await readEntry(bytes, 'connectors.json')) || [];
+  const wires = (await readEntry(bytes, 'wires.json')) || [];
+  const onPin = new Map();
+  for (const wire of wires) {
+    const color = [wire.baseColor, wire.stripeColor].filter(Boolean).join('/');
+    const { value, system } = wire.gauge || {};
+    const size = value ? (system === 'awg' ? `${value} AWG` : `${value} mm2`) : '';
+    const wireText = [color, size].filter(Boolean).join(' ');
+    for (const end of [wire.endA, wire.endB]) {
+      if (!wireText || !end || end.type !== 'pin') continue;
+      const key = `${end.connectorId} ${end.pinId}`;
+      onPin.set(key, [...(onPin.get(key) || []), wireText]);
+    }
+  }
+  return connectors.map((c) => ({
+    label: text(c.label, 100),
+    part_number: text(c.partNumber, 100),
+    manufacturer: text(c.manufacturer, 100),
+    description: text(c.description, 300),
+    gender: ['male', 'female'].includes(c.gender) ? c.gender : 'none',
+    pins: JSON.stringify(
+      c.pins.map((p) => ({
+        label: text(p.label, 40),
+        circuit: text(p.circuitText, 200),
+        wires: (onPin.get(`${c.id} ${p.id}`) || []).join(', '),
+        notes: text(p.notes, 300),
+      })),
+    ),
+  }));
+}
+
 // Owner only: sends a frozen copy of the design to the moderator as a factory template.
 async function submit(request, env, user, id) {
   if (request.method !== 'POST') return fail(405, 'Method not allowed.');
@@ -238,16 +310,30 @@ async function submit(request, env, user, id) {
     .bind(user.id, id)
     .first();
   if (waiting >= MAX_WAITING) return fail(409, `You can have ${MAX_WAITING} submissions waiting for approval.`);
+  const { data } = await env.DB.prepare('SELECT data FROM designs WHERE id = ?').bind(id).first();
+  const rows = await connectorRows(new Uint8Array(data)).catch(() => null);
+  if (!rows) return fail(400, 'The design could not be read. Save it online again and retry.');
+  if (!rows.length) return fail(400, 'A factory harness needs at least one connector.');
+  const index = JSON.stringify(rows);
+  if (index.length > MAX_INDEX) return fail(413, 'That design has too many pins for a template.');
+  const template = crypto.randomUUID();
   await env.DB.batch([
     env.DB.prepare("DELETE FROM factory WHERE design_id = ? AND state != 'approved'").bind(id),
+    dropStrayConnectors(env),
     env.DB.prepare(
       `INSERT INTO factory (id, design_id, user_id, name, make, model, chassis, engine, years, description, status,
          based_on, based_on_author, data, size, updated, state)
        SELECT ?, designs.id, user_id, name, ?, ?, ?, ?, ?, ?, ?, source_name, author, data, size, ?, 'pending'
        FROM designs LEFT JOIN credits ON credits.design_id = designs.id WHERE designs.id = ?`,
     ).bind(
-      crypto.randomUUID(), make, model, chassis, engine, years, text(body.description, 1000), body.status, now(), id,
+      template, make, model, chassis, engine, years, text(body.description, 1000), body.status, now(), id,
     ),
+    env.DB.prepare(
+      `INSERT INTO factory_connectors
+         (factory_id, position, label, part_number, manufacturer, description, gender, pins)
+       SELECT ?, key, value ->> 'label', value ->> 'part_number', value ->> 'manufacturer',
+         value ->> 'description', value ->> 'gender', value ->> 'pins' FROM json_each(?)`,
+    ).bind(template, index),
   ]);
   return json({});
 }
@@ -264,11 +350,13 @@ const LISTS = {
     FROM factory WHERE state != 'declined'`,
 };
 
+const searchWords = (query) => query.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+
 async function listItems(env, user, kind, query) {
   const me = user ? user.id : '';
   const admin = isAdmin(env, user) ? 1 : 0;
   // instr, because D1 refuses LIKE patterns over 50 bytes. Every word has to appear somewhere.
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+  const words = searchWords(query);
   const match = words.map(
     () => "AND instr(lower(item.name || ' ' || vehicle || ' ' || engine || ' ' || description), ?) > 0",
   );
@@ -290,6 +378,30 @@ async function listItems(env, user, kind, query) {
   return results;
 }
 
+// Connectors of the approved templates, by part number, name, or the vehicle they are from.
+async function findConnectors(env, query) {
+  const words = searchWords(query);
+  if (!words.length) return [];
+  // Part numbers are written with and without spaces and dashes; both should match.
+  const bare = "replace(replace(replace(lower(part_number), ' ', ''), '-', ''), '.', '')";
+  const match = words.map(
+    () => `instr(lower(label || ' ' || part_number || ' ' || manufacturer || ' ' || c.description || ' ' || make
+      || ' ' || model || ' ' || chassis || ' ' || engine || ' ' || years) || ' ' || ${bare}, ?) > 0`,
+  );
+  const squashed = query.toLowerCase().replace(/[\s.-]/g, '');
+  const { results } = await env.DB.prepare(
+    `SELECT c.label, part_number, manufacturer, c.description, gender, pins, position, factory.id AS template,
+       factory.name AS harness, trim(make || ' ' || model || ' ' || chassis || ' ' || years) AS vehicle, engine,
+       status, users.name AS author
+     FROM factory_connectors AS c JOIN factory ON factory.id = c.factory_id JOIN users ON users.id = factory.user_id
+     WHERE state = 'approved' AND ((${match.join(' AND ')}) OR (length(?) > 3 AND instr(${bare}, ?) > 0))
+     ORDER BY ${bare} = ? DESC, make, model, c.label LIMIT ${PAGE}`,
+  )
+    .bind(...words, squashed, squashed, squashed)
+    .all();
+  return results.map((row) => ({ ...row, pins: JSON.parse(row.pins) }));
+}
+
 async function approve(env, item) {
   const { design_id: design } = await env.DB.prepare('SELECT design_id FROM factory WHERE id = ?').bind(item.id).first();
   const old = await env.DB.prepare("SELECT id FROM factory WHERE design_id = ? AND state = 'approved'")
@@ -305,6 +417,8 @@ async function approve(env, item) {
        WHERE id = ?`,
     ).bind(item.id, old.id),
     env.DB.prepare('DELETE FROM factory WHERE id = ?').bind(item.id),
+    env.DB.prepare('DELETE FROM factory_connectors WHERE factory_id = ?').bind(old.id),
+    env.DB.prepare('UPDATE factory_connectors SET factory_id = ? WHERE factory_id = ?').bind(old.id, item.id),
     env.DB.prepare('DELETE FROM votes WHERE item_id = ?').bind(old.id),
     env.DB.prepare('DELETE FROM reports WHERE design_id = ?').bind(old.id),
   ]);
@@ -487,6 +601,8 @@ async function handle(request, env) {
     /^\/api\/(shared|factory)(?:\/([0-9a-f-]{36})(?:\/(copy|report|remove|vote|comments|approve|decline))?)?$/,
   );
   if (item) return library(request, env, user, url, item[1], item[2], item[3]);
+  if (path === '/api/connectors' && request.method === 'GET')
+    return json({ connectors: await findConnectors(env, text(url.searchParams.get('q'), 200)) });
   if (path === '/api/me' && request.method === 'GET') {
     const waiting =
       isAdmin(env, user) && (await env.DB.prepare("SELECT COUNT(*) AS n FROM factory WHERE state = 'pending'").first());

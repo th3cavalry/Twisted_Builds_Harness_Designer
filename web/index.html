@@ -26,6 +26,11 @@
   dialog button[aria-pressed=true] { background: #1a5fb4; color: #fff; }
   dialog label { display: block; margin: 8px 0; }
   dialog label :is(input, textarea, select) { display: block; width: 100%; box-sizing: border-box; }
+  #preview { overflow: auto; max-height: 35vh; margin-bottom: 8px; }
+  #preview table { border-collapse: collapse; }
+  #preview :is(td, th) { border: 1px solid #ccc; padding: 3px 6px; text-align: left; }
+  #found { white-space: pre-line; }
+  dialog details { flex: 1 0 100%; }
   #share, #submit { width: min(480px, 94vw); }
 </style>
 </head>
@@ -35,7 +40,7 @@
 <div id="account"></div>
 <dialog id="designs">
   <h3 id="title">My designs</h3>
-  <form id="search" hidden><input id="words" placeholder="Vehicle, engine or words"> <button>Search</button></form>
+  <form id="search" hidden><input id="words"> <button>Search</button></form>
   <ul id="list"></ul>
   <form id="comment" hidden>
     <label>Connector and pin (optional) <input name="place" maxlength="60" placeholder="X60001 pin 12"></label>
@@ -85,6 +90,21 @@
     <label>Description: which harness, connector numbers, where the information came from
       <textarea name="description" rows="4" maxlength="1000"></textarea></label>
     <button value="send">Submit</button> <button value="" formnovalidate>Cancel</button>
+  </form>
+</dialog>
+<dialog id="pinlist">
+  <h3>Connector from a pin list</h3>
+  <p>Paste a table from a spreadsheet, web page or document, or choose a CSV, text or PDF file. It is
+     read here in your browser and not uploaded.</p>
+  <form id="pinlist-form" method="dialog">
+    <label>Pin list <textarea name="text" rows="5" placeholder="1  Injector 1  RD/WS"></textarea></label>
+    <label>or a file <input name="file" type="file" accept=".csv,.tsv,.txt,.pdf"></label>
+    <label id="pages" hidden>PDF pages <input name="pages" value="1"></label>
+    <label>Connector name <input name="label" maxlength="100" placeholder="X60001"></label>
+    <label>Part number (optional) <input name="partNumber" maxlength="100"></label>
+    <p id="found" role="status"></p>
+    <div id="preview"></div>
+    <button value="add">Add to my design</button> <button value="" formnovalidate>Cancel</button>
   </form>
 </dialog>
 <footer>

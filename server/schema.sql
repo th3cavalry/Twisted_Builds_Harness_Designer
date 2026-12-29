@@ -83,3 +83,15 @@ CREATE TABLE IF NOT EXISTS comments (
   created INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS comments_item ON comments (item_id);
+-- The connectors of each factory template, for searching. Written when it is submitted.
+CREATE TABLE IF NOT EXISTS factory_connectors (
+  factory_id TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  label TEXT NOT NULL,
+  part_number TEXT NOT NULL,
+  manufacturer TEXT NOT NULL,
+  description TEXT NOT NULL,
+  gender TEXT NOT NULL,
+  pins TEXT NOT NULL, -- JSON: [{label, circuit, wires, notes}]
+  PRIMARY KEY (factory_id, position)
+);

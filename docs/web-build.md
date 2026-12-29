@@ -16,7 +16,7 @@ Then shrink the .wasm (Cloudflare static files are limited to 25 MiB):
   wasm-opt -Oz --strip-debug --strip-producers --enable-bulk-memory --enable-sign-ext
     --enable-mutable-globals --enable-nontrapping-float-to-int in.wasm -o out.wasm
 
-The published folder holds web/index.html, web/account.js, changelog.html (written by
+The published folder holds web/index.html, web/account.js, web/pinlist.js, changelog.html (written by
 `web/make-changelog.py`; add web changes to web/CHANGELOG.md), LICENSE (as LICENSE.txt), qtloader.js,
 twisted-harness-designer.js and the shrunk .wasm.
 
@@ -29,3 +29,10 @@ design from the library. Server tests: `node server/test.mjs`.
 
 Factory harnesses are frozen copies in the `factory` table, listed after ADMIN_USER approves them. An
 approved resubmission replaces the old version, keeps its comments and clears its votes.
+
+`factory_connectors` lists each template's connectors, written when it is submitted. Templates
+submitted before that table existed are not in the search until they are submitted again.
+
+Import pin list needs `pdf/pdf.min.mjs`, `pdf/pdf.worker.min.mjs` (legacy/build of the npm package
+pdfjs-dist 6.5.438, Apache-2.0) and that package's LICENSE as `pdf/LICENSE.txt` in the published
+folder. Page tests: `node web/test.mjs`.

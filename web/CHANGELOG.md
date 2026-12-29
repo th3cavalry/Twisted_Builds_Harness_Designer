@@ -1,5 +1,9 @@
 ## 2026-12-29
 
+- **Find a connector:** search the connectors of approved factory harnesses by part number, make, model,
+  chassis or engine, see their pins, and add one to the open design.
+- **Import a pin list:** turn a pasted table, CSV or PDF with selectable text into a connector. The file
+  is read in the browser and not uploaded.
 - **Factory harnesses:** submit a harness drawn as the factory built it. Once approved it becomes a
   locked template that anyone can fork, searchable by make, model, chassis, engine and year.
 - **Votes and comments** on public designs. Factory harnesses are voted "Matches my car" or "Found an

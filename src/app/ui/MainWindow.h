@@ -69,6 +69,9 @@ public:
     // Marks the harness saved, unless it was edited after that snapshot.
     void webMarkSaved(const QString &name, int revision);
     void webOpen(const QString &name, const QByteArray &content);
+    // Adds the connectors in `json` (as connectors.json in a .tbh file) to the open harness,
+    // as copies and one undo step. Returns what is wrong with them, or "".
+    QString webAddConnectors(const QByteArray &json);
 #endif
 
 protected:

@@ -42,6 +42,12 @@ void open(const std::string &name, const emscripten::val &data)
     QTimer::singleShot(0, g_window, [title, content] { g_window->webOpen(title, content); });
 }
 
+// Returns an error message, or "".
+std::string addConnectors(const std::string &json)
+{
+    return g_window->webAddConnectors(QByteArray::fromStdString(json)).toStdString();
+}
+
 } // namespace
 
 void installBridge(MainWindow *window)
@@ -56,4 +62,5 @@ EMSCRIPTEN_BINDINGS(tbh_web)
     emscripten::function("tbhSnapshot", &tbh::app::web::snapshot);
     emscripten::function("tbhMarkSaved", &tbh::app::web::markSaved);
     emscripten::function("tbhOpen", &tbh::app::web::open);
+    emscripten::function("tbhAddConnectors", &tbh::app::web::addConnectors);
 }

@@ -13,12 +13,18 @@ async function startAccount(app) {
   const submitting = document.querySelector('#submit');
   const factoryDetails = document.querySelector('#factory-details');
   const commenting = document.querySelector('#comment');
+  const lists = await import('./pinlist.js');
+  const pinDialog = document.querySelector('#pinlist');
+  const pinForm = document.querySelector('#pinlist-form');
+  const found = document.querySelector('#found');
+  const preview = document.querySelector('#preview');
   const kinds = {
-    shared: { title: 'Shared designs', empty: 'No shared designs match.', up: 'Upvote', down: 'Downvote' },
+    shared: { title: 'Shared designs', hint: 'Vehicle, engine or words', empty: 'No shared designs match.', up: 'Upvote', down: 'Downvote' },
     factory: {
-      title: 'Factory harnesses', empty: 'No factory harnesses match.',
+      title: 'Factory harnesses', hint: 'Make, model, chassis, engine or words', empty: 'No factory harnesses match.',
       up: 'Matches my car', down: 'Found an error',
     },
+    connectors: { title: 'Find a connector', hint: 'Part number, make, model, chassis, engine' },
   };
   let kind = 'shared'; // which public list is showing
   const checked = { verified: 'Verified and running', measured: 'Measured on the car', untested: 'Untested' };
@@ -237,12 +243,138 @@ async function startAccount(app) {
         actions.push(act('Remove from list', 'remove', `Remove "${d.name}" from ${labels.title}?`));
       return row(lines.filter(Boolean).join('\n'), ...actions);
     });
+    words.placeholder = labels.hint;
     show(labels.title, true, rows, labels.empty);
   }
+
+  // Puts a connector (as lists.connectorJson() takes it) in the harness open in the app.
+  function addToDesign(connector) {
+    const error = app.tbhAddConnectors(lists.connectorJson(connector));
+    if (error) throw new Error(error);
+  }
+
+  async function showConnectors() {
+    const query = words.value.trim();
+    const { connectors } = query
+      ? await (await api(`/api/connectors?q=${encodeURIComponent(query)}`)).json()
+      : { connectors: [] };
+    const rows = connectors.map((c) => {
+      const lines = [
+        [c.label, c.part_number, c.manufacturer].filter(Boolean).join(', '),
+        c.description,
+        [c.vehicle, c.engine].filter(Boolean).join(', '),
+        `From "${c.harness}" by ${c.author}. ${checked[c.status]} (author's word)`,
+      ];
+      const item = row(
+        lines.filter(Boolean).join('\n'),
+        button('Add to my design', async () => {
+          dialog.close();
+          addToDesign({
+            label: c.label || 'J1', partNumber: c.part_number, manufacturer: c.manufacturer,
+            description: c.description, gender: c.gender, pins: c.pins,
+          });
+        }),
+        button('Open whole harness', () => download(`/api/factory/${c.template}`, c.harness)),
+      );
+      const more = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.textContent = `${c.pins.length} pin${c.pins.length === 1 ? '' : 's'}`;
+      const pins = document.createElement('span');
+      pins.textContent = c.pins
+        .map((p) => `${p.label}: ${[p.circuit, p.wires, p.notes].filter(Boolean).join(', ') || '(nothing noted)'}`)
+        .join('\n');
+      more.append(summary, pins);
+      item.append(more);
+      return item;
+    });
+    words.placeholder = kinds.connectors.hint;
+    show(kinds.connectors.title, true, rows,
+      query ? 'No connector in an approved factory harness matches.' : 'Searches the approved factory harnesses.');
+  }
+
+  const showList = () => (kind === 'connectors' ? showConnectors() : showLibrary());
   search.onsubmit = (event) => {
     event.preventDefault();
-    report(showLibrary)();
+    report(showList)();
   };
+
+  const fieldNames = { ignore: 'Leave out', pin: 'Pin', circuit: 'Circuit', color: 'Color', size: 'Size', notes: 'Notes' };
+  function importPins() {
+    let table = { rows: [], header: -1, columns: [] };
+    let pdf = null;
+    let latest = 0; // reads can finish out of order
+
+    function tell(message) {
+      const { pins, warnings } = lists.toPins(table.rows, table.header, table.columns);
+      found.textContent = message || (table.rows.length
+        ? [`${pins.length} pins found. Check them against your source.`, ...warnings].join('\n')
+        : '');
+    }
+    function draw(rows, message) {
+      table = { rows, ...lists.guessColumns(rows) };
+      const grid = document.createElement('table');
+      const heads = grid.insertRow();
+      table.columns.forEach((field, i) => {
+        const pick = document.createElement('select');
+        pick.setAttribute('aria-label', `Column ${i + 1}`);
+        for (const f of lists.FIELDS) pick.add(new Option(fieldNames[f], f, false, f === field));
+        pick.onchange = () => {
+          table.columns[i] = pick.value;
+          tell();
+        };
+        heads.insertCell().append(pick);
+      });
+      for (const cells of rows.slice(table.header + 1)) {
+        const line = grid.insertRow();
+        for (const cell of cells) line.insertCell().textContent = cell;
+      }
+      preview.replaceChildren(...(rows.length ? [grid] : []));
+      tell(message);
+    }
+    const noText = 'No text on that page. If it is a scan or a drawing, type or paste the pins instead.';
+    async function read(source) {
+      const mine = ++latest;
+      const rows = await source();
+      if (mine === latest) draw(rows, pdf && !rows.length ? noText : '');
+    }
+    const fields = pinForm.elements;
+    const pages = document.querySelector('#pages');
+    const readPages = () => read(() => lists.pdfRows(pdf, lists.pageNumbers(fields.pages.value, pdf.numPages)));
+
+    pinForm.reset();
+    pages.hidden = true;
+    draw([]);
+    fields.text.oninput = () => {
+      pdf = null;
+      pages.hidden = true;
+      read(async () => lists.splitRows(fields.text.value));
+    };
+    fields.file.onchange = report(async () => {
+      const [file] = fields.file.files;
+      if (!file) return;
+      const data = new Uint8Array(await file.arrayBuffer());
+      const isPdf = data[0] === 0x25 && data[1] === 0x50; // "%P"
+      pdf = isPdf ? await lists.openPdf(data) : null;
+      pages.hidden = !isPdf;
+      if (isPdf) {
+        pages.firstChild.textContent = `PDF pages (of ${pdf.numPages}, e.g. 2-4) `;
+        await readPages();
+      } else await read(async () => lists.splitRows(new TextDecoder().decode(data)));
+    });
+    fields.pages.onchange = report(readPages);
+    pinForm.onsubmit = (event) => {
+      if (event.submitter?.value !== 'add') return;
+      event.preventDefault();
+      report(async () => {
+        const { pins } = lists.toPins(table.rows, table.header, table.columns);
+        if (!pins.length) throw new Error('No pins found. Mark one column as Pin.');
+        if (pins.length > lists.MAX_PINS) throw new Error(`A connector can have at most ${lists.MAX_PINS} pins.`);
+        addToDesign({ label: fields.label.value.trim() || 'J1', partNumber: fields.partNumber.value.trim(), pins });
+        pinDialog.close();
+      })();
+    };
+    pinDialog.showModal();
+  }
 
   async function refresh() {
     // Without the server (a plain static copy of the site) the bar stays empty.
@@ -255,9 +387,10 @@ async function startAccount(app) {
       button(kinds[which].title + (which === 'factory' && waiting ? ` (${waiting} waiting)` : ''), async () => {
         kind = which;
         words.value = '';
-        await showLibrary();
+        await showList();
       }),
     );
+    browse.push(button('Import pin list', async () => importPins()));
     if (!user) {
       bar.replaceChildren(
         ...browse,

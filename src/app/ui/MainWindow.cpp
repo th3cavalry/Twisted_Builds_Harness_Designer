@@ -6,6 +6,9 @@
 
 #include "Document.h"
 #include "io/FileFormat.h"
+#ifdef Q_OS_WASM
+#include "io/HarnessJson.h"
+#endif
 #include "Autosave.h"
 #include "Highlighter.h"
 #include "Preferences.h"
@@ -1417,6 +1420,24 @@ void MainWindow::webOpen(const QString &name, const QByteArray &content)
     }
     file.close();
     openFile(path);
+}
+
+QString MainWindow::webAddConnectors(const QByteArray &json)
+{
+    io::ZipEntries entries = io::serializeHarness(Harness{});
+    entries[QStringLiteral("connectors.json")] = json;
+    QString error;
+    std::optional<Harness> harness = io::deserializeHarness(entries, &error);
+    if (!harness)
+        return error;
+    qreal x = 0;
+    for (const Connector &c : harness->connectors) {
+        harness->schematic.placements[c.id].position = QPointF(x, 0);
+        x += 400;
+    }
+    showEditor(m_schematic);
+    m_schematic->insertAssembly(std::move(*harness));
+    return {};
 }
 #endif
 

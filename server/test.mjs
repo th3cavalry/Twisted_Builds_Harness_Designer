@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { deflateRawSync } from 'node:zlib';
 import worker from './worker.js';
 
 const MAX_BYTES = 1_500_000; // must match worker.js
@@ -51,7 +52,40 @@ person = 2;
 const two = await signIn('github');
 assert.deepEqual((await (await call('/api/me', { cookie: one })).json()).user, { name: 'Person 1', provider: 'google' });
 
-const zip = new Uint8Array([0x50, 0x4b, 3, 4, 9, 8, 7]);
+// A small .tbh: stored or deflated entries, as any zip writer would.
+function tbh(files, deflate = false) {
+  const parts = [];
+  const directory = [];
+  let at = 0;
+  for (const [name, value] of Object.entries(files)) {
+    const plain = Buffer.from(JSON.stringify(value));
+    const body = deflate ? deflateRawSync(plain) : plain;
+    const common = Buffer.alloc(26);
+    common.writeUInt16LE(20, 0);
+    common.writeUInt16LE(deflate ? 8 : 0, 4);
+    common.writeUInt32LE(body.length, 14);
+    common.writeUInt32LE(plain.length, 18);
+    common.writeUInt16LE(name.length, 22);
+    const local = Buffer.concat([Buffer.from([0x50, 0x4b, 3, 4]), common, Buffer.from(name), body]);
+    const tail = Buffer.alloc(14);
+    tail.writeUInt32LE(at, 10);
+    directory.push(Buffer.concat([Buffer.from([0x50, 0x4b, 1, 2, 20, 0]), common, tail, Buffer.from(name)]));
+    parts.push(local);
+    at += local.length;
+  }
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(directory.length, 10);
+  end.writeUInt32LE(at, 16);
+  return new Uint8Array(Buffer.concat([...parts, ...directory, end]));
+}
+const dde = {
+  id: 'c1', label: 'X60001', partNumber: '7 808-123', manufacturer: 'BMW', description: 'DDE plug', gender: 'female',
+  pins: [{ id: 'p1', label: '1', circuitText: 'Injector 1', notes: 'n' }, { id: 'p2', label: '2', circuitText: '' }],
+};
+const wire = { baseColor: 'RED', stripeColor: 'WHT', gauge: { value: 0.75, system: 'mm2' },
+  endA: { type: 'pin', connectorId: 'c1', pinId: 'p1' }, endB: { type: 'free', freeEndId: 'f' } };
+const zip = tbh({ 'connectors.json': [dde], 'wires.json': [wire] });
 const put = (cookie, body, extra = {}) => call('/api/designs?name=Loom', { method: 'PUT', cookie, body, ...extra });
 assert.equal((await put(one, zip, { origin: 'https://evil.test' })).status, 403);
 assert.equal((await put(one, new Uint8Array([1, 2, 3, 4]))).status, 400);
@@ -123,6 +157,15 @@ assert.equal((await factory(undefined, 'm57 bmw e70')).length, 1, 'words in any 
 assert.equal((await factory(undefined, 'm57 audi')).length, 0);
 assert.equal((await factory(undefined, 'x'.repeat(150))).length, 0, 'long searches work');
 
+// Connector search, over approved templates only.
+const connectors = async (q) => (await (await call(`/api/connectors?q=${encodeURIComponent(q)}`)).json()).connectors;
+const [hit] = await connectors('7808123');
+assert.deepEqual([hit.label, hit.vehicle, hit.engine, hit.template], ['X60001', 'BMW X5 E70 2009-2010', 'M57', template]);
+assert.deepEqual(hit.pins[0], { label: '1', circuit: 'Injector 1', wires: 'RED/WHT 0.75 mm2', notes: 'n' });
+assert.equal((await connectors('7 808 123')).length, 1, 'spacing does not matter');
+assert.equal((await connectors('e70 m57 x60001')).length, 1);
+for (const none of ['', 'e46', '7808124']) assert.equal((await connectors(none)).length, 0, none);
+
 // Votes and comments.
 assert.equal(await status(`/api/factory/${template}/vote`, undefined, 'POST', { value: 1 }), 401);
 assert.equal(await status(`/api/factory/${template}/vote`, one, 'POST', { value: 1 }), 403, 'not on your own');
@@ -140,7 +183,7 @@ assert.equal(await status(`/api/comments/${(await comments())[0].id}`, one, 'DEL
 
 // Saving over the design leaves the template alone until the new version is approved.
 const bytes = async (path, cookie) => [...new Uint8Array(await (await call(path, { cookie })).arrayBuffer())];
-const fixed = new Uint8Array([0x50, 0x4b, 3, 4, 1]);
+const fixed = tbh({ 'connectors.json': [{ ...dde, label: 'X60002' }] }, true);
 await put(one, fixed);
 assert.deepEqual(await bytes(`/api/factory/${template}`), [...zip]);
 await send(submitPath, one, 'POST', { ...oem, years: '2009-2013' });
@@ -149,6 +192,7 @@ await send(`/api/factory/${(await factory(two))[0].id}/approve`, two, 'POST');
 [listed] = await factory(undefined);
 assert.deepEqual([listed.id, listed.revision, listed.down, listed.comments], [template, 2, 0, 1]);
 assert.deepEqual(await bytes(`/api/factory/${template}`), [...fixed]);
+assert.deepEqual((await connectors('bmw')).map((c) => [c.label, c.template]), [['X60002', template]], 'index follows');
 const fork = await (await send(`/api/factory/${template}/copy`, two, 'POST')).json();
 await send(`/api/designs/${fork.id}/share`, two, 'PUT', details);
 assert.equal((await found('')).find((d) => d.id === fork.id).based_on_author, 'Person 1');
@@ -157,7 +201,13 @@ assert.equal((await found(''))[0].up, 1);
 await send(`/api/designs/${id}`, one, 'DELETE');
 assert.equal((await factory(undefined)).length, 1, 'approved template outlives the design');
 assert.equal(await status(`/api/factory/${template}/remove`, one, 'POST'), 200, 'author can withdraw it');
-for (const table of ['factory', 'comments']) assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0);
+for (const table of ['factory', 'comments', 'factory_connectors']) assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0);
+
+// Files that are no real .tbh cannot become templates.
+for (const broken of [new Uint8Array([0x50, 0x4b, 3, 4, 9]), tbh({ 'connectors.json': [] }), tbh({ 'connectors.json': 5 })]) {
+  const odd = await (await put(one, broken)).json();
+  assert.equal(await status(`/api/designs/${odd.id}/factory`, one, 'POST', oem), 400);
+}
 
 // Leave a template and a vote behind for the account deletion below.
 const again = await (await put(one, zip)).json();
@@ -170,5 +220,5 @@ assert.equal((await call('/api/designs', { cookie: two })).status, 401);
 assert.equal((await call('/api/account', { method: 'DELETE', cookie: one })).status, 200);
 assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM designs WHERE user_id = (SELECT id FROM users WHERE provider = \'google\')').get().n, 0);
 assert.equal((await call('/api/designs', { cookie: one })).status, 401);
-for (const table of ['factory', 'comments', 'votes']) assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0, table);
+for (const table of ['factory', 'comments', 'votes', 'factory_connectors']) assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0, table);
 console.log('all server tests passed');
