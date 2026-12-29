@@ -1,5 +1,8 @@
 ## 2026-12-29
 
+- **Pins from a picture** (Import pin list > From a scan or picture): use your own AI by copy and paste, or
+  connect it directly, then check the pins side by side with the picture. Likely mistakes are marked, parts can
+  be read again, and shifted columns fixed. A built-in reader is prepared but not open yet.
 - **Full-size board** in the bench view: the layout at true size from its entered lengths, as pages to tape
   together or a 24, 36 or 42 inch roll. Drag branches to swing them; each sheet has a line to check the scale.
 - **Fuse check** in the bench view: enter a circuit's fuse and amps, and it warns where they do not fit the wire,

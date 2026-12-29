@@ -16,7 +16,8 @@ Then shrink the .wasm (Cloudflare static files are limited to 25 MiB):
   wasm-opt -Oz --strip-debug --strip-producers --enable-bulk-memory --enable-sign-ext
     --enable-mutable-globals --enable-nontrapping-float-to-int in.wasm -o out.wasm
 
-The published folder holds web/*.html, web/*.js, server/tbh.js (also beside worker.js), web/pinlist.js, changelog.html (written by
+The published folder holds web/*.html, web/*.js, server/tbh.js and
+server/prompt.js (all of server/*.js but the tests also goes beside worker.js), web/pinlist.js, changelog.html (written by
 `web/make-changelog.py`; add web changes to web/CHANGELOG.md), LICENSE (as LICENSE.txt), qtloader.js,
 twisted-harness-designer.js and the shrunk .wasm.
 
@@ -46,3 +47,9 @@ shows instead of README.md, so the original's README merges without conflicts.
 
 web/keepfiles.js keeps the app's data folder in IndexedDB. web/bench.html is the phone page; it reads
 .tbh files itself (server/tbh.js) and never loads the app.
+
+## Pins from a picture
+web/readpage.js is the screen, server/ai.js the waiting line and its limits, server/prompt.js what the AI is
+asked, reader/ the program for the machine that does the reading (reader/README.md). The built-in reader is
+closed until the moderator opens it at /readers. TURNSTILE_SITE_KEY and TURNSTILE_SECRET turn on the bot check.
+Tests: `node server/ai.test.mjs`, `python3 reader/test_reader.py`.

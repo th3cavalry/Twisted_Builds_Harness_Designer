@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Reader controls - Harness Designer (web app)</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0 auto; max-width: 50rem; padding: 12px; font: 16px/1.45 system-ui, sans-serif; overflow-wrap: anywhere; }
+  button, input { font: inherit; min-height: 40px; box-sizing: border-box; }
+  input[type=number] { width: 6rem; }
+  label { display: block; margin: 6px 0; }
+  li { margin: 10px 0; }
+  section { border-top: 1px solid #8886; }
+  img { max-width: 100%; }
+  table { border-collapse: collapse; display: block; overflow: auto; }
+  td, th { border: 1px solid #8886; padding: 3px 6px; text-align: left; }
+  .fixed { background: #ffd54f; color: #000; }
+  #key { font-family: monospace; }
+</style>
+</head>
+<body>
+<h1>Reader controls</h1>
+<p id="status" role="status">Loading...</p>
+<div id="all" hidden>
+  <p><button id="open"></button> <button id="clear">Clear the line</button> <button id="refresh">Refresh</button></p>
+  <section>
+    <h2>Limits</h2>
+    <form id="limits">
+      <label>Pages per person per day <input name="perPerson" type="number" min="0" max="100"></label>
+      <label>Pages for the whole site per day <input name="perDay" type="number" min="0" max="5000"></label>
+      <label>Longest line <input name="line" type="number" min="0" max="500"></label>
+      <button>Save limits</button>
+    </form>
+  </section>
+  <section>
+    <h2>Reading machines</h2>
+    <p>Each machine has its own key. It can only collect pages and return pins. Several can share the line.</p>
+    <ul id="readers"></ul>
+    <form id="add"><label>Name <input name="name" maxlength="60" placeholder="T7810" required></label> <button>Make a key</button></form>
+    <p id="key" hidden></p>
+  </section>
+  <section><h2>People, last 24 hours</h2><ul id="people"></ul></section>
+  <section>
+    <h2>Pages people let us keep</h2>
+    <p>Approve only corrections you checked against the picture. Approved pages are used to score models
+       (<code>reader.py --test</code>). Yellow: changed by the person.</p>
+    <ul id="samples"></ul>
+  </section>
+</div>
+<script type="module" src="readers.js"></script>
+</body>
+</html>

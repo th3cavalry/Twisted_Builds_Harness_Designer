@@ -2,9 +2,13 @@
 // Sign-in (Google, GitHub) and saved designs for the web build. No passwords and no
 // email addresses are stored: only the provider's account id and a display name.
 // Bindings: DB (D1). Variable: ADMIN_USER (users.id of who moderates shared designs).
+// TURNSTILE_SITE_KEY and TURNSTILE_SECRET (optional): the bot check before a page is read.
 // Secrets: GOOGLE_CLIENT_ID/_SECRET, GITHUB_CLIENT_ID/_SECRET.
 
+import { ai, forgetReadings, reader } from './ai.js';
+import { promptFor, SCHEMA } from './prompt.js';
 import { readHarness } from './tbh.js';
+import { bodyOf, fail, isAdmin, json, now, octets, randomToken, readLimited, sha256, text } from './util.js';
 
 const MAX_BYTES = 1_500_000; // under D1's row limit
 const MAX_DESIGNS = 100;
@@ -36,22 +40,6 @@ const PROVIDERS = {
     name: (u) => u.name || u.login,
   },
 };
-
-const json = (body, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
-  });
-const fail = (status, error) => json({ error }, status);
-const now = () => Math.floor(Date.now() / 1000);
-
-const randomToken = () =>
-  [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
-
-async function sha256(text) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
 
 function cookie(request, name) {
   for (const part of (request.headers.get('cookie') || '').split(';')) {
@@ -129,6 +117,12 @@ async function callback(request, env, url, provider) {
     .bind(crypto.randomUUID(), provider, String(providerId), String(config.name(profile) || 'User').slice(0, 100), now())
     .first();
 
+  // How old the account is, for limits that throwaway accounts should not get around.
+  const since = Math.floor(Date.parse(profile.created_at) / 1000) || now();
+  await env.DB.prepare('INSERT INTO account_ages (user_id, since) VALUES (?, ?) ON CONFLICT (user_id) DO NOTHING')
+    .bind(user.id, since)
+    .run();
+
   const session = randomToken();
   await env.DB.prepare('DELETE FROM sessions WHERE expires < ?').bind(now()).run();
   await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, expires) VALUES (?, ?, ?)')
@@ -141,41 +135,13 @@ async function currentUser(request, env) {
   const session = cookie(request, '__Host-session');
   if (!session) return null;
   return env.DB.prepare(
-    `SELECT users.id, users.name, users.provider FROM sessions JOIN users ON users.id = sessions.user_id
+    `SELECT users.id, users.name, users.provider, users.provider_id, since
+     FROM sessions JOIN users ON users.id = sessions.user_id LEFT JOIN account_ages ON account_ages.user_id = users.id
      WHERE sessions.token_hash = ? AND sessions.expires > ?`,
   )
     .bind(await sha256(session), now())
     .first();
 }
-
-// Reads at most MAX_BYTES, whatever the request claims about its length.
-async function readLimited(request) {
-  if (!request.body) return new Uint8Array();
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of request.body) {
-    size += chunk.byteLength;
-    if (size > MAX_BYTES) return null;
-    chunks.push(chunk);
-  }
-  const out = new Uint8Array(size);
-  let at = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, at);
-    at += chunk.byteLength;
-  }
-  return out;
-}
-
-const isAdmin = (env, user) => !!user && !!env.ADMIN_USER && user.id === env.ADMIN_USER;
-
-const octets = (data) =>
-  new Response(new Uint8Array(data), {
-    headers: { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' },
-  });
-
-const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
-const bodyOf = async (request) => (await request.json().catch(() => null)) || {};
 
 const FEEDBACK = [['votes', 'item_id'], ['comments', 'item_id'], ['bench', 'item_id'], ['reports', 'design_id']];
 const removeFeedback = (env, ids, ...args) =>
@@ -570,7 +536,7 @@ async function designs(request, env, user, url, id) {
   if (!id && method === 'PUT') {
     const name = (url.searchParams.get('name') || '').trim();
     if (!name || name.length > 100) return fail(400, 'Give the design a name of 1 to 100 characters.');
-    const data = await readLimited(request);
+    const data = await readLimited(request, MAX_BYTES);
     if (!data) return fail(413, 'That design is too large to save online.');
     // A .tbh file is a zip.
     if (data.length < 4 || data[0] !== 0x50 || data[1] !== 0x4b) return fail(400, 'That is not a .tbh file.');
@@ -611,6 +577,9 @@ async function handle(request, env) {
 
   if (!path.startsWith('/api/')) return env.ASSETS ? env.ASSETS.fetch(request) : fail(404, 'Not found.');
 
+  // The machine that reads pages signs in with its own key, not a cookie.
+  if (path.startsWith('/api/reader/')) return reader(request, env, path.slice('/api/reader/'.length));
+
   // Changes must come from this site's own pages.
   if (request.method !== 'GET' && request.headers.get('origin') !== url.origin) return fail(403, 'Wrong origin.');
 
@@ -619,6 +588,8 @@ async function handle(request, env) {
     /^\/api\/(shared|factory)(?:\/([0-9a-f-]{36})(?:\/(copy|report|remove|vote|comments|approve|decline))?)?$/,
   );
   if (item) return library(request, env, user, url, item[1], item[2], item[3]);
+  if (path === '/api/ai' || path.startsWith('/api/ai/')) return ai(request, env, user, path.slice('/api/ai'.length + 1));
+  if (path === '/api/prompt' && request.method === 'GET') return json({ prompt: promptFor(), schema: SCHEMA });
   if (path === '/api/connectors' && request.method === 'GET')
     return json({ connectors: await findConnectors(env, text(url.searchParams.get('q'), 200)) });
   if (path === '/api/me' && request.method === 'GET') {
@@ -644,9 +615,10 @@ async function handle(request, env) {
   if (path === '/api/account' && request.method === 'DELETE') {
     await removeTemplates(env, 'user_id', user.id);
     await removeDesigns(env, 'user_id = ?', user.id);
+    await forgetReadings(env, user);
     await env.DB.batch(
       ['DELETE FROM reports WHERE user_id = ?', 'DELETE FROM votes WHERE user_id = ?',
-        'DELETE FROM comments WHERE user_id = ?', 'DELETE FROM bench WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM users WHERE id = ?']
+        'DELETE FROM comments WHERE user_id = ?', 'DELETE FROM bench WHERE user_id = ?', 'DELETE FROM account_ages WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM users WHERE id = ?']
         .map((sql) => env.DB.prepare(sql).bind(user.id)),
     );
     const reply = json({});

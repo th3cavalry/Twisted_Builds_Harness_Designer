@@ -110,4 +110,13 @@ assert.deepEqual([sheetsFor(board, { sheet: 'letter' }).columns, sheetsFor(board
 assert.equal(sheetsFor(board, { roll: 610 }).sheets.length, 1);
 const pdf = boardPdf(board, layout, { sheet: 'letter' }, 'A (test) \u2192');
 assert.ok(pdf.includes('/MediaBox [0 0 792 612]') && pdf.includes('A \\(test\\) ->'));
+// An AI's answer: JSON, a Markdown table, or a table with chat around it.
+const { parseReading, doubts } = lists;
+const want = { pin: '1', circuit: 'CAN high', color: 'RD/WS', size: '0.5', notes: '' };
+assert.deepEqual(parseReading('Sure! {"rows": [{"pin": 1, "circuit": "CAN high", "color": "RD/WS", "size": "0.5", "extra": 9}]}'), [want]);
+assert.deepEqual(parseReading('Here:\n\n| Pin | Signal | Color | Size | Notes |\n|---|:-:|---|---|---|\n| 1 | CAN high | RD/WS | 0.5 | |\n'), [want]);
+assert.deepEqual(parseReading('Here is the table:\n```text\nPin\tSignal\tColor\tSize\tNotes\n1\tCAN high\tRD/WS\t0.5\t\n```\nAnything else?'), [want]);
+assert.deepEqual(parseReading('I cannot read that.').length, 0);
+assert.deepEqual(doubts(want, [want]), []);
+assert.deepEqual(doubts({ ...want, color: 'RDWX9', size: '0.57' }, [want, want]), ['pin', 'color', 'size']);
 console.log('all page tests passed');

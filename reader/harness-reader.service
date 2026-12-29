@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[Unit]
+Description=Harness Designer page reader
+Wants=network-online.target
+After=network-online.target ollama.service
+
+[Service]
+EnvironmentFile=/etc/harness-reader.env
+ExecStart=/usr/bin/python3 /opt/harness-reader/reader.py
+Restart=always
+RestartSec=30
+# It needs the network and nothing else on this machine.
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

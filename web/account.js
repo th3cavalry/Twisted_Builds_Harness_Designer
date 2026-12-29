@@ -14,6 +14,7 @@ async function startAccount(app) {
   const factoryDetails = document.querySelector('#factory-details');
   const commenting = document.querySelector('#comment');
   const lists = await import('./pinlist.js');
+  const { setupReader } = await import('./readpage.js');
   const pinDialog = document.querySelector('#pinlist');
   const pinForm = document.querySelector('#pinlist-form');
   const found = document.querySelector('#found');
@@ -318,6 +319,13 @@ async function startAccount(app) {
     report(showList)();
   };
 
+  const openReader = setupReader({ api, addToDesign, isModerator: () => admin });
+  document.querySelector('#from-picture').onclick = (event) => {
+    event.preventDefault();
+    pinDialog.close();
+    report(openReader)();
+  };
+
   const fieldNames = { ignore: 'Leave out', pin: 'Pin', circuit: 'Circuit', color: 'Color', size: 'Size', notes: 'Notes' };
   function importPins() {
     let table = { rows: [], header: -1, columns: [] };
@@ -351,7 +359,7 @@ async function startAccount(app) {
       preview.replaceChildren(...(rows.length ? [grid] : []));
       tell(message);
     }
-    const noText = 'No text on that page. If it is a scan or a drawing, type or paste the pins instead.';
+    const noText = 'No text on that page. If it is a scan or a drawing, use From a scan or picture.';
     async function read(source) {
       const mine = ++latest;
       const rows = await source();

@@ -40,7 +40,12 @@ function splitLine(line, separator) {
 // Text to rows of cells: tabs (a spreadsheet copy), ; or , (CSV), runs of spaces, or
 // "12 Injector 1", where the first word is the pin.
 export function splitRows(text) {
-  const lines = text.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/).filter((line) => line.trim());
+  let lines = text.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/).filter((line) => line.trim() && !/^\s*```/.test(line));
+  // A Markdown table, as chat assistants write them.
+  if (lines.filter((line) => /^\s*\|.*\|\s*$/.test(line)).length > lines.length / 2) {
+    lines = lines.filter((line) => /^\s*\|/.test(line) && !/^[\s|:-]+$/.test(line))
+      .map((line) => line.trim().replace(/^\||\|$/g, '').split('|').map((cell) => cell.trim()).join('\t'));
+  }
   const most = (test) => lines.filter(test).length > lines.length / 2;
   const separator = most((l) => l.includes('\t')) ? '\t' : [';', ','].find((s) => most((l) => l.includes(s)));
   let rows;
@@ -87,6 +92,15 @@ export function guessColumns(rows) {
   return { header, columns };
 }
 
+// The numbers skipped in a list of numbered pins, as a sentence, or ''.
+export function missingPins(labels) {
+  const numbers = labels.filter((l) => /^\d+$/.test(l)).map(Number);
+  if (numbers.length !== labels.length || numbers.length < 2) return '';
+  const missing = [];
+  for (let n = 1; n <= Math.max(...numbers) && missing.length < 11; n++) if (!numbers.includes(n)) missing.push(n);
+  return missing.length ? `Not in the list: pin ${missing.slice(0, 10).join(', ')}${missing.length > 10 ? '...' : ''}.` : '';
+}
+
 // The pins, and what the person should look at. A row without a pin continues the one above.
 export function toPins(rows, header, columns) {
   const pins = [];
@@ -109,14 +123,38 @@ export function toPins(rows, header, columns) {
   const twice = [...count].filter(([, n]) => n > 1).map(([label]) => label);
   if (skipped) warnings.push(`${skipped} row(s) before the first pin were left out.`);
   if (twice.length) warnings.push(`Listed more than once: pin ${twice.slice(0, 10).join(', ')}.`);
-  const numbers = pins.map((p) => p.label).filter((l) => /^\d+$/.test(l)).map(Number);
-  if (numbers.length === pins.length && numbers.length > 1) {
-    const missing = [];
-    for (let n = 1; n <= Math.max(...numbers) && missing.length < 11; n++) if (!numbers.includes(n)) missing.push(n);
-    if (missing.length) warnings.push(`Not in the list: pin ${missing.slice(0, 10).join(', ')}${missing.length > 10 ? '...' : ''}.`);
-  }
+  const missing = missingPins(pins.map((p) => p.label));
+  if (missing) warnings.push(missing);
   if (pins.length > MAX_PINS) warnings.push(`A connector can have at most ${MAX_PINS} pins.`);
   return { pins, warnings };
+}
+
+// Rows {pin, circuit, color, size, notes} from an AI's answer: JSON, or any table splitRows() knows.
+export function parseReading(answer) {
+  const clean = (row) => Object.fromEntries(['pin', 'circuit', 'color', 'size', 'notes'].map((f) => [f, String(row[f] ?? '').trim()]));
+  try {
+    const { rows } = JSON.parse(answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1));
+    if (Array.isArray(rows)) return rows.filter((row) => row && typeof row === 'object').map(clean).filter((row) => Object.values(row).some(Boolean));
+  } catch { /* a table, then */ }
+  // Chat around the table is dropped: only what is in the code block, if there is one.
+  const block = /```[^\n]*\n([\s\S]*?)```/.exec(answer);
+  const rows = splitRows(block ? block[1] : answer);
+  const { header, columns } = guessColumns(rows);
+  const pins = toPins(rows, header, columns).pins.map(({ label, ...row }) => clean({ pin: label, ...row }));
+  return pins.some((row) => /\d/.test(row.pin)) || pins.length > 1 ? pins : []; // "I cannot read that."
+}
+
+const SIZES_AWG = [0, 1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30];
+const SIZES_MM2 = [0.13, 0.14, 0.17, 0.2, 0.22, 0.25, 0.35, 0.5, 0.6, 0.75, 0.8, 0.85, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 16, 25, 35, 50, 70, 95];
+
+// The fields of `row` that look wrong and deserve a second look.
+export function doubts(row, rows) {
+  const found = [];
+  if (!row.pin || !PIN.test(row.pin) || rows.filter((other) => other.pin === row.pin).length > 1) found.push('pin');
+  if (row.color && !COLOR.test(row.color)) found.push('color');
+  const size = parseFloat(row.size.replace(',', '.'));
+  if (row.size && !(SIZE.test(row.size) && (SIZES_MM2.includes(size) || SIZES_AWG.includes(size)))) found.push('size');
+  return found;
 }
 
 const join = (list) => list.filter(Boolean).join('; ');

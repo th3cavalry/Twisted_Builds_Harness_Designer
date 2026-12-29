@@ -111,3 +111,63 @@ CREATE TABLE IF NOT EXISTS bench (
   data TEXT NOT NULL,
   PRIMARY KEY (user_id, item_id)
 );
+-- When the GitHub account was made (or the first sign-in here, where the provider does not say).
+CREATE TABLE IF NOT EXISTS account_ages (user_id TEXT PRIMARY KEY, since INTEGER NOT NULL);
+
+-- Reading pictures of pin tables (server/ai.js).
+-- One row, id 1: {open, perPerson, perDay, line}. Missing = closed.
+CREATE TABLE IF NOT EXISTS ai_settings (id INTEGER PRIMARY KEY, data TEXT NOT NULL);
+-- The machines that do the reading. Only a hash of each key is kept.
+CREATE TABLE IF NOT EXISTS ai_readers (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  key_hash TEXT NOT NULL UNIQUE,
+  last_seen INTEGER NOT NULL DEFAULT 0
+);
+-- state: waiting, working, done, failed. The picture is erased when the reading is finished.
+CREATE TABLE IF NOT EXISTS ai_jobs (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  who TEXT NOT NULL,          -- provider:provider_id
+  own INTEGER NOT NULL,       -- 1: the moderator's, read even while closed
+  parent TEXT,                -- the page a close-up belongs to
+  hint TEXT NOT NULL,
+  image BLOB,
+  type TEXT NOT NULL,
+  state TEXT NOT NULL,
+  tries INTEGER NOT NULL DEFAULT 0,
+  created INTEGER NOT NULL,
+  started INTEGER,
+  seconds INTEGER,
+  result TEXT,
+  error TEXT,
+  model TEXT,
+  prompt INTEGER
+);
+CREATE INDEX IF NOT EXISTS ai_jobs_state ON ai_jobs (state, created);
+CREATE INDEX IF NOT EXISTS ai_jobs_user ON ai_jobs (user_id);
+-- What was read lately, for the limits. Outlives a deleted account for two days, so deleting
+-- and signing up again does not reset them.
+CREATE TABLE IF NOT EXISTS ai_usage (
+  job_id TEXT PRIMARY KEY,
+  who TEXT NOT NULL,
+  name TEXT NOT NULL,
+  area INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  refund TEXT                 -- 'failed' or 'bad': does not count for the person
+);
+CREATE INDEX IF NOT EXISTS ai_usage_who ON ai_usage (who, at);
+CREATE TABLE IF NOT EXISTS ai_blocked (who TEXT PRIMARY KEY, name TEXT NOT NULL);
+-- Pages people agreed to keep, with their corrections, for testing models and prompts.
+CREATE TABLE IF NOT EXISTS ai_samples (
+  id TEXT PRIMARY KEY,        -- the job's id
+  user_id TEXT NOT NULL,
+  image BLOB NOT NULL,
+  type TEXT NOT NULL,
+  reading TEXT NOT NULL,
+  corrected TEXT,             -- null: reported as a bad reading
+  model TEXT,
+  prompt INTEGER,
+  created INTEGER NOT NULL,
+  approved INTEGER NOT NULL DEFAULT 0
+);
