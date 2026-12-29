@@ -18,3 +18,10 @@ Then shrink the .wasm (Cloudflare static files are limited to 25 MiB):
 
 The published folder holds web/index.html, web/account.js, LICENSE (as LICENSE.txt), qtloader.js,
 twisted-harness-designer.js and the shrunk .wasm.
+
+## Shared designs
+Online designs are private. Share (in My designs) makes one public: anyone can search, open it, and,
+when signed in, copy it (the copy keeps the author's credit) or report it. Database tables are in
+server/schema.sql; run it again on an existing database, it only adds what is missing. To moderate,
+set the Worker variable ADMIN_USER to your `users.id`: you then see report counts and can remove a
+design from the library. Server tests: `node server/test.mjs`.

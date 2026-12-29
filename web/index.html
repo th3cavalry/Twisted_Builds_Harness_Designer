@@ -20,7 +20,10 @@
   dialog { min-width: min(420px, 90vw); max-height: 80vh; }
   dialog button { background: #eee; color: #000; }
   dialog li { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
-  dialog li span { flex: 1; overflow-wrap: anywhere; }
+  dialog li span { flex: 1; overflow-wrap: anywhere; white-space: pre-line; }
+  #details label { display: block; margin: 8px 0; }
+  #details input, #details textarea, #details select { display: block; width: 100%; box-sizing: border-box; }
+  #share { max-width: min(460px, 90vw); }
 </style>
 </head>
 <body>
@@ -28,9 +31,29 @@
 <div id="screen"></div>
 <div id="account"></div>
 <dialog id="designs">
-  <h3>My designs</h3>
+  <h3 id="title">My designs</h3>
+  <form id="search" hidden><input id="words" placeholder="Vehicle, engine or words"> <button>Search</button></form>
   <ul id="list"></ul>
   <form method="dialog"><button>Close</button></form>
+</dialog>
+<dialog id="share">
+  <h3>Share publicly</h3>
+  <p>Anyone can download the whole file, including any names and notes in it, and your display name
+     is shown. Share your own work, not scans of factory manuals. Later online saves under this name
+     update the public copy.</p>
+  <form id="details" method="dialog">
+    <label>Vehicle <input name="vehicle" maxlength="80"></label>
+    <label>Engine <input name="engine" maxlength="80"></label>
+    <label>Checked how?
+      <select name="status" required>
+        <option value="">Choose...</option>
+        <option value="untested">Untested</option>
+        <option value="measured">Measured on the car</option>
+        <option value="verified">Verified and running</option>
+      </select></label>
+    <label>Description <textarea name="description" rows="4" maxlength="1000"></textarea></label>
+    <button value="share">Share</button> <button value="" formnovalidate>Cancel</button>
+  </form>
 </dialog>
 <footer>
   Harness Designer by
