@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Sign-in (Google, GitHub) and saved designs for the web build. No passwords and no
 // email addresses are stored: only the provider's account id and a display name.
-// Bindings: DB (D1). Secrets: GOOGLE_CLIENT_ID/_SECRET, GITHUB_CLIENT_ID/_SECRET.
+// Bindings: DB (D1). Variable: ADMIN_USER (users.id of who moderates shared designs).
+// Secrets: GOOGLE_CLIENT_ID/_SECRET, GITHUB_CLIENT_ID/_SECRET.
 
 const MAX_BYTES = 1_500_000; // under D1's row limit
 const MAX_DESIGNS = 100;
 const SESSION_SECONDS = 30 * 24 * 3600;
+const STATUSES = ['verified', 'measured', 'untested'];
+const PAGE = 50;
 
 const PROVIDERS = {
   google: {
@@ -156,11 +159,127 @@ async function readLimited(request) {
   return out;
 }
 
+const isAdmin = (env, user) => !!user && !!env.ADMIN_USER && user.id === env.ADMIN_USER;
+
+const octets = (data) =>
+  new Response(new Uint8Array(data), {
+    headers: { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' },
+  });
+
+// Removes designs matching `where` (on the designs table) and everything hanging off them.
+function removeDesigns(env, where, ...args) {
+  const ids = `SELECT id FROM designs WHERE ${where}`;
+  return env.DB.batch([
+    ...['shares', 'credits', 'reports'].map((table) =>
+      env.DB.prepare(`DELETE FROM ${table} WHERE design_id IN (${ids})`).bind(...args),
+    ),
+    env.DB.prepare(`DELETE FROM designs WHERE ${where}`).bind(...args),
+  ]);
+}
+
+const owns = (env, user, id) =>
+  env.DB.prepare('SELECT id FROM designs WHERE id = ? AND user_id = ?').bind(id, user.id).first();
+
+// Owner only: publish (PUT) or make private again (DELETE).
+async function share(request, env, user, id) {
+  if (!(await owns(env, user, id))) return fail(404, 'Not found.');
+  if (request.method === 'DELETE') {
+    await env.DB.prepare('DELETE FROM shares WHERE design_id = ?').bind(id).run();
+    return json({});
+  }
+  if (request.method !== 'PUT') return fail(405, 'Method not allowed.');
+  const body = await request.json().catch(() => null);
+  const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+  const vehicle = text(body?.vehicle, 80);
+  const engine = text(body?.engine, 80);
+  if (!vehicle && !engine) return fail(400, 'Give a vehicle or an engine so others can find it.');
+  if (!STATUSES.includes(body.status)) return fail(400, 'Say how the design was checked.');
+  await env.DB.prepare(
+    `INSERT INTO shares (design_id, vehicle, engine, description, status, published) VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT (design_id) DO UPDATE SET vehicle = excluded.vehicle, engine = excluded.engine,
+       description = excluded.description, status = excluded.status`,
+  )
+    .bind(id, vehicle, engine, text(body.description, 1000), body.status, now())
+    .run();
+  return json({});
+}
+
+// The public library. Reading needs no sign-in; copying and reporting do.
+async function shared(request, env, user, url, id, action) {
+  if (!id && request.method === 'GET') {
+    const words = (url.searchParams.get('q') || '').trim().slice(0, 80);
+    const like = `%${words.replace(/[\\%_]/g, '\\$&')}%`;
+    const reported = isAdmin(env, user) ? '(SELECT COUNT(*) FROM reports WHERE design_id = designs.id)' : '0';
+    const { results } = await env.DB.prepare(
+      `SELECT designs.id, designs.name, designs.updated, users.name AS author, shares.vehicle, shares.engine,
+         shares.description, shares.status, credits.author AS based_on_author, credits.source_name AS based_on,
+         ${reported} AS reports
+       FROM shares JOIN designs ON designs.id = shares.design_id JOIN users ON users.id = designs.user_id
+       LEFT JOIN credits ON credits.design_id = designs.id
+       WHERE designs.name || ' ' || shares.vehicle || ' ' || shares.engine || ' ' || shares.description
+         LIKE ? ESCAPE '\\'
+       ORDER BY reports DESC, designs.updated DESC LIMIT ${PAGE}`,
+    )
+      .bind(like)
+      .all();
+    return json({ designs: results });
+  }
+  const row =
+    id &&
+    (await env.DB.prepare(
+      `SELECT designs.name, designs.data, designs.size, designs.user_id, users.name AS author
+       FROM shares JOIN designs ON designs.id = shares.design_id JOIN users ON users.id = designs.user_id
+       WHERE designs.id = ?`,
+    )
+      .bind(id)
+      .first());
+  if (!row) return fail(404, 'Not found.');
+  if (!action && request.method === 'GET') return octets(row.data);
+  if (!user) return fail(401, 'Sign in first.');
+
+  if (action === 'copy' && request.method === 'POST') {
+    const { results } = await env.DB.prepare('SELECT name FROM designs WHERE user_id = ?').bind(user.id).all();
+    if (results.length >= MAX_DESIGNS) return fail(409, `You can keep up to ${MAX_DESIGNS} designs.`);
+    const taken = new Set(results.map((d) => d.name));
+    let name = row.name;
+    for (let n = 2; taken.has(name); n++) name = `${row.name.slice(0, 94)} (${n})`;
+    const copy = crypto.randomUUID();
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO designs (id, user_id, name, data, size, updated) VALUES (?, ?, ?, ?, ?, ?)').bind(
+        copy, user.id, name, new Uint8Array(row.data), row.size, now(),
+      ),
+      env.DB.prepare('INSERT INTO credits (design_id, author, source_name) VALUES (?, ?, ?)').bind(
+        copy, row.author, row.name,
+      ),
+    ]);
+    return json({ id: copy, name });
+  }
+  if (action === 'report' && request.method === 'POST') {
+    const body = await request.json().catch(() => null);
+    const reason = typeof body?.reason === 'string' ? body.reason.trim().slice(0, 500) : '';
+    if (!reason) return fail(400, 'Say what is wrong with it.');
+    await env.DB.prepare(
+      `INSERT INTO reports (design_id, user_id, reason, created) VALUES (?, ?, ?, ?)
+       ON CONFLICT (design_id, user_id) DO UPDATE SET reason = excluded.reason, created = excluded.created`,
+    )
+      .bind(id, user.id, reason, now())
+      .run();
+    return json({});
+  }
+  // The moderator takes it out of the library; the owner keeps their private copy.
+  if (action === 'unshare' && request.method === 'POST' && isAdmin(env, user)) {
+    await env.DB.prepare('DELETE FROM shares WHERE design_id = ?').bind(id).run();
+    return json({});
+  }
+  return fail(405, 'Method not allowed.');
+}
+
 async function designs(request, env, user, url, id) {
   const method = request.method;
   if (!id && method === 'GET') {
     const { results } = await env.DB.prepare(
-      'SELECT id, name, size, updated FROM designs WHERE user_id = ? ORDER BY updated DESC',
+      `SELECT id, name, size, updated, shares.design_id IS NOT NULL AS shared, vehicle, engine, description, status
+       FROM designs LEFT JOIN shares ON shares.design_id = designs.id WHERE user_id = ? ORDER BY updated DESC`,
     )
       .bind(user.id)
       .all();
@@ -190,13 +309,12 @@ async function designs(request, env, user, url, id) {
   if (id && method === 'GET') {
     const row = await env.DB.prepare('SELECT data FROM designs WHERE id = ? AND user_id = ?').bind(id, user.id).first();
     if (!row) return fail(404, 'Not found.');
-    return new Response(new Uint8Array(row.data), {
-      headers: { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' },
-    });
+    return octets(row.data);
   }
   if (id && method === 'DELETE') {
-    const { meta } = await env.DB.prepare('DELETE FROM designs WHERE id = ? AND user_id = ?').bind(id, user.id).run();
-    return meta.changes ? json({}) : fail(404, 'Not found.');
+    if (!(await owns(env, user, id))) return fail(404, 'Not found.');
+    await removeDesigns(env, 'id = ?', id);
+    return json({});
   }
   return fail(405, 'Method not allowed.');
 }
@@ -215,9 +333,12 @@ async function handle(request, env) {
   if (request.method !== 'GET' && request.headers.get('origin') !== url.origin) return fail(403, 'Wrong origin.');
 
   const user = await currentUser(request, env);
+  const library = path.match(/^\/api\/shared(?:\/([0-9a-f-]{36})(?:\/(copy|report|unshare))?)?$/);
+  if (library) return shared(request, env, user, url, library[1], library[2]);
   if (path === '/api/me' && request.method === 'GET')
     return json({
       user: user ? { name: user.name, provider: user.provider } : null,
+      admin: isAdmin(env, user),
       providers: Object.keys(PROVIDERS).filter((p) => credentials(env, p)),
     });
   if (!user) return fail(401, 'Sign in first.');
@@ -231,14 +352,17 @@ async function handle(request, env) {
     return reply;
   }
   if (path === '/api/account' && request.method === 'DELETE') {
+    await removeDesigns(env, 'user_id = ?', user.id);
     await env.DB.batch(
-      ['DELETE FROM designs WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM users WHERE id = ?']
+      ['DELETE FROM reports WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM users WHERE id = ?']
         .map((sql) => env.DB.prepare(sql).bind(user.id)),
     );
     const reply = json({});
     reply.headers.append('set-cookie', setCookie('__Host-session', '', 0));
     return reply;
   }
+  const sharing = path.match(/^\/api\/designs\/([0-9a-f-]{36})\/share$/);
+  if (sharing) return share(request, env, user, sharing[1]);
   const design = path.match(/^\/api\/designs(?:\/([0-9a-f-]{36}))?$/);
   if (design) return designs(request, env, user, url, design[1]);
   return fail(404, 'Not found.');
