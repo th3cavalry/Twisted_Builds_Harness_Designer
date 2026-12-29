@@ -35,8 +35,11 @@ export async function readEntry(bytes, wanted) {
   return null;
 }
 
-// The harness as someone at the bench sees it: each connector's pins with the wires on them.
-export async function readHarness(bytes) {
+// The connectors as someone at the bench sees them: their pins with the wires on them.
+export const readHarness = async (bytes) => (await readDesign(bytes)).connectors;
+
+// The connectors, the wires with their end keys, and the layout.
+export async function readDesign(bytes) {
   const list = async (name) => (await readEntry(bytes, name)) || [];
   const [connectors, wires, splices, freeEnds] = [
     await list('connectors.json'), await list('wires.json'), await list('splices.json'), await list('freeEnds.json'),
@@ -50,6 +53,7 @@ export async function readHarness(bytes) {
     end.type === 'pin' ? `pin ${end.connectorId} ${end.pinId}` : `${end.type} ${end.spliceId || end.freeEndId}`;
 
   const onPin = new Map();
+  const allWires = [];
   for (const wire of wires) {
     const { value, system } = wire.gauge || {};
     const about = {
@@ -57,13 +61,17 @@ export async function readHarness(bytes) {
       color: [wire.baseColor, wire.stripeColor].filter(Boolean).join('/'),
       size: value ? (system === 'awg' ? `${value} AWG` : `${value} mm2`) : '',
     };
+    allWires.push({
+      ...about, id: wire.id, gauge: wire.gauge, ends: [keyOf(wire.endA), keyOf(wire.endB)],
+      from: places.get(keyOf(wire.endA)) || '?', to: places.get(keyOf(wire.endB)) || '?',
+    });
     for (const [end, far] of [[wire.endA, wire.endB], [wire.endB, wire.endA]]) {
       const key = keyOf(end);
       if (!onPin.has(key)) onPin.set(key, []);
       onPin.get(key).push({ ...about, to: places.get(keyOf(far)) || '?' });
     }
   }
-  return connectors.map((c) => ({
+  const benchConnectors = connectors.map((c) => ({
     id: c.id, label: c.label || '', partNumber: c.partNumber || '', manufacturer: c.manufacturer || '',
     description: c.description || '', gender: c.gender || 'none',
     pins: c.pins.map((p) => ({
@@ -71,4 +79,31 @@ export async function readHarness(bytes) {
       wires: onPin.get(`pin ${c.id} ${p.id}`) || [],
     })),
   }));
+
+  const layout = (await readEntry(bytes, 'layout.json')) || {};
+  const { units = 'in' } = (await readEntry(bytes, 'harness.json')) || {};
+  const items = new Map([...splices, ...freeEnds].map((x) => [x.id, x.label || '']));
+  const ids = new Set((layout.nodes || []).map((node) => node.id));
+  return {
+    connectors: benchConnectors,
+    wires: allWires,
+    layout: {
+      units,
+      nodes: (layout.nodes || []).map((node) => {
+        const connector = connectors.find((c) => c.id === node.refId);
+        const shared = [node.refId, ...(node.sharedRefIds || node.sharedSpliceIds || [])];
+        return {
+          id: node.id, type: node.type, x: node.position?.x || 0, y: node.position?.y || 0,
+          label: connector ? connector.label || '' : shared.map((id) => items.get(id)).filter(Boolean).join(' / '),
+          pins: connector ? connector.pins.length : 0, partNumber: connector?.partNumber || '',
+        };
+      }),
+      segments: (layout.segments || [])
+        .filter((s) => ids.has(s.nodeA) && ids.has(s.nodeB))
+        .map((s) => ({ id: s.id, a: s.nodeA, b: s.nodeB, lengthMm: s.lengthMm || 0, label: s.label || '' })),
+      accessories: (layout.accessories || []).map((a) => ({
+        kind: a.kind, segment: a.segmentId, offsetMm: a.offsetMm || 0, text: a.text || '',
+      })),
+    },
+  };
 }
