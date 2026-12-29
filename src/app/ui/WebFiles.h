@@ -4,14 +4,16 @@
 #ifdef Q_OS_WASM
 #include <emscripten.h>
 #include <QByteArray>
-#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QMessageBox>
 #include <QPointer>
+#include <QRegularExpression>
 #include <QString>
+#include <QStringList>
+#include <QTimer>
+#include <cstdlib>
 #include <functional>
 
 namespace tbh::app::web {
@@ -46,22 +48,59 @@ inline bool download(const QString &path)
 }
 
 // Asks for a file; `use` gets the path of a copy of it once one is chosen, unless `context`
-// is gone by then.
+// is gone by then. `filter` is as for QFileDialog. Not QFileDialog::getOpenFileContent(): its
+// answer never arrives while a dialog is open. Here the page puts the file in place and a
+// timer, which runs in any dialog's event loop, notices.
 inline void upload(QWidget *context, const QString &filter, std::function<void(const QString &path)> use)
 {
-    QFileDialog::getOpenFileContent(filter, [context = QPointer<QWidget>(context), use = std::move(use)](
-                                                const QString &name, const QByteArray &content) {
-        if (name.isEmpty() || !context)
+    QStringList suffixes;
+    static const QRegularExpression pattern(QStringLiteral("\\*(\\.\\w+)"));
+    for (auto it = pattern.globalMatch(filter); it.hasNext();)
+        suffixes << it.next().captured(1);
+    if (filter.contains(QStringLiteral("(*)")))
+        suffixes.clear();
+    const QByteArray accept = suffixes.join(u',').toUtf8();
+    const QByteArray folder = QFileInfo(scratchPath(QStringLiteral("x"))).path().toUtf8();
+    EM_ASM(
+        {
+            const upload = ({ path: "", done: false });
+            window.tbhUpload = upload;
+            const input = document.createElement("input");
+            input.type = "file";
+            input.accept = UTF8ToString($0);
+            const folder = UTF8ToString($1);
+            input.oncancel = function() { upload.done = true; };
+            input.onchange = function() {
+                const file = input.files[0];
+                if (!file) return;
+                file.arrayBuffer().then(function(data) {
+                    const path = folder + "/" + file.name;
+                    FS.writeFile(path, new Uint8Array(data));
+                    upload.path = path;
+                }).catch(function(e) { alert("The file could not be read: " + e.message); })
+                  .finally(function() { upload.done = true; });
+            };
+            input.click();
+        },
+        accept.constData(), folder.constData());
+
+    static QPointer<QTimer> waiting; // one picker at a time: a new one replaces the last
+    delete waiting;
+    waiting = new QTimer(context);
+    QObject::connect(waiting, &QTimer::timeout, context, [context, timer = waiting.data(), use = std::move(use)] {
+        if (!EM_ASM_INT({ return window.tbhUpload.done; }))
             return;
-        const QString path = scratchPath(name);
-        QFile file(path);
-        if (!file.open(QIODevice::WriteOnly) || file.write(content) != content.size()) {
-            QMessageBox::critical(context, QCoreApplication::translate("WebFiles", "Open failed"), file.errorString());
-            return;
-        }
-        file.close();
-        use(path);
+        char *chosen = static_cast<char *>(EM_ASM_PTR({ return stringToNewUTF8(window.tbhUpload.path); }));
+        const QString path = QString::fromUtf8(chosen);
+        free(chosen);
+        timer->stop();
+        timer->deleteLater();
+        // Queued: the browser runs timers outside the event loop of an open dialog, and a dialog
+        // `use` opened from there would freeze the app.
+        if (!path.isEmpty())
+            QMetaObject::invokeMethod(context, [use, path] { use(path); }, Qt::QueuedConnection);
     });
+    waiting->start(150);
 }
 
 // Makes the browser ask before the tab is closed or reloaded while there are unsaved changes.
