@@ -43,3 +43,43 @@ CREATE TABLE IF NOT EXISTS reports (
   created INTEGER NOT NULL,
   UNIQUE (design_id, user_id)
 );
+-- Factory harness templates. Each row is a frozen copy, so later saves by the author change
+-- nothing until a new submission is approved. state: pending, approved or declined.
+CREATE TABLE IF NOT EXISTS factory (
+  id TEXT PRIMARY KEY,
+  design_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  make TEXT NOT NULL,
+  model TEXT NOT NULL,
+  chassis TEXT NOT NULL,
+  engine TEXT NOT NULL,
+  years TEXT NOT NULL,
+  description TEXT NOT NULL,
+  status TEXT NOT NULL,
+  based_on TEXT,
+  based_on_author TEXT,
+  data BLOB NOT NULL,
+  size INTEGER NOT NULL,
+  updated INTEGER NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 1,
+  state TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS factory_design ON factory (design_id);
+-- item_id is a shared design's designs.id or a template's factory.id.
+CREATE TABLE IF NOT EXISTS votes (
+  item_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  value INTEGER NOT NULL,
+  PRIMARY KEY (item_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS comments (
+  id TEXT PRIMARY KEY,
+  item_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  place TEXT NOT NULL,
+  text TEXT NOT NULL,
+  created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS comments_item ON comments (item_id);

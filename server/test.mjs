@@ -84,21 +84,91 @@ assert.equal(copy.name, 'Loom');
 assert.equal((await (await send(`/api/shared/${id}/copy`, two, 'POST')).json()).name, 'Loom (2)');
 assert.equal((await send(`/api/shared/${id}/report`, two, 'POST', { reason: 'wrong pin' })).status, 200);
 assert.equal((await found('', two))[0].reports, 0, 'only the moderator sees reports');
-assert.equal((await send(`/api/shared/${id}/unshare`, two, 'POST')).status, 405);
+assert.equal((await send(`/api/shared/${id}/remove`, two, 'POST')).status, 403);
 env.ADMIN_USER = sqlite.prepare("SELECT id FROM users WHERE provider = 'github'").get().id;
 assert.equal((await found('', two))[0].reports, 1);
 await send(`/api/designs/${copy.id}/share`, two, 'PUT', details);
 assert.equal((await found('')).find((d) => d.id === copy.id).based_on_author, 'Person 1');
-assert.equal((await send(`/api/shared/${id}/unshare`, two, 'POST')).status, 200);
+assert.equal((await send(`/api/shared/${id}/remove`, two, 'POST')).status, 200);
 assert.equal((await call(`/api/shared/${id}`)).status, 404);
 assert.equal((await call(`/api/designs/${id}`, { cookie: one })).status, 200, 'owner keeps it');
 await send(`/api/designs/${copy.id}`, two, 'DELETE');
 assert.equal((await found('')).length, 0);
 assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM shares').get().n, 0);
 
+// Factory templates: frozen copies, listed once the moderator (two) approves them.
+const factory = async (cookie, q = '') => (await (await call(`/api/factory?q=${encodeURIComponent(q)}`, { cookie })).json()).designs;
+const status = async (path, cookie, method, body) => (await send(path, cookie, method, body)).status;
+const oem = { make: 'BMW', model: 'X5', chassis: 'E70', engine: 'M57', years: '2009-2010', description: 'DDE side', status: 'measured' };
+const submitPath = `/api/designs/${id}/factory`;
+assert.equal(await status(submitPath, two, 'POST', oem), 404, "cannot submit others'");
+assert.equal(await status(submitPath, one, 'POST', { ...oem, make: '' }), 400);
+assert.equal(await status(submitPath, one, 'POST', oem), 200);
+assert.equal((await factory(one)).length, 0, 'not listed before approval');
+let [waiting] = await factory(two);
+assert.equal(waiting.state, 'pending');
+assert.equal((await (await call('/api/me', { cookie: two })).json()).waiting, 1);
+assert.equal((await (await call('/api/me', { cookie: one })).json()).waiting, 0);
+assert.equal((await call(`/api/factory/${waiting.id}`)).status, 404);
+assert.equal(await status(`/api/factory/${waiting.id}/approve`, one, 'POST'), 403);
+assert.equal(await status(`/api/factory/${waiting.id}/decline`, two, 'POST', { note: 'Which DDE?' }), 200);
+const mine = async () => JSON.parse((await (await call('/api/designs', { cookie: one })).json()).designs[0].factory);
+assert.deepEqual([(await mine()).state, (await mine()).note], ['declined', 'Which DDE?']);
+await send(submitPath, one, 'POST', oem);
+[waiting] = await factory(two);
+assert.equal(await status(`/api/factory/${waiting.id}/vote`, two, 'POST', { value: 1 }), 409);
+assert.equal(await status(`/api/factory/${waiting.id}/approve`, two, 'POST'), 200);
+const template = waiting.id;
+assert.equal((await factory(undefined, 'm57 bmw e70')).length, 1, 'words in any order');
+assert.equal((await factory(undefined, 'm57 audi')).length, 0);
+assert.equal((await factory(undefined, 'x'.repeat(150))).length, 0, 'long searches work');
+
+// Votes and comments.
+assert.equal(await status(`/api/factory/${template}/vote`, undefined, 'POST', { value: 1 }), 401);
+assert.equal(await status(`/api/factory/${template}/vote`, one, 'POST', { value: 1 }), 403, 'not on your own');
+assert.equal(await status(`/api/factory/${template}/vote`, two, 'POST', { value: 5 }), 400);
+await send(`/api/factory/${template}/vote`, two, 'POST', { value: 1 });
+await send(`/api/factory/${template}/vote`, two, 'POST', { value: -1 });
+let [listed] = await factory(two);
+assert.deepEqual([listed.up, listed.down, listed.vote], [0, 1, -1], 'one vote each');
+assert.equal(await status(`/api/factory/${template}/comments`, two, 'POST', { text: ' ' }), 400);
+await send(`/api/factory/${template}/comments`, two, 'POST', { place: 'X60001 pin 12', text: 'Should be red' });
+const comments = async (cookie) => (await (await call(`/api/factory/${template}/comments`, { cookie })).json()).comments;
+assert.equal((await comments())[0].place, 'X60001 pin 12');
+assert.deepEqual([(await comments(one))[0].removable, (await comments(two))[0].removable], [0, 1]);
+assert.equal(await status(`/api/comments/${(await comments())[0].id}`, one, 'DELETE'), 404);
+
+// Saving over the design leaves the template alone until the new version is approved.
+const bytes = async (path, cookie) => [...new Uint8Array(await (await call(path, { cookie })).arrayBuffer())];
+const fixed = new Uint8Array([0x50, 0x4b, 3, 4, 1]);
+await put(one, fixed);
+assert.deepEqual(await bytes(`/api/factory/${template}`), [...zip]);
+await send(submitPath, one, 'POST', { ...oem, years: '2009-2013' });
+assert.equal((await factory(undefined)).length, 1, 'old version stays listed');
+await send(`/api/factory/${(await factory(two))[0].id}/approve`, two, 'POST');
+[listed] = await factory(undefined);
+assert.deepEqual([listed.id, listed.revision, listed.down, listed.comments], [template, 2, 0, 1]);
+assert.deepEqual(await bytes(`/api/factory/${template}`), [...fixed]);
+const fork = await (await send(`/api/factory/${template}/copy`, two, 'POST')).json();
+await send(`/api/designs/${fork.id}/share`, two, 'PUT', details);
+assert.equal((await found('')).find((d) => d.id === fork.id).based_on_author, 'Person 1');
+await send(`/api/shared/${fork.id}/vote`, one, 'POST', { value: 1 });
+assert.equal((await found(''))[0].up, 1);
+await send(`/api/designs/${id}`, one, 'DELETE');
+assert.equal((await factory(undefined)).length, 1, 'approved template outlives the design');
+assert.equal(await status(`/api/factory/${template}/remove`, one, 'POST'), 200, 'author can withdraw it');
+for (const table of ['factory', 'comments']) assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0);
+
+// Leave a template and a vote behind for the account deletion below.
+const again = await (await put(one, zip)).json();
+await send(`/api/designs/${again.id}/factory`, one, 'POST', oem);
+for (let n = 0; n < 20; n++) await send(`/api/shared/${fork.id}/comments`, one, 'POST', { text: 'hi' });
+assert.equal(await status(`/api/shared/${fork.id}/comments`, one, 'POST', { text: 'hi' }), 429);
+
 await call('/api/logout', { method: 'POST', cookie: two });
 assert.equal((await call('/api/designs', { cookie: two })).status, 401);
 assert.equal((await call('/api/account', { method: 'DELETE', cookie: one })).status, 200);
 assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM designs WHERE user_id = (SELECT id FROM users WHERE provider = \'google\')').get().n, 0);
 assert.equal((await call('/api/designs', { cookie: one })).status, 401);
+for (const table of ['factory', 'comments', 'votes']) assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0, table);
 console.log('all server tests passed');

@@ -1,5 +1,9 @@
 ## 2026-12-29
 
+- **Factory harnesses:** submit a harness drawn as the factory built it. Once approved it becomes a
+  locked template that anyone can fork, searchable by make, model, chassis, engine and year.
+- **Votes and comments** on public designs. Factory harnesses are voted "Matches my car" or "Found an
+  error", and a comment can point at a connector and pin.
 - **Shared designs:** share an online design publicly, search other people's, open them, copy them
   with credit to the author, or report one that is wrong. Designs stay private unless you share them.
 - **Changelog:** this page.

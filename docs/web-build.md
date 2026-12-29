@@ -26,3 +26,6 @@ when signed in, copy it (the copy keeps the author's credit) or report it. Datab
 server/schema.sql; run it again on an existing database, it only adds what is missing. To moderate,
 set the Worker variable ADMIN_USER to your `users.id`: you then see report counts and can remove a
 design from the library. Server tests: `node server/test.mjs`.
+
+Factory harnesses are frozen copies in the `factory` table, listed after ADMIN_USER approves them. An
+approved resubmission replaces the old version, keeps its comments and clears its votes.
