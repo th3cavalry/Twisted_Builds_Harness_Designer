@@ -2,6 +2,7 @@
 // Browser build only: files go in by upload and out by download.
 #pragma once
 #ifdef Q_OS_WASM
+#include <emscripten.h>
 #include <QByteArray>
 #include <QDir>
 #include <QFile>
@@ -26,6 +27,26 @@ inline bool download(const QString &path)
         return false;
     QFileDialog::saveFileContent(file.readAll(), QFileInfo(path).fileName());
     return true;
+}
+
+// Makes the browser ask before the tab is closed or reloaded while there are unsaved changes.
+// The flag lives in JavaScript, so the browser never has to call back into the program.
+inline void setUnsaved(bool unsaved)
+{
+    EM_ASM(
+        {
+            if (!window.tbhGuarded) {
+                window.tbhGuarded = true;
+                window.addEventListener("beforeunload", function(event) {
+                    if (window.tbhUnsaved) {
+                        event.preventDefault();
+                        event.returnValue = true;
+                    }
+                });
+            }
+            window.tbhUnsaved = !!$0;
+        },
+        int(unsaved));
 }
 
 } // namespace tbh::app::web

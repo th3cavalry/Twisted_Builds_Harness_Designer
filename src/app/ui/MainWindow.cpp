@@ -1699,6 +1699,9 @@ void MainWindow::updateTitle()
     setWindowFilePath(path);
     setWindowTitle(tr("%1[*] - %2").arg(name, QApplication::applicationDisplayName()));
     setWindowModified(m_document->isModified());
+#ifdef Q_OS_WASM
+    web::setUnsaved(m_document->isModified());
+#endif
     for (Page page : kPages) {
         if (PageWindow *window = pageWindow(page)) {
             window->setWindowTitle(tr("%1 - %2[*] - %3").arg(pageTitle(page), name, QApplication::applicationDisplayName()));
