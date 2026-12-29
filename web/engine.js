@@ -11,16 +11,19 @@ export function makeEngine(app) {
   const engine = {
     app,
     selection: () => read(() => app.tbhSelection()),
+    layout: () => read(() => app.tbhLayout()),
     parts: () => read(() => app.tbhParts()),
     choices: (request) => read(() => app.tbhChoices(JSON.stringify(request))) || [],
     // True once done. Asks first where wires would be deleted.
-    async change(change) {
+    change: async (change) => !!(await engine.ask(change)),
+    // The engine's answer, or null if it did not work.
+    async ask(change) {
       const reply = read(() => app.tbhEdit(JSON.stringify(change)));
       if (!reply) say('Close the window that is open in the editor first.', true);
       else if (reply.error) say(reply.error, true);
-      else if (reply.ask) return (await confirmBox(reply.ask, 'Delete')) && engine.change({ ...change, sure: true });
-      else return true;
-      return false;
+      else if (reply.ask) return (await confirmBox(reply.ask, 'Delete')) ? engine.ask({ ...change, sure: true }) : null;
+      else return reply;
+      return null;
     },
   };
   return engine;

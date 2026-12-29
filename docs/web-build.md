@@ -35,6 +35,11 @@ After copying the files to the published folder run `python3 web/stamp.py FOLDER
 page that got a mix of old and new files, which happens for a minute after each publish.
 
 ## Our own screens
+The Layout view is the page's too: web/layout.js (camera, pointer, touch, keys, typing) and web/layoutdraw.js (how things
+look). It reads tbhLayout() and sends changes whose op starts with "layout." to src/app/ui/WebLayout.cpp, tested by
+tst_webdata. The original's view keeps running underneath and is one View menu item away; three of its rules for
+splices (LayoutView::placeSpliceOnPoint, joinCutEnds, placeSpliceAlongLoom) are called rather than copied.
+
 Properties (web/inspector.js), the pin table (web/pins.js) and Parts (web/parts.js) are drawn by the page. They read
 and change the harness through src/app/ui/WebData.cpp, which has no browser code and is tested by tst_webdata: every
 change goes through the original's own undo commands, and fields have the names the .tbh format gives them. The app

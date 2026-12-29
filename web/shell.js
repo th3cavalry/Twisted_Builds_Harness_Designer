@@ -2,6 +2,7 @@
 // The editor's menus, tools and tabs, drawn by the page from what the app says it has.
 import { makeEngine } from './engine.js';
 import { startInspector } from './inspector.js';
+import { startLayout, TOOLS } from './layout.js';
 import { startParts } from './parts.js';
 import { startPins } from './pins.js';
 import { icon as mark, say, el } from './kit.js';
@@ -17,6 +18,8 @@ const ICONS = {
   Select: 'M5 3l13 8-6 1.5L9 19z', Wire: 'M4 18c8 0 8-12 16-12M2 18h2M20 6h2', Segment: 'M4 12h16M4 9v6M20 9v6',
   'Add Connector': 'M4 6h11v12H4zM15 9h5M15 12h5M15 15h5', 'Add Splice': 'M2 12h20M12 12l7-7M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5',
   'Add Flying Lead': 'M2 12h13M15 12l5-4M15 12l5 4M15 12h6', 'Add Eyelet': 'M2 12h9M16 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10M16 11v2',
+  Branch: 'M3 12h9l7-7M12 12l7 7', Point: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 3v5M12 16v5M3 12h5M16 12h5', Label: 'M4 6h10l6 6-6 6H4zM8 12h.1',
+  'Zip tie': 'M3 12h18M9 7v10M12 7v10M9 7V4h3v3', Note: 'M5 4h14v11l-5 5H5zM14 20v-5h5M8.5 8.5h7M8.5 12h4', 'Zoom to fit': 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   'Add Ground': 'M12 3v9M5 12h14M8 16h8M10.5 20h3', 'Zoom to Fit': 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', 'Add Branch Point': 'M3 12h9l7-7M12 12l7 7',
 };
 function icon(text) {
@@ -45,9 +48,11 @@ export async function startShell(app) {
   };
   // Typing goes back to the drawing after a press.
   const canvases = (node) => [...node.querySelectorAll('*')].flatMap((n) => (n.shadowRoot ? canvases(n.shadowRoot) : n.tagName === 'CANVAS' ? [n] : []));
-  const typeInDrawing = () => ($('screen').shadowRoot ? canvases($('screen').shadowRoot) : canvases($('screen')))[0]?.focus();
-  const press = (id) => {
+  const typeInDrawing = () => layoutOpen ? layout.focus() : ($('screen').shadowRoot ? canvases($('screen').shadowRoot) : canvases($('screen')))[0]?.focus();
+  const press = (id, text) => {
+    if (layoutOpen && layout.menu(text)) return;
     app.tbhPress(id);
+    setTimeout(layout.update, 90); // the View menu's switches
     typeInDrawing();
     setTimeout(show, 60);
   };
@@ -67,7 +72,7 @@ export async function startShell(app) {
       b.disabled = !item.on;
       if (item.checked !== undefined) b.setAttribute('aria-checked', item.checked);
       if (item.keys) b.append(make('kbd', item.keys));
-      b.onclick = () => press(item.id);
+      b.onclick = () => press(item.id, item.text);
       return [b];
     });
   }
@@ -79,7 +84,17 @@ export async function startShell(app) {
       const inside = make('div');
       box.append(make('summary', menu.text), inside);
       // Read again each time: what is possible changes with the selection.
-      box.ontoggle = () => !box.open ? typeInDrawing() : inside.replaceChildren(...menuItems(state(true)?.menus[i].items || []));
+      const own = () => {
+        if (menu.text !== 'View') return [];
+        const b = make('button', 'Original layout view');
+        b.setAttribute('aria-checked', theirLayout);
+        b.onclick = () => {
+          theirLayout = !theirLayout;
+          show();
+        };
+        return [make('hr'), b];
+      };
+      box.ontoggle = () => !box.open ? typeInDrawing() : inside.replaceChildren(...menuItems(state(true)?.menus[i].items || []), ...own());
       inside.onclick = () => (box.open = false);
       return box;
     }));
@@ -96,11 +111,17 @@ export async function startShell(app) {
       return null;
     };
     const item = find(state(true)?.menus.map((m) => ({ items: m.items })) || []);
-    if (item?.on) press(item.id);
+    if (item?.on) press(item.id, name);
   }
 
   const engine = makeEngine(app);
+  let layoutOpen = false; // our layout view is showing
+  let theirLayout = false; // the original's was asked for
+  const layout = startLayout($('layout'), engine, { changed: () => ((last = ''), show()) });
   const pins = startPins($('pins'), engine);
+  let last = '';
+  let lastSaid = 'Ready';
+  let lastName;
   let narrow = innerWidth <= 760;
   let panel = !narrow; // the properties panel is out
   let partsOpen = false;
@@ -135,6 +156,7 @@ export async function startShell(app) {
     $('properties').querySelector('span').textContent = panel ? 'Close' : 'Properties';
     $('properties').setAttribute('aria-label', panel ? 'Hide properties' : 'Show properties');
     $('tools').hidden = partsOpen;
+    layout.show(layoutOpen && !partsOpen);
   }
   $('more').onclick = () => $('more').setAttribute('aria-expanded', $('top').classList.toggle('all'));
   $('classic-done').onclick = () => setClassic(false);
@@ -175,8 +197,6 @@ export async function startShell(app) {
   }
   addEventListener('tbhchange', () => setTimeout(() => (follow(), show())));
 
-  let last = '';
-  let lastSaid = 'Ready';
   function show() {
     const now = state();
     if (!now) return;
@@ -189,7 +209,10 @@ export async function startShell(app) {
     }
     const name = app.tbhName();
     document.body.classList.toggle('app-window', now.busy);
-    const text = JSON.stringify([now.tools, now.tabs, now.tab, name, window.tbhUnsaved, partsOpen]);
+    layoutOpen = !theirLayout && !classic && now.tabs[now.tab] === 'Layout';
+    if (name !== lastName) layout.reset();
+    lastName = name;
+    const text = JSON.stringify([layoutOpen, layoutOpen && layout.mode, now.tools, now.tabs, now.tab, name, window.tbhUnsaved, partsOpen]);
     if (now.status !== lastSaid) {
       lastSaid = now.status;
       say(/^(Ready|\d+ .*selected.*|.*selected|Wire .*)?$/s.test(now.status) ? '' : now.status.replace('/tmp/web-files/', ''));
@@ -212,21 +235,22 @@ export async function startShell(app) {
       return b;
     }));
     place();
-    $('tools').replaceChildren(...now.tools.filter((t, i, all) => !t.line || (i && i < all.length - 1)).map((tool) => {
+    const tools = layoutOpen ? TOOLS.map((t) => ({ ...t, on: true, checked: t.line || t.id === 'fit' ? undefined : t.id === layout.mode, run: () => (layout.setMode(t.id), layout.focus()) })) : now.tools;
+    $('tools').replaceChildren(...tools.filter((t, i, all) => !t.line || (i && i < all.length - 1)).map((tool) => {
       if (tool.line) return make('hr');
       const b = make('button');
       b.append(icon(tool.text), el('span', {}, tool.text.replace(/^Add /, '')));
-      b.title = tool.keys ? `${tool.text} (${tool.keys})` : tool.text;
+      b.title = tool.keys ? `${tool.title || tool.text} (${tool.keys})` : tool.text;
       b.disabled = !tool.on;
       if (tool.checked !== undefined) b.setAttribute('aria-pressed', tool.checked);
-      b.onclick = () => press(tool.id);
+      b.onclick = tool.run || (() => press(tool.id));
       return b;
     }));
     drawProblems(inspector.data()?.problems || []);
   }
   // The app's keys work from the panels too, and typing there stays there.
   document.addEventListener('keydown', (event) => {
-    if ($('screen').contains(event.target) || !(event.ctrlKey || event.metaKey) || document.querySelector('dialog[open]')) return;
+    if ($('screen').contains(event.target) || event.defaultPrevented || !(event.ctrlKey || event.metaKey) || document.querySelector('dialog[open]')) return;
     const key = event.key.toLowerCase();
     if (key === 's') document.querySelector('#account .main')?.click();
     else if ((key === 'z' || key === 'y') && !event.target.isBusy?.() && event.target.type !== 'search') engine.change({ op: key === 'y' || event.shiftKey ? 'redo' : 'undo' });

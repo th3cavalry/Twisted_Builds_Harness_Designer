@@ -7,6 +7,7 @@
 #include "ProblemsPanel.h"
 #include "SelectionModel.h"
 #include "WebData.h"
+#include "WebLayout.h"
 #include "WebShell.h"
 #include "bom/BomView.h"
 #include "theme/Theme.h"
@@ -35,6 +36,7 @@ std::string text(const QJsonDocument &json) { return json.toJson(QJsonDocument::
 // The page's own screens: see WebData.h.
 std::string selectionJson() { return text(QJsonDocument(selectionData(document(), selection()))); }
 std::string partsJson() { return text(QJsonDocument(partsData(document()))); }
+std::string layoutJson() { return text(QJsonDocument(layoutData(document(), selection()))); }
 std::string choicesJson(const std::string &request) { return text(QJsonDocument(choices(document(), parsed(request)))); }
 std::string editJson(const std::string &change) { return text(QJsonDocument(edit(document(), selection(), parsed(change)))); }
 void showWire(const std::string &id)
@@ -62,6 +64,7 @@ void watchChanges()
         QObject::connect(model, signal, timer, changed);
     for (auto signal : {&HarnessModel::entityAdded, &HarnessModel::entityChanged, &HarnessModel::entityRemoved})
         QObject::connect(model, signal, timer, changed);
+    QObject::connect(model, &HarnessModel::placementChanged, timer, changed);
     QObject::connect(selection(), &SelectionModel::selectionChanged, timer, changed);
     QObject::connect(document()->partWarnings(), &PartWarnings::changed, timer, changed);
     QObject::connect(document()->undoStack(), &QUndoStack::indexChanged, timer, changed);
@@ -153,6 +156,7 @@ EMSCRIPTEN_BINDINGS(tbh_web)
     emscripten::function("tbhDismiss", &tbh::app::web::dismiss);
     emscripten::function("tbhSelection", &tbh::app::web::selectionJson);
     emscripten::function("tbhParts", &tbh::app::web::partsJson);
+    emscripten::function("tbhLayout", &tbh::app::web::layoutJson);
     emscripten::function("tbhChoices", &tbh::app::web::choicesJson);
     emscripten::function("tbhEdit", &tbh::app::web::editJson);
     emscripten::function("tbhShowWire", &tbh::app::web::showWire);

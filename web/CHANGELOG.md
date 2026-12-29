@@ -1,5 +1,8 @@
 ## 2026-12-29
 
+- **Our own Layout view,** with mouse, trackpad and touch. Bundles are drawn with their real wire colors, braid, loom
+  and heat shrink look like themselves, and picking a wire shows its path through the sleeving. Drag parts onto the
+  board, pull out branches, and type lengths on the drawing. View > Original layout view brings the original back.
 - **Our own Properties, pin table and Parts screens,** running on the original's engine. A wire shows its colors and
   length, a branch its bundle in cross-section with sleeving sizes that fit, and pins are edited like a spreadsheet,
   with paste from Excel. A few rare settings still open the original panel from a link.

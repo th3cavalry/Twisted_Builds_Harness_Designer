@@ -222,8 +222,9 @@ export function startInspector(box, engine, act) {
     node([n]) {
       const ref = el('select', { 'data-key': 'ref' }, el('option', { value: '' }, 'Branch point'), data.refs.map((r) => el('option', { value: r.value }, r.text)));
       ref.value = n.refId;
+      const kind = { connector: 'connector', splice: 'splice' }[n.type] || (n.refId ? 'freeEnd' : '');
       ref.onchange = () => engine.change({ op: 'nodeRef', id: n.id, ref: ref.value });
-      return [head('node', data.refs.find((r) => r.value === n.refId)?.text || 'Branch point', data.segments === 1 ? '1 branch meets here' : `${data.segments} branches meet here`), section(null, row('What is here', ref))];
+      return [head('node', data.refs.find((r) => r.value === n.refId)?.text || 'Branch point', data.segments === 1 ? '1 branch meets here' : `${data.segments} branches meet here`), section(null, row('What is here', ref)), kind ? section(null, jump({ kind, id: n.refId, text: `All about ${data.refs.find((r) => r.value === n.refId)?.text}` })) : null];
     },
     accessory([a]) {
       const label = a.kind === 'label';
@@ -234,6 +235,10 @@ export function startInspector(box, engine, act) {
         section(null, row('Kind', select('kind', { label: 'Label', tie: 'Tie' })), label ? row('Text', input('text')) : null, row('Part number', input('partNumber')),
           row('Distance', input('offsetMm', { length: true, placeholder: '0', disabled: !data.length }), data.length ? `From ${data.from}, on a branch ${data.length} long` : 'Give the branch a length first'),
           label ? row('Cover', cover) : null, label && a.coverSleevingId ? row('Cover length', input('coverLengthMm', { length: true })) : null, row('Notes', input('notes', { area: true })))];
+    },
+    note([n]) {
+      return [head('note', 'Note', n.layout ? 'On the layout' : 'On the schematic'),
+        section(null, row('Text', input('text', { area: true })), toggle('flag', 'Show as a number', 'With its text listed on the printed sheet'))];
     },
     mixed: () => [head('mixed', `${data.count} items`, 'Select one kind of item to change several at once')],
   };

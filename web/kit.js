@@ -28,7 +28,7 @@ const ICONS = {
   file: 'M6 3h8l4 4v14H6zM14 3v4h4', play: 'M8 5l11 7-11 7z', connector: 'M4 6h11v12H4zM15 9h5M15 12h5M15 15h5', wire: 'M3 17c8 0 10-10 18-10',
   splice: 'M3 12h18M12 12l7-7M12 12l7 7M12 9.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8', freeEnd: 'M3 12h10M18 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',
   segment: 'M3 9h18M3 12h18M3 15h18', node: 'M3 12h9l7-7M12 12l7 7', cable: 'M3 8c6 0 6 8 12 8h6M3 16c6 0 6-8 12-8h6', accessory: 'M4 6h10l6 6-6 6H4z',
-  harness: 'M3 7h5c4 0 4 10 8 10h5M3 12h18M3 17h5c4 0 4-10 8-10h5', mixed: 'M5 5h8v8H5zM11 11h8v8h-8z', back: 'M15 6l-6 6 6 6',
+  note: 'M5 4h14v11l-5 5H5zM14 20v-5h5M8.5 8.5h7M8.5 12h4', harness: 'M3 7h5c4 0 4 10 8 10h5M3 12h18M3 17h5c4 0 4-10 8-10h5', mixed: 'M5 5h8v8H5zM11 11h8v8h-8z', back: 'M15 6l-6 6 6 6',
 };
 export function icon(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

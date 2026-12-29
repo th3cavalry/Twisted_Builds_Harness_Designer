@@ -3,6 +3,7 @@
 #include "Document.h"
 #include "SelectionModel.h"
 #include "ui/WebData.h"
+#include "ui/WebLayout.h"
 
 #include <QStandardPaths>
 #include <QTest>
@@ -203,6 +204,67 @@ private slots:
         QCOMPARE(a.pins[3].label, u"D"_s);
         QCOMPARE(model()->harness().wires.size(), size_t(1)); // pin 1 is now A, still wired
         QCOMPARE(web::choices(m_document, {{u"what"_s, u"housings"_s}}).size(), 1);
+    }
+
+    void drawsTheLayout()
+    {
+        const QJsonObject o = web::layoutData(m_document, m_selection);
+        QCOMPARE(o[u"nodes"].toArray().size(), 2);
+        QCOMPARE(o[u"segments"][0][u"length"].toString(), u"10 in"_s);
+        QCOMPARE(o[u"segments"][0][u"wires"].toArray(), QJsonArray{0});
+        QCOMPARE(o[u"unplaced"].toArray().size(), 1);
+        QCOMPARE(o[u"unplaced"][0][u"ref"].toString(), u"s1"_s);
+    }
+
+    void placesASpliceInsideABranch()
+    {
+        change({{u"op"_s, u"layout.move"_s}, {u"nodes"_s, QJsonObject{{u"n2"_s, QJsonArray{200, 0}}}}});
+        change({{u"op"_s, u"layout.place"_s}, {u"refs"_s, QJsonArray{QJsonObject{{u"ref"_s, u"s1"_s}, {u"at"_s, QJsonArray{50, 80}}}}}});
+        const QString splice = *m_selection->selection().layoutNodes.begin();
+        const QJsonObject reply = change({{u"op"_s, u"layout.move"_s}, {u"nodes"_s, QJsonObject{{splice, QJsonArray{50, 2}}}}, {u"segment"_s, u"g1"_s}});
+        QCOMPARE(reply[u"distance"].toString(), splice); // asks how far along
+        QCOMPARE(model()->harness().layoutSegments.size(), size_t(2));
+        QCOMPARE(model()->find<LayoutNode>(splice)->position, QPointF(50, 0)); // onto the line
+        QCOMPARE(change({{u"op"_s, u"layout.distance"_s}, {u"id"_s, splice}, {u"text"_s, u"3"_s}}), QJsonObject());
+        QCOMPARE(model()->find<LayoutSegment>(u"g1"_s)->lengthMm, 76.2); // 3 * 25.4
+        QCOMPARE(model()->harness().layoutSegments[0].lengthMm + model()->harness().layoutSegments[1].lengthMm, 254.0);
+        QVERIFY(change({{u"op"_s, u"layout.distance"_s}, {u"id"_s, splice}, {u"text"_s, u"30"_s}}).contains(u"error"));
+    }
+
+    void branchesOffABranch()
+    {
+        change({{u"op"_s, u"layout.move"_s}, {u"nodes"_s, QJsonObject{{u"n2"_s, QJsonArray{200, 0}}}}});
+        change({{u"op"_s, u"layout.point"_s}, {u"at"_s, QJsonArray{100, 90}}});
+        const QString point = *m_selection->selection().layoutNodes.begin();
+        const int before = m_document->undoStack()->count();
+        const QJsonObject reply = change({{u"op"_s, u"layout.branch"_s}, {u"from"_s, point}, {u"segment"_s, u"g1"_s}, {u"at"_s, QJsonArray{100, 3}}});
+        QCOMPARE(m_document->undoStack()->count(), before + 1);
+        QCOMPARE(model()->harness().layoutNodes.size(), size_t(4));
+        QCOMPARE(model()->harness().layoutSegments.size(), size_t(3));
+        const QString added = reply[u"length"].toString();
+        change({{u"op"_s, u"layout.length"_s}, {u"id"_s, added}, {u"text"_s, u"4 1/2"_s}});
+        QCOMPARE(model()->find<LayoutSegment>(added)->lengthMm, 114.3); // 4.5 * 25.4
+        // Dropped back onto the point in the trunk, the two points become one.
+        const LayoutSegment s = *model()->find<LayoutSegment>(added);
+        change({{u"op"_s, u"layout.move"_s}, {u"nodes"_s, QJsonObject{{s.nodeA, QJsonArray{100, 0}}}}, {u"point"_s, s.nodeB}});
+        QCOMPARE(model()->harness().layoutNodes.size(), size_t(3));
+    }
+
+    void labelsTiesNotesAndBends()
+    {
+        change({{u"op"_s, u"layout.move"_s}, {u"nodes"_s, QJsonObject{{u"n2"_s, QJsonArray{200, 0}}}}});
+        change({{u"op"_s, u"layout.accessory"_s}, {u"segment"_s, u"g1"_s}, {u"along"_s, 0.5}, {u"kind"_s, u"tie"_s}});
+        QCOMPARE(model()->harness().accessories[0].offsetMm, 127.0); // half of 254
+        change({{u"op"_s, u"layout.slide"_s}, {u"id"_s, model()->harness().accessories[0].id}, {u"along"_s, 0.25}});
+        QCOMPARE(model()->harness().accessories[0].offsetMm, 63.5); // a quarter of 254
+        change({{u"op"_s, u"layout.bend"_s}, {u"id"_s, u"g1"_s}, {u"through"_s, QJsonArray{100, 40}}});
+        QCOMPARE(*model()->find<LayoutSegment>(u"g1"_s)->bend, QPointF(0.5, 0.4)); // control at (100, 80)
+        change({{u"op"_s, u"layout.bend"_s}, {u"id"_s, u"g1"_s}});
+        QVERIFY(!model()->find<LayoutSegment>(u"g1"_s)->bend);
+        change({{u"op"_s, u"layout.note"_s}, {u"at"_s, QJsonArray{10, 20}}, {u"text"_s, u"Heat here"_s}});
+        QCOMPARE(web::selectionData(m_document, m_selection)[u"kind"].toString(), u"note"_s);
+        change({{u"op"_s, u"layout.delete"_s}});
+        QVERIFY(model()->harness().notes.empty());
     }
 
     void cutListAndMarks()

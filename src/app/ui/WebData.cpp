@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/WebData.h"
+#include "ui/WebLayout.h"
 
 #include "Document.h"
 #include "Preferences.h"
@@ -713,9 +714,13 @@ QJsonObject selectionData(Document *document, const SelectionModel *selection)
             o[u"summary"] = wiresSummary(document, wires);
         }
     }
+    if (s.notes.size() == 1 && total == 0 && s.cables.isEmpty()) {
+        if (const Note *note = model->find<Note>(*s.notes.begin()))
+            give(u"note"_s, {QJsonObject{{u"id"_s, note->id}, {u"text"_s, note->text}, {u"flag"_s, note->flag}, {u"layout"_s, note->canvas == NoteCanvas::Layout}}});
+    }
     if (!o.contains(u"kind")) {
         o[u"kind"] = u"mixed"_s;
-        o[u"count"] = int(total + s.cables.size());
+        o[u"count"] = int(total + s.cables.size() + s.notes.size());
     }
     return o;
 }
@@ -870,6 +875,8 @@ QJsonObject edit(Document *document, SelectionModel *selection, const QJsonObjec
     const QString kind = change[u"kind"].toString();
     const QString id = change[u"id"].toString();
     const bool sure = change[u"sure"].toBool();
+    if (op.startsWith("layout."_L1))
+        return layoutEdit(document, selection, change);
     if (op == "set"_L1) {
         if (kind == "harness"_L1)
             return changeHarness(document, change);
