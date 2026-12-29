@@ -17,13 +17,16 @@
   #account:empty { display: none; }
   button, .button { font: inherit; padding: 3px 10px; border: 1px solid #777; border-radius: 4px;
                     background: #444; color: #fff; cursor: pointer; text-decoration: none; }
-  dialog { min-width: min(420px, 90vw); max-height: 80vh; }
+  dialog { box-sizing: border-box; width: min(640px, 94vw); max-height: 85vh; }
   dialog button { background: #eee; color: #000; }
-  dialog li { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
-  dialog li span { flex: 1; overflow-wrap: anywhere; white-space: pre-line; }
-  #details label { display: block; margin: 8px 0; }
-  #details input, #details textarea, #details select { display: block; width: 100%; box-sizing: border-box; }
-  #share { max-width: min(460px, 90vw); }
+  dialog ul { padding: 0; }
+  dialog li { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0; border-top: 1px solid #ccc; }
+  dialog li span { flex: 1 0 100%; overflow-wrap: anywhere; white-space: pre-line; }
+  dialog button:disabled { opacity: .5; cursor: default; }
+  dialog button[aria-pressed=true] { background: #1a5fb4; color: #fff; }
+  dialog label { display: block; margin: 8px 0; }
+  dialog label :is(input, textarea, select) { display: block; width: 100%; box-sizing: border-box; }
+  #share, #submit { width: min(480px, 94vw); }
 </style>
 </head>
 <body>
@@ -34,6 +37,11 @@
   <h3 id="title">My designs</h3>
   <form id="search" hidden><input id="words" placeholder="Vehicle, engine or words"> <button>Search</button></form>
   <ul id="list"></ul>
+  <form id="comment" hidden>
+    <label>Connector and pin (optional) <input name="place" maxlength="60" placeholder="X60001 pin 12"></label>
+    <label>Comment <textarea name="text" rows="3" maxlength="1000" required></textarea></label>
+    <button>Add comment</button>
+  </form>
   <form method="dialog"><button>Close</button></form>
 </dialog>
 <dialog id="share">
@@ -52,7 +60,31 @@
         <option value="verified">Verified and running</option>
       </select></label>
     <label>Description <textarea name="description" rows="4" maxlength="1000"></textarea></label>
-    <button value="share">Share</button> <button value="" formnovalidate>Cancel</button>
+    <button value="send">Share</button> <button value="" formnovalidate>Cancel</button>
+  </form>
+</dialog>
+<dialog id="submit">
+  <h3>Submit as a factory harness</h3>
+  <p>For harnesses drawn as the factory built them. The moderator reviews a copy; once approved, anyone
+     can fork it, with credit to you. Later saves do not change it until you submit again. An approved
+     template stays listed if you delete the design; use Remove from list to withdraw it. Enter pin
+     information yourself; do not include scans of factory manuals.</p>
+  <form id="factory-details" method="dialog">
+    <label>Make <input name="make" maxlength="60" required placeholder="BMW"></label>
+    <label>Model <input name="model" maxlength="60" placeholder="X5"></label>
+    <label>Chassis <input name="chassis" maxlength="60" placeholder="E70"></label>
+    <label>Engine <input name="engine" maxlength="60" placeholder="M57"></label>
+    <label>Years <input name="years" maxlength="60" placeholder="2009-2013"></label>
+    <label>Checked how?
+      <select name="status" required>
+        <option value="">Choose...</option>
+        <option value="untested">Untested</option>
+        <option value="measured">Measured on the car</option>
+        <option value="verified">Verified and running</option>
+      </select></label>
+    <label>Description: which harness, connector numbers, where the information came from
+      <textarea name="description" rows="4" maxlength="1000"></textarea></label>
+    <button value="send">Submit</button> <button value="" formnovalidate>Cancel</button>
   </form>
 </dialog>
 <footer>

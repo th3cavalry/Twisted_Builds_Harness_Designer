@@ -10,6 +10,17 @@ async function startAccount(app) {
   const words = document.querySelector('#words');
   const sharing = document.querySelector('#share');
   const details = document.querySelector('#details');
+  const submitting = document.querySelector('#submit');
+  const factoryDetails = document.querySelector('#factory-details');
+  const commenting = document.querySelector('#comment');
+  const kinds = {
+    shared: { title: 'Shared designs', empty: 'No shared designs match.', up: 'Upvote', down: 'Downvote' },
+    factory: {
+      title: 'Factory harnesses', empty: 'No factory harnesses match.',
+      up: 'Matches my car', down: 'Found an error',
+    },
+  };
+  let kind = 'shared'; // which public list is showing
   const checked = { verified: 'Verified and running', measured: 'Measured on the car', untested: 'Untested' };
   let signedIn = null;
   let admin = false;
@@ -62,31 +73,47 @@ async function startAccount(app) {
   function show(heading, searching, rows, empty) {
     title.textContent = heading;
     search.hidden = !searching;
+    commenting.hidden = true;
     list.replaceChildren(...rows);
     if (!rows.length) list.textContent = empty;
     if (!dialog.open) dialog.showModal();
   }
 
-  function askToShare(design) {
-    details.reset();
-    for (const field of ['vehicle', 'engine', 'status', 'description']) details.elements[field].value = design[field] || '';
-    sharing.returnValue = '';
-    sharing.onclose = report(async () => {
-      if (sharing.returnValue !== 'share') return;
-      await api(`/api/designs/${design.id}/share`, {
-        method: 'PUT',
-        body: JSON.stringify(Object.fromEntries(new FormData(details))),
-      });
+  // Fills in `form`, shows its dialog and sends the answers if the person goes ahead.
+  function ask(box, form, values, send) {
+    form.reset();
+    for (const field of form.elements) if (field.name) field.value = values[field.name] || '';
+    box.returnValue = '';
+    box.onclose = report(async () => {
+      if (box.returnValue !== 'send') return;
+      await send(JSON.stringify(Object.fromEntries(new FormData(form))));
       await showDesigns();
     });
-    sharing.showModal();
+    box.showModal();
   }
+
+  const askToShare = (design) =>
+    ask(sharing, details, design, (body) => api(`/api/designs/${design.id}/share`, { method: 'PUT', body }));
+
+  const askToSubmit = (design, before) =>
+    ask(submitting, factoryDetails, before || {}, async (body) => {
+      await api(`/api/designs/${design.id}/factory`, { method: 'POST', body });
+      alert('Sent. It is listed under Factory harnesses once the moderator approves it.');
+    });
 
   async function showDesigns() {
     const { designs } = await (await api('/api/designs')).json();
-    const rows = designs.map((d) =>
-      row(
-        `${d.name} (${d.shared ? 'public' : 'private'}, ${new Date(d.updated * 1000).toLocaleDateString()})`,
+    const states = {
+      pending: 'Factory template: waiting for approval',
+      approved: 'Factory template: approved',
+      declined: 'Factory template: not approved',
+    };
+    const rows = designs.map((d) => {
+      const factory = d.factory && JSON.parse(d.factory);
+      const lines = [`${d.name} (${d.shared ? 'public' : 'private'}, ${new Date(d.updated * 1000).toLocaleDateString()})`];
+      if (factory) lines.push(states[factory.state] + (factory.note ? `. Moderator: ${factory.note}` : ''));
+      return row(
+        lines.join('\n'),
         button('Open', () => download(`/api/designs/${d.id}`, d.name)),
         button(d.shared ? 'Edit sharing' : 'Share', async () => askToShare(d)),
         ...(d.shared
@@ -95,52 +122,122 @@ async function startAccount(app) {
               await showDesigns();
             })]
           : []),
+        button(factory ? 'Resubmit as factory' : 'Submit as factory', async () => askToSubmit(d, factory)),
         button('Delete', async () => {
           if (!confirm(`Delete "${d.name}" from your online designs?`)) return;
           await api(`/api/designs/${d.id}`, { method: 'DELETE' });
           await showDesigns();
         }),
-      ),
-    );
+      );
+    });
     show('My designs', false, rows, 'Nothing saved online yet.');
   }
 
+  const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body || {}) });
+
+  async function showComments(item) {
+    const { comments, reports } = await (await api(`/api/${kind}/${item.id}/comments`)).json();
+    const rows = [
+      ...reports.map((reason) => row(`Report: ${reason}`)),
+      ...comments.map((c) =>
+        row(
+          `${c.author}, ${new Date(c.created * 1000).toLocaleDateString()}${c.place ? `, about ${c.place}` : ''}\n${c.text}`,
+          ...(c.removable
+            ? [button('Delete', async () => {
+                if (!confirm('Delete this comment?')) return;
+                await api(`/api/comments/${c.id}`, { method: 'DELETE' });
+                await showComments(item);
+              })]
+            : []),
+        ),
+      ),
+    ];
+    show(`Comments: ${item.name}`, false, rows, signedIn ? 'No comments yet.' : 'No comments yet. Sign in to add one.');
+    list.prepend(button('Back', showLibrary));
+    commenting.hidden = !signedIn;
+    commenting.onsubmit = (event) => {
+      event.preventDefault();
+      report(async () => {
+        await post(`/api/${kind}/${item.id}/comments`, Object.fromEntries(new FormData(commenting)));
+        commenting.reset();
+        await showComments(item);
+      })();
+    };
+  }
+
   async function showLibrary() {
-    const { designs } = await (await api(`/api/shared?q=${encodeURIComponent(words.value)}`)).json();
+    const { designs } = await (await api(`/api/${kind}?q=${encodeURIComponent(words.value)}`)).json();
+    const labels = kinds[kind];
     const rows = designs.map((d) => {
+      const path = `/api/${kind}/${d.id}`;
+      const pending = d.state === 'pending';
+      const act = (text, action, question) =>
+        button(text, async () => {
+          if (question && !confirm(question)) return;
+          await post(`${path}/${action}`);
+          await refresh();
+          await showLibrary();
+        });
+      const vote = (text, count, value) => {
+        const b = button(`${text} (${count})`, async () => {
+          await post(`${path}/vote`, { value: d.vote === value ? 0 : value });
+          await showLibrary();
+        });
+        b.disabled = !signedIn || !!d.mine;
+        b.setAttribute('aria-pressed', d.vote === value);
+        return b;
+      };
       const lines = [
-        d.name,
+        pending ? 'WAITING FOR APPROVAL' : '',
+        d.revision > 1 ? `${d.name} (revision ${d.revision})` : d.name,
         [d.vehicle, d.engine].filter(Boolean).join(', '),
-        `${checked[d.status]}, by ${d.author}`,
+        `${checked[d.status]} (author's word), by ${d.author}`,
         d.based_on ? `Based on "${d.based_on}" by ${d.based_on_author}` : '',
         d.description,
-        d.reports ? `Reports: ${d.reports}` : '',
+        d.reports ? `Reports: ${d.reports} (see Comments)` : '',
       ];
-      const actions = [button('Open', () => download(`/api/shared/${d.id}`, d.name))];
-      if (signedIn) {
+      const actions = [button('Open', () => download(path, d.name))];
+      if (pending) {
         actions.push(
-          button('Copy to mine', async () => {
-            const { name } = await (await api(`/api/shared/${d.id}/copy`, { method: 'POST' })).json();
-            alert(`Copied to My designs as "${name}".`);
-          }),
-          button('Report', async () => {
-            const reason = prompt(`What is wrong with "${d.name}"?`);
-            if (!reason) return;
-            await api(`/api/shared/${d.id}/report`, { method: 'POST', body: JSON.stringify({ reason }) });
-            alert('Reported. Thank you.');
+          act('Approve', 'approve', `Approve "${d.name}" and list it for everyone?`),
+          button('Decline', async () => {
+            const note = prompt('What should the author change?');
+            if (note === null) return;
+            await post(`${path}/decline`, { note });
+            await refresh();
+            await showLibrary();
           }),
         );
+        return row(lines.filter(Boolean).join('\n'), ...actions);
       }
-      if (admin) {
-        actions.push(button('Remove', async () => {
-          if (!confirm(`Remove "${d.name}" from the public library?`)) return;
-          await api(`/api/shared/${d.id}/unshare`, { method: 'POST' });
-          await showLibrary();
-        }));
+      actions.push(
+        vote(labels.up, d.up, 1),
+        vote(labels.down, d.down, -1),
+        button(`Comments (${d.comments})`, () => showComments(d)),
+      );
+      if (signedIn) {
+        actions.push(
+          button('Fork to my designs', async () => {
+            const { name } = await (await post(`${path}/copy`)).json();
+            alert(`Copied to My designs as "${name}".`);
+          }),
+        );
+        if (!d.mine) {
+          actions.push(
+            button('Report', async () => {
+              const reason = prompt(`Tell the moderator what is wrong with "${d.name}":`);
+              if (!reason) return;
+              await post(`${path}/report`, { reason });
+              alert('Reported. Thank you.');
+            }),
+          );
+        }
       }
+      if (admin || (d.mine && kind === 'factory'))
+        actions.push(act('Remove from list', 'remove', `Remove "${d.name}" from ${labels.title}?`));
       return row(lines.filter(Boolean).join('\n'), ...actions);
     });
-    show('Shared designs', true, rows, 'No shared designs match.');
+    show(labels.title, true, rows, labels.empty);
   }
   search.onsubmit = (event) => {
     event.preventDefault();
@@ -151,13 +248,19 @@ async function startAccount(app) {
     // Without the server (a plain static copy of the site) the bar stays empty.
     const reply = await fetch('/api/me').catch(() => null);
     if (!reply || !reply.ok) return;
-    const { user, providers = [], admin: moderator } = await reply.json();
+    const { user, providers = [], admin: moderator, waiting } = await reply.json();
     signedIn = user;
     admin = !!moderator;
-    const browse = button('Shared designs', showLibrary);
+    const browse = Object.keys(kinds).map((which) =>
+      button(kinds[which].title + (which === 'factory' && waiting ? ` (${waiting} waiting)` : ''), async () => {
+        kind = which;
+        words.value = '';
+        await showLibrary();
+      }),
+    );
     if (!user) {
       bar.replaceChildren(
-        browse,
+        ...browse,
         ...providers.map((p) => {
           const link = document.createElement('a');
           link.className = 'button';
@@ -174,13 +277,13 @@ async function startAccount(app) {
       who,
       button('Save online', save),
       button('My designs', showDesigns),
-      browse,
+      ...browse,
       button('Sign out', async () => {
         await api('/api/logout', { method: 'POST' });
         await refresh();
       }),
       button('Delete account', async () => {
-        if (!confirm('Delete your account and every design saved online? This cannot be undone.')) return;
+        if (!confirm('Delete your account, every design saved online, your factory templates, votes and comments? This cannot be undone.')) return;
         await api('/api/account', { method: 'DELETE' });
         await refresh();
       }),
