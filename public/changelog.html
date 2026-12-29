@@ -1,0 +1,360 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Changelog - Harness Designer (web app)</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { max-width: 46rem; margin: 0 auto; padding: 1rem; font: 16px/1.5 system-ui, sans-serif;
+         overflow-wrap: anywhere; }
+  section { border-top: 2px solid #888; margin-top: 2rem; }
+  li { margin: .4rem 0; }
+  blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 4px solid #888; }
+</style>
+</head>
+<body>
+<h1>Changelog</h1>
+<p><a href="#web">Web app additions</a> &middot; <a href="#original">Original app</a></p>
+<section id="web">
+<h1>Web app additions</h1>
+<p>Changes made only in this unofficial web version. Please do not report problems with these to
+Twisted Builds LLC.</p>
+<h2>2026-12-29</h2>
+<ul>
+<li><strong>Shared designs:</strong> share an online design publicly, search other people's, open them, copy them
+  with credit to the author, or report one that is wrong. Designs stay private unless you share them.</li>
+<li><strong>Changelog:</strong> this page.</li>
+<li><strong>Sign in with GitHub</strong> to save designs online, open them from another computer, and delete them
+  or your whole account at any time. Signing in is optional.</li>
+</ul>
+<h2>2026-12-28</h2>
+<ul>
+<li><strong>Harness Designer runs in the browser</strong>, with nothing to install. Opening, saving and PDF export
+  use your browser's own upload and download.</li>
+<li><strong>Unsaved work warning</strong> before the tab is closed or reloaded.</li>
+<li>Labeled as an unofficial web app, with credit and links to Twisted Builds LLC.</li>
+</ul>
+</section>
+<section id="original">
+<h1>Original app by Twisted Builds LLC</h1>
+<p>Written by Twisted Builds LLC, up to the version this web app is built from. Some of it applies
+only to the desktop app. Newer versions: <a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/releases">their releases</a>.</p>
+<h2>0.1.3</h2>
+<blockquote>
+<p><strong>A note from Twisted Builds LLC:</strong> we are releasing v0.1.3 earlier than planned. Our latest
+wiring harness design work needs features that are in this version, so we are putting it to use
+now, and we would rather share it with everyone than keep it to ourselves. If something does not
+work the way you expect, please
+<a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues">open an issue</a>.</p>
+</blockquote>
+<h3>Printing and PDF export</h3>
+<ul>
+<li><strong>The harness description prints</strong> (<a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/9">#9</a>):
+  in full in a <em>Notes</em> box beside the title block on the layout sheet, and if you tick <em>also in
+  the title block of every sheet</em>, on one line in every sheet's title block too (off by default,
+  so it prints once). Printouts without the layout sheet (schematic only, the cut list alone)
+  put it on the title-block line instead, so it is never left out.</li>
+<li><strong>Choose what goes in the build package</strong> (<a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/12">#12</a>).
+  Before exporting or printing you pick the page size and what to include; the choices are
+  remembered. Untouched, the package prints exactly as before.<ul>
+<li><strong>Description:</strong> the description in the Notes box (and optionally the title blocks), or leave it off.</li>
+<li><strong>Flag notes:</strong> right-click a layout note &gt; <em>Flag Note</em> to show it as a numbered square
+  where it sits; the printed layout lists the text by number in the Notes box.</li>
+<li><strong>Connector and pin notes:</strong> a connector's <em>Notes</em> print under its pinout table; notes in
+  the pin table's Notes column print in a Notes column of that pinout table and in the cut
+  list's Note column and CSV, with the pin they belong to. A note too long for its cell
+  reads "see note 1" and prints in full under the table.</li>
+<li><strong>Nothing cut short:</strong> long wire names, connector and pin names and circuit text in the cut
+  list and pinouts wrap onto a second line (or more) instead of ending in "…". On the printed
+  schematic, connector names use the whole box header, and a name, part number, pin label or
+  circuit text that is still too long prints in a smaller font instead of being cut short.</li>
+<li><strong>Bill of materials:</strong> sheets after the pinouts with the parts, wire, cables, sleeving and
+  other items, the same as the BOM tab and its CSV, so a supplier gets everything in one file.</li>
+<li><strong>Which sheets:</strong> tick <em>Layout</em>, <em>Schematic</em>, <em>Cut list</em>, <em>Pinouts</em> and <em>Bill of materials</em>
+  separately, e.g. the schematic alone for a customer without the layout or BOM. The title
+  blocks count only the sheets printed ("Sheet 1 of 1").</li>
+<li><strong>Share-safe copies:</strong> <em>Hide part numbers</em>, <em>Hide manufacturer names</em> and <em>Hide lengths</em>
+  leave those out of every sheet, so a customer sees how the harness works but not how to
+  build it. <em>Hide the harness part number</em> (a box of its own, off in every preset) leaves
+  the title block's part number empty. <em>Add a notice</em> prints a line such as "CONFIDENTIAL - for review only. © 2026
+  Your Company" under each sheet's heading. The company is the harness's new <em>Copyright
+  owner</em> (Harness panel, saved with the design, so it stays with the shop that designed it)
+  or else <em>Edit &gt; Preferences &gt; Printing &gt; Company name</em>; the program never fills in a name
+  of its own.</li>
+<li><strong>Just the sheet on screen:</strong> <em>File &gt; Export Current Sheet (PDF)...</em> and <em>Print Current
+  Sheet...</em> (also on the drawing's right-click menu) print only the layout or the schematic
+  sheet you are looking at, with the share-safe choices if you want them.</li>
+<li><strong>Presets:</strong> <em>Full build package</em>, <em>Customer review</em> (the schematic alone, share-safe) and
+  <em>Supplier quote</em> (layout and BOM) set every choice at once; <em>Save As...</em> keeps your own,
+  which you can rename or delete.</li>
+</ul>
+</li>
+<li><strong>The printed schematic shows every pin and no on-screen buttons.</strong> A connector collapsed or
+  scrolled on screen prints with all its pin rows (the items below it move down to make room),
+  and the collapse arrow and "− N +" pin-count buttons are no longer printed.</li>
+<li><strong>Your logo and company text on every sheet.</strong> <em>Edit &gt; Preferences &gt; Printing</em> takes a logo
+  (PNG or JPEG) and up to 3 lines of text (name, address, "Proprietary...") for the top of
+  each title block.</li>
+<li>BOM lengths now use the same number of decimals throughout a column (52.50, not 52.5).</li>
+</ul>
+<h3>Schematic</h3>
+<ul>
+<li><strong>New wires no longer stack on one line</strong> (<a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/14">#14</a>):
+  a wire you draw whose vertical run would lie on another wire's is drawn beside it, on the
+  side where it crosses no wire if it can. The spacing is in <em>Edit &gt; Preferences &gt; Space new
+  schematic wires apart</em> (1 grid step; Off draws them as before). Wires already drawn, and
+  files made before, do not move.</li>
+<li><strong>Draw several wires at once</strong> (<a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/15">#15</a>):
+  Ctrl+click several pins, then drag from one of them. Dropped on a pin, the wires go to it
+  and the pins below it, top to bottom as drawn (Reverse Rows included), so none cross;
+  dropped on a splice or flying lead they all end there; dropped on empty space each gets its
+  own flying lead. If there are not enough pins below, the preview turns red and nothing is
+  drawn. One undo removes the whole group.</li>
+<li><strong>Find connectors by name</strong> (<a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/17">#17</a>).
+  <em>Ctrl+F</em> now finds connector names as well as pin labels and circuit text, and highlights the
+  name on the drawing. It looks through every sheet, starting with the one on screen, and opens
+  the sheet a match is on.</li>
+<li><strong>Go to a connector from the Project panel</strong> (<a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/18">#18</a>).
+  Double-click a connector there to select it and center the schematic on it, on whichever sheet
+  it is.</li>
+</ul>
+<h3>Layout</h3>
+<ul>
+<li><strong>Single-line view</strong> (<a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/12">#12</a>):
+  <em>View &gt; Layout Wires &gt; Single Line</em> draws each bundle as one solid line, as thick as the
+  bundle, with its number of wires in the label, so busy layouts stay readable. <em>Every Wire</em>
+  (a colored stripe per wire) stays the default. The printed layout follows the view.</li>
+</ul>
+<h3>Splices and eyelets</h3>
+<ul>
+<li><strong>Connection points</strong> (<a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/11">#11</a>):
+  a splice, flying lead or eyelet has numbered points, like connector pins. Properties lists
+  each point with its circuit, where its wire goes and, when that is on another sheet, the
+  sheet's name. The schematic tooltip shows the circuits landed there; <em>View &gt; Show Splice
+  Circuits</em> lists them beside each splice and eyelet, where they cover the least of the
+  drawing, on screen and printed (off by default).</li>
+<li><strong>Splice covering.</strong> Each splice has a <em>Covering</em> in Properties: none, heat shrink, tape
+  or other, with a part from the parts library (or text as typed) and a length. Heat shrink
+  set to <em>Auto</em> takes the smallest heat shrink that goes over the wires at the splice and
+  grips them when shrunk, from adhesive-lined, standard or either. New splices get the
+  covering set under <em>Edit &gt; Preferences &gt; Splices</em> (heat shrink, Auto, 1 in to start
+  with); splices in existing files stay without one. Coverings count in the bill of
+  materials' sleeving, the cut list has a <em>Splice coverings</em> table of the pieces to cut,
+  and the layout draws a band over each covered splice (solid for heat shrink, hatched for
+  tape). The parts library marks heat shrink <em>Adhesive-lined</em>; the shipped 3:1 sizes are,
+  and 1/8 and 3/16 in 3:1 sizes were added (approximate, like the other shipped sizes).<ul>
+<li>Type a splice's own diameter and length (optional) and the <em>Problems</em> panel warns when its
+  heat shrink is smaller across or shorter than the splice, or when nothing in the library
+  fits. <em>Auto</em> takes the splice's diameter into account.</li>
+<li>Coverings on factory splices (all their wires marked factory) are not counted.</li>
+<li>The covering's library part is saved in the drawing, so it opens the same on a computer
+  whose library does not have it.</li>
+</ul>
+</li>
+</ul>
+<h3>Parts library</h3>
+<ul>
+<li><strong>Metric wire no longer flagged on AWG-rated contacts.</strong> 1.5 mm² in a size 16 Deutsch
+  contact (rated 20-16 AWG) used to get a "too large" warning. A terminal can now carry both
+  ratings as the datasheet gives them (<em>Wire from</em> / <em>Wire to</em>: <code>20 AWG / 0.5 mm²</code>, also in the
+  parts CSV), and a metric wire is checked against the mm² rating. A part rated in one unit
+  takes the other at its standard size (1.5 mm² = 16 AWG, 0.75 mm² = 18 AWG, 2.5 mm² =
+  14 AWG). The built-in Deutsch contacts carry TE's mm² ratings (still approximate), and your
+  existing library's copies get them once where you have not entered a metric rating.</li>
+<li><strong>Parts that fit several contact sizes</strong> (<a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/5">#5</a>):
+  a terminal, seal or plug can list more than one size (e.g. <code>12, 16</code>) and is offered for every
+  cavity of those sizes.</li>
+<li><strong>Wedgelocks, TPAs, CPAs and other accessories</strong> (<a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/8">#8</a>):
+  a housing lists the parts every connector of it needs (e.g. <code>Wedgelock: W2S; TPA: 1234-567 x2</code>),
+  and the BOM counts them for each connector. Deutsch DT, DTM and DTP housings come with their
+  wedgelocks. Like all seed data these are <strong>approximate until checked</strong> against Deutsch's
+  catalog; existing libraries get them once.</li>
+<li><strong>Shared parts libraries</strong> (<a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/7">#7</a>).
+  <em>Edit &gt; Preferences &gt; Parts Libraries</em> lists folders that each hold a <code>library.json</code>: a
+  shared or network drive, a USB stick, or a git repository the team pulls. All of them are
+  used together; <em>Save my edits to</em> picks the one <em>Edit &gt; Parts Library</em> changes (yours by
+  default). The others are read-only: their parts are on the new <em>Other Libraries</em> tab, where
+  <em>Copy to</em> brings one over to change it; a filter box finds parts by number, type, maker or
+  library, and clicking a column heading sorts by it (also on <em>Terminals, Seals &amp; Plugs</em>).
+  <em>File &gt; Reload Parts Libraries</em> reads them again after
+  a teammate's change. Harness files keep a copy of the parts they use, so they still open
+  without the shared folder. If a teammate saved the shared library while you had it open, your
+  edits are added to theirs (where you both changed the same part, yours is kept). If the
+  folder is not there (a drive that is not connected), the program says so and leaves it alone.</li>
+<li><em>Edit &gt; Preferences</em> is now in tabs (General, Printing, Splices, Pre-made Parts, Parts Libraries) so it fits small
+  laptop screens.</li>
+</ul>
+<h3>Assemblies</h3>
+<ul>
+<li><strong>Save a group of connectors and reuse it</strong> (<a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/13">#13</a>).
+  Select an ECU and its plugs on the schematic and use <em>Edit &gt; Save Selection as Assembly...</em>
+  (or right-click). The connectors, splices and free ends, their pins and circuit text, the
+  wires between them and the parts they use are saved beside your library, or beside the shared
+  library your edits go to, so a team shares them too. <em>Place &gt; Insert Assembly...</em> puts a copy
+  on the current sheet (change it freely; the saved one stays as it is), and <em>Insert from
+  File...</em> there takes any harness file. A label already in the drawing gets a number
+  (<code>ECU-2</code>), and parts you don't have come along with the assembly.</li>
+<li><strong>Pre-made parts: pigtails and patch cords</strong> (<a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/16">#16</a>).
+  <em>Edit &gt; Save Selection as Pre-made Part...</em> saves a pigtail (a connector with leads) or a
+  patch cord (a wire with contacts) under the part number you order it as, with which ends
+  come crimped. Its <em>Comes with</em> checklist says what else is in the bag: housing, seals,
+  cavity plugs, wedgelock/TPA/CPA and other accessories, boot or backshell (housing and
+  seals ticked to start with). Each copy you insert is one <em>Pre-made</em> line in the bill of
+  materials, and everything not ticked is still counted; a copy's connector Properties show
+  the same check boxes, to change what that copy comes with. Its wires leave the cut list for
+  a <em>Supplied (pre-made)</em> table: a lead with a bare end is trimmed to the length its route
+  needs, or to a <em>Trim to</em> you type in the wire's Properties (to stagger splices or cut down a
+  long lead). The printed table can be left out (<em>with Supplied (pre-made) wires</em> beside <em>Cut
+  list</em> in the export options; on by default). Its pinout heading names the part. What a copy's part fixes (housing, contacts,
+  its leads' wire and supplied length) is read-only in Properties until you <em>Detach from
+  pre-made part</em>. The Problems panel checks supplied wires against their route: too short
+  (or a <em>Trim to</em> longer than the supplied length) is an error, shown with an error icon; a
+  cord crimped at both ends that is over its route by more than 20 % and 6 in is a warning
+  (Preferences, <em>Pre-made Parts</em>). On the layout, the route of such a wire glows red (error) or
+  amber (warning). A placed part with some of its leads deleted is a warning too.</li>
+</ul>
+<h3>Works offline</h3>
+<ul>
+<li>The program needs no internet connection for anything: copy it from a USB stick onto a shop
+  computer with no network and every feature works. Shared libraries and assemblies are plain
+  folders; nothing is downloaded, and there are no accounts or update checks.</li>
+<li><strong>Run from a USB stick.</strong> With a <code>portable.ini</code> file or a <code>portable-data</code> folder beside the
+  program, your settings, parts library, assemblies and recovery files live in <code>portable-data</code>
+  and travel with the stick. The Windows zip comes with it turned on; the installer and the
+  macOS app are unchanged, and the AppImage turns portable with a <code>portable-data</code> folder beside
+  it. On a read-only stick you get one warning and the computer's usual places are used.
+  <em>Help &gt; About</em> shows the mode and the data folder.</li>
+</ul>
+<h3>Bug fixes</h3>
+<p>Also fixed, described above: the description that never printed (#9), new wires stacked on one
+line (#14) and metric wire flagged on AWG-rated contacts.</p>
+<ul>
+<li><strong>No more short cut lengths:</strong> a wire whose route passes a branch with no length yet has no
+  cut length. The cut list, BOM, PDF, CSV and wire Properties say so, instead of adding up only
+  the branches that have one. A typed length override still counts.</li>
+<li><strong>Lengths take fractions:</strong> <code>12 1/2</code>, <code>12-1/2</code> or <code>3/4</code>, as read off a tape measure. Text that
+  is not a length is pointed out under the field.</li>
+<li><strong>Inch drawings round cut lengths up to the next 1/16 in</strong>, not the next 1 mm, so 6 in stays
+  6 in instead of 6.02 in. Saved inch drawings that still have the old 1 mm get 1/16 in when
+  opened, so their cut lengths can change slightly. Metric drawings and a rounding you typed
+  yourself stay. Set it in <em>Round cut length up to</em> (harness Properties).</li>
+<li><em>Select All</em> and <em>Delete</em> on one schematic sheet leave the twisted pairs of other sheets alone.
+  <em>Delete</em> with nothing selected, or cancelled, no longer adds an undo step or clears redo.</li>
+<li>Pasted copies get the next free name (<code>J1</code> becomes <code>J2</code>, <code>ECU</code> becomes <code>ECU-2</code>), and Problems
+  lists connectors or splices that share a name.</li>
+<li><em>Ctrl+Z</em> undoes a Properties change right away, with the cursor still in the field, and
+  <em>Ctrl+Y</em> redoes on Linux too.</li>
+<li>Dragging from a splice's lead twice draws two wires; the second drag no longer moves the first
+  wire. Neighbouring wires to pins a row lower no longer run on one line.</li>
+<li>New connectors, splices, branch points and inserted assemblies go to a clear place in view,
+  not on top of each other or off screen.</li>
+<li>The printed BOM wraps a long <em>Used at</em> onto more lines. The splice covering and supplied wire
+  tables on the Cut List tab fit their text.</li>
+<li>Saving a pre-made part asks for missing wire lengths before the form is filled in, not after.</li>
+<li>Split View side by side gives the layout room: its side panel hides while everything is placed.</li>
+<li>Smaller: "Not wired" goes away with the connector it was about; an unwired splice no longer
+  calls every heat shrink too loose; Enter on a <em>Wired to</em> suggestion finishes the cell; the
+  Project panel follows the selected connector; Tab reaches <em>Copyright owner</em>; Alt keys of
+  Properties no longer clash with the Place, File, Edit and Arrange menus.</li>
+<li><strong>Emptying a wire's <em>Length override</em> works.</strong> Clearing the field left the old length in
+  place; it now goes back to the calculated length.</li>
+<li><strong>Enter in a <em>Length override</em> nobody typed in changes nothing.</strong> With several wires selected
+  whose lengths differ, pressing Enter in the empty "(multiple)" field cleared all of them.</li>
+</ul>
+<h3>Compatibility</h3>
+<ul>
+<li>No schema change: files saved by 0.1.3 open in 0.1.2, which keeps the new information
+  (connection points, flag notes, accessories) when it saves. Older files open as before.</li>
+<li>The export choices, logo, title block text and library folders are kept in your settings,
+  not in harness files.</li>
+</ul>
+<h2>0.1.2</h2>
+<h3>At the bench: cut list, colors, text size, a second screen</h3>
+<ul>
+<li><strong>Tick wires off as you cut them.</strong> The BOM <em>Cut List</em> opens in cutting order (a <code>#</code>
+  column) with a <strong>Cut</strong> check box on every row; the summary line counts what is done. Ticks
+  are saved with the harness, and a wire whose length changes after it was ticked is
+  flagged so it can be cut again. <strong>Clear Cut Marks</strong> starts over.</li>
+<li><strong>Wire colors in the BOM.</strong> The Wire and Cut List tables show a swatch of each wire's color
+  and stripe. <em>Edit &gt; Preferences &gt; BOM wire colors</em> can tint whole rows instead (easy to read
+  from across the bench) or turn colors off.</li>
+<li><strong>BOM text size.</strong> A <strong>Text size</strong> drop-down on the BOM tab (8 to 48 pt); Ctrl+wheel over a
+  table, Ctrl+= / Ctrl+- and <em>View &gt; Zoom In / Out</em> step through it. A BOM in its own window
+  has a size of its own, both also set in Preferences.</li>
+<li><strong>Print the cut list.</strong> <em>Print...</em> and <em>Export PDF...</em> on the Cut List tab (and in the File
+  menu) print just the cut list and cables, with the title block. <em>File &gt; Print Build
+  Package</em> (<strong>Ctrl+P</strong>) prints the whole package directly to a printer.</li>
+<li><strong>Pages in their own windows.</strong> <em>Window &gt; Schematic / Layout / BOM in Its Own Window</em> moves
+  a page into a separate window with the menus (and its toolbar), e.g. the cut list on a TV
+  over the bench. <em>Window &gt; (page) Window</em> moves it to another screen, full screen (<strong>F11</strong>)
+  or back. Windows reopen where you left them while that screen is connected.</li>
+<li><strong>Arrange table columns.</strong> Drag a column header left or right in any BOM table, the pin
+  table or the parts library tables; right-click a header to move, hide or show columns, or
+  <em>Reset Columns</em>. Each table remembers its layout. The printed cut list follows the Cut List
+  tab's columns; CSV export keeps the usual columns. <em>Edit &gt; Preferences &gt; Remember table
+  column widths I drag</em> keeps widths too (off by default).</li>
+</ul>
+<h3>Circuits, splices and sleeving</h3>
+<ul>
+<li><strong>Highlight the whole circuit.</strong> Selecting a wire, pin, splice or connector lights every
+  wire of its circuits through the splices, out to the pins, flying leads and eyelets at the
+  ends (each eyelet is its own end, ground eyelets included). In a twisted pair the other
+  strand is dimmed.</li>
+<li><strong>Splice positions.</strong> Each splice inside a bundle is labeled with where it goes, e.g.
+  <em>3 inches from J1</em> (measured from the connector at the end of the bundle), on screen and on
+  the printed layout, so staggered splices are easy to place.</li>
+<li><strong>One sleeve over several segments.</strong> Select the segments of a branch split by splices and
+  Properties sets one sleeving on all of them, sized for the largest bundle. Where segments
+  with the same sleeving meet at a splice or a bend, the BOM counts one piece.</li>
+<li><strong>Non-expanding braid.</strong> A sleeving kind <em>Braided, non-expanding</em> (fixed-size braid such as
+  nylon multifilament) next to <em>Braided, expanding</em>, and a seeded <em>Non-expanding braid</em> type in
+  nominal sizes 1/8 to 1 in. Enter your sleeving's real inside diameter in the parts library.</li>
+<li><strong>Extra sleeving layers.</strong> A segment's Properties take more sleeving over its own (heat
+  shrink over braid, a chafe sleeve at one end), over the whole segment or a length from
+  either end, with a fit check and an optional hand-entered cut length. Counted in the BOM.</li>
+</ul>
+<h3>Schematic and connectors</h3>
+<ul>
+<li><strong>Large connectors on several sheets</strong> (<a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/6">#6</a>):
+  a connector can show chosen pins on each sheet (right-click &gt; <em>Schematic Pins</em>, or "Pins on
+  sheet" in its Properties, e.g. <code>1-25, 61</code>). Wires are drawn on the sheet where their pin is.</li>
+<li><strong>Mixed contact sizes</strong> (<a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues/5">#5</a>):
+  housings list the contact size of each cavity, and the pin table offers only terminals,
+  seals and plugs of that size.</li>
+<li><strong>Pins on one side</strong> or in reverse order (right-click a connector &gt; <em>Schematic Pins</em>).</li>
+<li><strong>Wires go around connector boxes</strong> in their own lanes; right-click a wire &gt; <em>Wire Style</em>
+  for rounded square, 45-degree or straight wires.</li>
+<li><strong>Twisted pairs through splices</strong> (a CAN bus through S1/S2) are drawn as twisted bundles, and
+  pairs leaving the same splices are kept apart with their labels staggered.</li>
+</ul>
+<h3>Parts library</h3>
+<ul>
+<li><strong>Part fit warnings where you work:</strong> a library terminal or seal that does not suit its wire
+  turns its pin table cell red and puts a red ! on the schematic pin. <em>Edit &gt; Preferences</em> can
+  turn the checks off.</li>
+<li><strong>Boot library:</strong> straight, angled and breakout heat shrink boots, picked per connector,
+  counted in the BOM and checked against the housing and the bundle.</li>
+<li><strong>More seed parts:</strong> Aptiv Weather Pack, Metri-Pack 150 and 280, TE Superseal 1.5, Molex
+  MX150, M22759/16, /18 and /32 wire, Deutsch shrink boot adapter housings and boots. Like all
+  seed data these are approximate: check the manufacturer's drawings. Existing libraries get
+  new seed entries once; entries you deleted are not added back.</li>
+</ul>
+<h3>Everyday editing</h3>
+<ul>
+<li>Click empty canvas to deselect everything; right-click empty canvas &gt; <em>Add Note</em> there.</li>
+<li>Panels and toolbars open as you left them (Preferences can always show them).</li>
+<li>The Problems panel lists connectors not placed in the layout; a middle double-click fits the
+  drawing to the window.</li>
+</ul>
+<h3>Compatibility</h3>
+<ul>
+<li>Files saved by 0.1.2 use schema 5 and cannot be opened by 0.1.1 or 0.1.0 (they ask you to
+  update). Older files open and upgrade automatically.</li>
+<li>Cut marks are stored in the harness file (<code>progress.json</code>), column layouts and window places
+  in your settings.</li>
+</ul>
+</section>
+</body>
+</html>
