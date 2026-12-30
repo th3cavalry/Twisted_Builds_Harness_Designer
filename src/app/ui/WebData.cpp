@@ -210,6 +210,8 @@ QJsonObject wiresSummary(Document *document, const std::vector<Wire> &wires)
         const calc::WireDiameter od = calc::wireOuterDiameter(library, w);
         const WireType *type = library.wireType(w.wireTypeId);
         o[u"diameter"] = formatLength(od.odMm, h.info.units);
+        if (!copperAreaMm2(w.gauge) && w.wireTypeId.isEmpty())
+            o[u"diameter"] = QString(); // the size is not known, as on a factory harness drawn from a pin table
         o[u"diameterNote"] = od.estimated                  ? Tr::tr("estimated from the gauge")
                              : type && type->approximate ? Tr::tr("approximate library value")
                                                          : QString();
@@ -449,12 +451,26 @@ QJsonObject groupWires(Document *document, SelectionModel *selection, const QJso
     return {};
 }
 
+// A size of 0 mm2 is one nobody knows yet, as on a harness drawn from a pin table (0 AWG is a real size).
+QString sizeText(const Gauge &gauge)
+{
+    return gauge.system == GaugeSystem::Mm2 && gauge.value <= 0 ? QString() : gaugeText(gauge);
+}
+
 QJsonArray problemsData(const Document *document, const HarnessModel *model)
 {
     Q_UNUSED(document);
     QJsonArray list;
+    // Before anything is laid out, one line says what a line per wire and connector would.
+    const Harness &h = model->harness();
+    const bool bare = h.layoutNodes.empty() && !h.connectors.empty();
+    if (bare)
+        list.append(QJsonObject{{u"kind"_s, int(calc::Problem::Kind::ConnectorNotInLayout)}, {u"id"_s, h.connectors.front().id},
+                                {u"text"_s, Tr::tr("Nothing is laid out yet, so the wires have no lengths.")}, {u"error"_s, false}});
     for (const calc::Problem &p : calc::findProblems(model->harness(), model->library(), preferences::problemOptions())) {
         if (p.kind == calc::Problem::Kind::PartMismatch && !preferences::checkParts())
+            continue;
+        if (bare && (p.kind == calc::Problem::Kind::UnroutedWire || p.kind == calc::Problem::Kind::ConnectorNotInLayout))
             continue;
         list.append(QJsonObject{{u"kind"_s, int(p.kind)}, {u"id"_s, p.itemId}, {u"text"_s, p.message}, {u"error"_s, p.error}});
     }
@@ -827,7 +843,7 @@ QJsonObject partsData(Document *document)
     for (const bom::CutLine &c : bom::cutListInCuttingOrder(b.cutList)) {
         QJsonObject o{{u"id"_s, c.wireId}, {u"circuit"_s, c.circuitId}, {u"name"_s, c.name}, {u"endA"_s, c.endA},
                       {u"endB"_s, c.endB}, {u"base"_s, c.baseColor}, {u"stripe"_s, c.stripeColor},
-                      {u"gauge"_s, gaugeText(c.gauge)}, {u"type"_s, c.wireTypeName}, {u"cable"_s, bom::cutLineCableText(c)},
+                      {u"gauge"_s, sizeText(c.gauge)}, {u"type"_s, c.wireTypeName}, {u"cable"_s, bom::cutLineCableText(c)},
                       {u"notes"_s, QJsonArray::fromStringList(c.pinNotes)}, {u"manual"_s, c.overridden}};
         if (c.cutMm) {
             o[u"mm"] = *c.cutMm;
@@ -848,7 +864,7 @@ QJsonObject partsData(Document *document)
     double wireMm = 0;
     for (const bom::WireLine &w : b.wires) {
         wireMm += w.lengthWithWasteMm;
-        wires.append(QJsonObject{{u"base"_s, w.baseColor}, {u"stripe"_s, w.stripeColor}, {u"gauge"_s, gaugeText(w.gauge)},
+        wires.append(QJsonObject{{u"base"_s, w.baseColor}, {u"stripe"_s, w.stripeColor}, {u"gauge"_s, sizeText(w.gauge)},
                                  {u"type"_s, w.wireTypeName}, {u"pieces"_s, w.pieces}, {u"unknown"_s, w.piecesWithoutLength},
                                  {u"mm"_s, w.lengthWithWasteMm}, {u"length"_s, length(w.lengthMm)},
                                  {u"buy"_s, length(w.lengthWithWasteMm)}});
@@ -857,7 +873,7 @@ QJsonObject partsData(Document *document)
     for (const bom::SuppliedLine &s : b.supplied)
         supplied.append(QJsonObject{{u"id"_s, s.wireId}, {u"circuit"_s, s.circuitId}, {u"name"_s, s.name}, {u"endA"_s, s.endA},
                                     {u"endB"_s, s.endB}, {u"base"_s, s.baseColor}, {u"stripe"_s, s.stripeColor},
-                                    {u"gauge"_s, gaugeText(s.gauge)}, {u"part"_s, s.partNumber},
+                                    {u"gauge"_s, sizeText(s.gauge)}, {u"part"_s, s.partNumber},
                                     {u"length"_s, s.suppliedMm ? length(*s.suppliedMm) : QString()},
                                     {u"trim"_s, s.trimToMm ? length(*s.trimToMm) : QString()}});
     QJsonArray coverings;

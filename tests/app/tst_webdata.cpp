@@ -312,6 +312,27 @@ private slots:
         QCOMPARE(model()->harness().wires.size(), size_t(2));
     }
 
+    void leavesUnknownsBlank()
+    {
+        // A harness drawn from a pin table: no size on the wire, nothing laid out.
+        Harness h = small();
+        h.wires[0].gauge = {0, GaugeSystem::Mm2};
+        h.layoutNodes.clear();
+        h.layoutSegments.clear();
+        model()->reset(h);
+        pick(u"wire"_s, u"w1"_s);
+        QJsonObject data = web::selectionData(m_document, m_selection);
+        QCOMPARE(data[u"problems"].toArray().first()[u"text"].toString(), u"Nothing is laid out yet, so the wires have no lengths."_s);
+        for (const QJsonValue &p : data[u"problems"].toArray())
+            QVERIFY(!p[u"text"].toString().contains(u"not routed"_s));
+        QCOMPARE(data[u"summary"][u"diameter"].toString(), QString());
+        // No size, so no verdict: a drop of 0 V would read as a pass.
+        set(u"wire"_s, u"w1"_s, {{u"loadAmps"_s, 40}});
+        const QJsonObject drop = web::selectionData(m_document, m_selection)[u"summary"][u"drop"].toObject();
+        QCOMPARE(drop[u"text"].toString(), u"Needs the wire's size."_s);
+        QVERIFY(!drop.contains(u"ok"));
+    }
+
     void worksOutVoltageDrop()
     {
         // 18 AWG: 0.127 * 92^(18/39) = 1.0237 mm across, 0.8231 mm2. 1 m at 10 A: 10 * 0.01724 / 0.8231 = 0.2095 V.

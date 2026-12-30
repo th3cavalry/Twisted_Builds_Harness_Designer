@@ -1,5 +1,7 @@
 ## 2026-12-30
 
+- **Harnesses drawn from a pin table:** a wire's size can be left as Not known, and it then gets no made-up diameter or
+  voltage drop. Before anything is laid out, one line says so in place of a warning per wire and connector.
 - **New home page pictures,** drawn like the Layout view. Move over the big harness to see the wires inside its braid.
 - **Our own Schematic view,** with mouse, trackpad and touch. Connectors show each pin's wire color, wires are drawn in
   their real colors with stripes, and CAN pairs and shields look like what they are. Drag from pin to pin to run a wire,

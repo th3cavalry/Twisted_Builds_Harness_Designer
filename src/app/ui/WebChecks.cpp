@@ -92,6 +92,8 @@ QJsonObject dropData(const Harness &harness, const Wire &wire, double lengthMm, 
     const double amps = wire.extra[kLoadAmps].toDouble();
     if (amps <= 0)
         return {};
+    if (copperAreaMm2(wire.gauge) <= 0)
+        return {{u"text"_s, Tr::tr("Needs the wire's size.")}, {u"waiting"_s, true}};
     if (!lengthKnown || lengthMm <= 0)
         return {{u"text"_s, Tr::tr("Needs the wire's length from the layout.")}, {u"waiting"_s, true}};
     const double volts = systemVolts(harness);
