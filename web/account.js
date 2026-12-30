@@ -613,7 +613,9 @@ async function startAccount(app) {
     const fresh = !Object.keys(JSON.parse(app.tbhSchematic())?.at || {}).length;
     const error = app.tbhAddConnectors(JSON.stringify(lists2));
     if (error) throw new Error(error);
-    if (fresh) app.tbhEdit(JSON.stringify({ op: 'schematic.tidy' }));
+    if (!fresh) return;
+    app.tbhEdit(JSON.stringify({ op: 'schematic.tidy' }));
+    app.tbhEdit(JSON.stringify({ op: 'schematic.select' }));
   }
 
   if (new URLSearchParams(location.search).get('signin') === 'failed') alert('Sign-in did not work. Please try again.');

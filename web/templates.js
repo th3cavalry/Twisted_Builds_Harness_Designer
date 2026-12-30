@@ -11,7 +11,7 @@ const plug = (h, name, pins, about = {}) => {
 };
 
 // Two wires at a time, twisted: a CAN pair's own cable.
-const twist = (label, wires) => ({ id: `cable-${label}`, label, wireIds: wires, twisted: true, layLengthMm: 25.4, shieldWireId: '', source: 'built', partNumber: '', jacketOdMm: 0, shieldPartNumber: '', notes: '' });
+const twist = (label, wires) => ({ id: `cable-${label}`, label, wireIds: wires, twisted: true, layLengthMm: 25.4, shieldWireId: '', source: 'built', partNumber: '', shieldPartNumber: '', notes: '' });
 
 function relay() {
   const h = new Harness();
@@ -33,16 +33,14 @@ function can() {
   const names = ['ECU', 'Dash', 'Third module'];
   const ends = names.map((n) => plug(h, n, [[1, 'CAN high'], [2, 'CAN low'], [3, 'Switched +12V'], [4, 'Ground']], { partNumber: 'DTM06-4S', manufacturer: 'TE / Deutsch', gender: 'female' }));
   const cables = [];
-  const [high, low, power, ground] = ['Splice CAN high', 'Splice CAN low', 'Splice +12V', 'Splice ground'].map((n) => () => h.loose(n));
+  const [high, low] = ['Splice CAN high', 'Splice CAN low'].map((n) => () => h.loose(n));
   ends.forEach(([hi, lo, plus, minus], i) => {
     wire(h, hi, high(), 'CAN high', 'YEL');
     wire(h, lo, low(), 'CAN low', 'GRN');
     cables.push(twist(`CAN ${names[i]}`, h.wires.slice(-2).map((w) => w.id)));
-    wire(h, plus, power(), 'Switched +12V', 'RED');
-    wire(h, minus, ground(), 'Ground', 'BLK');
+    wire(h, plus, h.loose('Fused ignition +12V'), 'Switched +12V', 'RED');
+    wire(h, minus, h.loose('Chassis ground'), 'Ground', 'BLK');
   });
-  wire(h, power(), h.loose('Fused ignition +12V'), 'Switched +12V', 'RED');
-  wire(h, ground(), h.loose('Chassis ground'), 'Ground', 'BLK');
   h.connector('ECU').item.notes = 'The bus needs a 120 ohm resistor at each of its two ends, often inside a module. Keep the branch to a module in the middle short.';
   return { ...h.finish(), cables };
 }

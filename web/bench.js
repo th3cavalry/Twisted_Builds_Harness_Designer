@@ -194,7 +194,7 @@ function facePart(connector, box) {
       row?.classList.add('here');
       row?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     } }));
-    if (face.from === 'ours') part.append(make('small', `From ${face.source}. Check the numbers molded into your plug.`));
+    if (face.source) part.append(make('small', `From ${face.source}. Check the numbers molded into your plug.`));
   };
   part.point = draw;
   draw();

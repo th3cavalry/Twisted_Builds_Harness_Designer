@@ -2,6 +2,8 @@
 // The Build page: what is still open, everything to build from, what to buy, what to cut, and ticking wires off.
 import { el, icon, wireBar, paint, colorName, confirmBox, say } from './kit.js';
 import { hand } from './handoff.js';
+import { readEntry } from './tbh.js';
+import { sheetsOf, workbook } from './workbook.js';
 
 export function startParts(box, engine, act) {
   let data = null;
@@ -55,7 +57,7 @@ export function startParts(box, engine, act) {
     const noPart = data.parts.filter((p) => !p.part).length;
     const noSleeve = data.sleeving.filter((s) => !s.ok).length;
     if (noSize) points.push([say2(noSize, 'wire has no size yet', 'wires have no size yet'), () => show2('cut')]);
-    if (noLength) points.push([say2(noLength, 'wire has no length yet. Give its branches a length in the Layout', 'wires have no length yet. Give the branches a length in the Layout'), () => act.tab('Layout')]);
+    if (noLength && !now.problems.some((p) => /no lengths/.test(p.text))) points.push([say2(noLength, 'wire has no length yet. Give its branches a length in the Layout', 'wires have no length yet. Give the branches a length in the Layout'), () => act.tab('Layout')]);
     if (noPart) points.push([say2(noPart, 'line of parts has no part number', 'lines of parts have no part number'), () => show2('parts')]);
     if (noSleeve) points.push([say2(noSleeve, 'sleeving is not in the library', 'sleevings are not in the library'), () => show2('sleeving')]);
     return points;
@@ -84,6 +86,7 @@ export function startParts(box, engine, act) {
         card('Wire labels', 'For heat shrink or a label printer', 'note', () => openBench('labels'), none),
         card('Pins and plugs', 'Each plug as it looks, with a checklist', 'connector', () => openBench('pins')),
         card('Continuity test', 'Where to put the two probes, wire by wire', 'check', () => openBench('test'), none),
+        card('Excel file', 'Wire list, pins, cut list and parts. Change the wire list and import it again', 'file', saveExcel, none),
         card('Everything on paper', 'Layout, schematic, cut list and pinouts in one PDF', 'print', () => act.press('Export Build Package (PDF)...'))),
       el('p.explain', {}, 'The board, labels, plugs and test open in a new tab. For your phone, save the harness online and open Bench view there: your ticks follow you.')];
     },
@@ -235,7 +238,7 @@ export function startParts(box, engine, act) {
     const tabs = [['build', 'Overview', 0], ['cut', 'Cut list', data.cut.length], ['wires', 'Wire to buy', data.wires.length], ['parts', 'Parts', data.partCount], ['sleeving', 'Sleeving', data.sleeving.length], ['cables', 'Cables', data.cables.length], ['extras', 'Other items', data.extras.length]];
     box.replaceChildren(el('div.inside', {}, el('header', {}, el('div', {}, el('h1', {}, 'Build'),
       el('p', {}, data.cut.length ? `${plural(data.cut.length, 'wire')} to cut, ${reel(data.wires.reduce((sum, w) => sum + w.mm, 0))} of wire to buy, ${plural(data.partCount, 'part')}` : 'Fills itself in as you draw', data.flagged ? el('span.missing', {}, icon('warn'), `${plural(data.flagged, 'line needs', 'lines need')} a length or part number`) : null)),
-    el('div.buttons', {}, el('button', { type: 'button', onclick: saveCsv }, icon('file'), 'CSV'), el('button', { type: 'button', onclick: () => act.press('Export Cut List (PDF)...') }, icon('file'), 'PDF'), el('button', { type: 'button', onclick: () => act.press('Print Cut List...') }, icon('print'), 'Print'))),
+    el('div.buttons', {}, el('button', { type: 'button', onclick: saveExcel }, icon('file'), 'Excel'), el('button', { type: 'button', onclick: saveCsv }, icon('file'), 'CSV'), el('button', { type: 'button', onclick: () => act.press('Export Cut List (PDF)...') }, icon('file'), 'PDF'), el('button', { type: 'button', onclick: () => act.press('Print Cut List...') }, icon('print'), 'Print'))),
     el('nav', { 'aria-label': 'Lists' }, tabs.map(([id, name, count]) => el('button', { type: 'button', 'aria-current': id === tab ? 'page' : null, 'data-key': `tab ${id}`, onclick: () => {
       tab = id;
       box.scrollTop = 0;
@@ -248,8 +251,15 @@ export function startParts(box, engine, act) {
       if (caret) again?.setSelectionRange(...caret);
     }
   }
-  function saveCsv() {
-    const link = el('a', { href: URL.createObjectURL(new Blob(['\ufeff', data.csv], { type: 'text/csv' })), download: `${act.name() || 'harness'}-parts.csv` });
+  async function saveExcel() {
+    const bytes = new Uint8Array(engine.app.tbhSnapshot().data || []);
+    if (!bytes.length) return say('The harness could not be copied out of the editor.', true);
+    const lists = Object.fromEntries(await Promise.all(['connectors', 'wires', 'splices', 'freeEnds'].map(async (l) => [l, (await readEntry(bytes, `${l}.json`)) || []])));
+    give(workbook(sheetsOf(lists, data, data.units)), `${act.name() || 'harness'}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  }
+  const saveCsv = () => give(`\ufeff${data.csv}`, `${act.name() || 'harness'}-parts.csv`, 'text/csv');
+  function give(content, name, type) {
+    const link = el('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name.replace(/\.tbh(?=[.-])/, '') });
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 9000);
   }

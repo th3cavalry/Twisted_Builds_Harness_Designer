@@ -394,6 +394,63 @@ private slots:
         QVERIFY(!drop.contains(u"ok"));
     }
 
+    void asksOncePerCanBus()
+    {
+        // Three pairs meet at the splices H and L: one bus, one question. A fourth pair apart from them is another.
+        Harness h;
+        const auto connector = [&h](const QString &id) {
+            Connector c;
+            c.id = id;
+            c.label = id;
+            for (const QString &label : {u"CAN high"_s, u"CAN low"_s}) {
+                Pin p;
+                p.id = label.right(3).trimmed();
+                p.label = p.id;
+                p.circuitText = label;
+                c.pins.push_back(p);
+            }
+            h.connectors.push_back(c);
+        };
+        for (const QString &id : {u"A"_s, u"B"_s, u"C"_s, u"D"_s, u"E"_s})
+            connector(id);
+        for (const QString &id : {u"H"_s, u"L"_s}) {
+            Splice s;
+            s.id = s.label = id;
+            h.splices.push_back(s);
+        }
+        const auto pair = [&h](const QString &id, const QString &from, const QString &to) {
+            Cable cable;
+            cable.id = cable.label = id;
+            cable.twisted = true;
+            for (int i = 0; i < 2; ++i) {
+                const Pin &pin = h.connectors[0].pins[size_t(i)];
+                Wire w;
+                w.id = id + QString::number(i);
+                w.name = pin.circuitText;
+                w.endA = PinRef{from, pin.id};
+                w.endB = to.isEmpty() ? WireEnd(SpliceRef{h.splices[size_t(i)].id}) : WireEnd(PinRef{to, pin.id});
+                h.wires.push_back(w);
+                cable.wireIds.push_back(w.id);
+            }
+            h.cables.push_back(cable);
+        };
+        pair(u"one"_s, u"A"_s, {});
+        pair(u"two"_s, u"B"_s, {});
+        pair(u"three"_s, u"C"_s, {});
+        pair(u"apart"_s, u"D"_s, u"E"_s);
+        model()->reset(h);
+        const auto asked = [this] {
+            QStringList list;
+            for (const QJsonValue &p : web::selectionData(m_document, m_selection)[u"problems"].toArray())
+                if (p[u"text"].toString().contains(u"120 ohm"_s))
+                    list << p[u"cable"].toString();
+            return list;
+        };
+        QCOMPARE(asked(), (QStringList{u"one"_s, u"apart"_s}));
+        set(u"cable"_s, u"three"_s, {{u"canEnds"_s, u"modules"_s}}); // answered on any of them
+        QCOMPARE(asked(), QStringList{u"apart"_s});
+    }
+
     void sharesConnectorFaces()
     {
         // A second plug with J1's part number shows the face drawn for J1; a wire's ends bring their connector and pin.

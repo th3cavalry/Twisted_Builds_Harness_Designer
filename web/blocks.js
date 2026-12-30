@@ -5,7 +5,7 @@ import { MODULES, moduleJson } from './modules.js';
 
 export const BLOCK_KINDS = {
   engine: 'Engine', trans: 'Transmission', ecu: 'Engine ECU', tcu: 'Transmission controller', power: 'Power distribution',
-  can: 'CAN gateway', body: 'Body and chassis', other: 'Other',
+  can: 'CAN gateway', dash: 'Dash or display', body: 'Body and chassis', other: 'Other',
 };
 
 const keyOf = (end) => (end.type === 'pin' ? `pin ${end.connectorId}` : `${end.type} ${end.spliceId || end.freeEndId}`);

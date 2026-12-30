@@ -3,7 +3,7 @@
 
 import { fail, isAdmin, json, now, readLimited, text } from './util.js';
 
-const KINDS = ['engine', 'trans', 'ecu', 'tcu', 'power', 'can', 'body', 'other']; // web/blocks.js has their names
+const KINDS = ['engine', 'trans', 'ecu', 'tcu', 'power', 'can', 'dash', 'body', 'other']; // web/blocks.js has their names
 const STATUSES = ['verified', 'measured', 'untested'];
 const MAX_BLOCK = 1_000_000; // characters, under D1's row limit
 const MAX_BLOCKS = 100; // per person

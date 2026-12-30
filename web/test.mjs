@@ -182,13 +182,36 @@ assert.deepEqual(sizes, {
   'ecumaster-emu-pro-16': [34, 26, 34, 26], 'ecumaster-emu-black': [39, 24], 'haltech-elite-1500': [34, 26],
   'hptuners-core-ecu': [34, 26, 34, 26], 'maxxecu-gen2-race': [34, 34, 34, 34], 'holley-terminator-x': [34, 26], 'turbolamik-tcu': [90], 'ecumaster-pmu-16': [39, 1], 'bussmann-15303-1': [20, 2],
   'autosportlabs-esp32-can-x2': [4, 4], 'autosportlabs-esp32-can-x2-revc': [6],
+  'ecumaster-emu-pro-8': [34, 26, 34], 'haltech-elite-2500': [34, 26], 'haltech-nexus-r5': [34, 26, 34, 26, 4], 'haltech-pd16': [34, 4], 'aem-infinity-506-508': [80],
+  'ampefi-ms3pro-evo-plus': [35, 35, 23], 'ecumaster-pmu-24': [39, 1], 'ecumaster-adu': [35],
 });
 for (const m of MODULES) {
   assert.ok(KINDS[m.kind] && m.source[1].startsWith('https://'), m.id);
   for (const c of m.connectors) assert.equal(new Set(c.pins.map((p) => p.label)).size, c.pins.length, c.label);
 }
+// Where a module's plug has a drawing, every pin is on it once.
+{
+  const { faceOf, faceTrouble } = await import('./faces.js');
+  let drawn = 0;
+  for (const m of MODULES) for (const c of m.connectors) {
+    const face = faceOf(c);
+    if (!face) continue;
+    drawn++;
+    assert.deepEqual(faceTrouble(face.rows, c.pins.map((p) => p.label)), { missing: [], unknown: [], twice: [] }, c.label);
+  }
+  assert.equal(drawn, 20); // EMU PRO 16: 4, PRO 8: 3, Elite 1500 and 2500: 4, MaxxECU: 2, Nexus R5: 5, PD16: 2
+}
 // Spot checks against the makers' pages.
 const pinOf = (id, plug, label) => MODULES.find((m) => m.id === id).connectors[plug].pins.find((p) => p.label === label);
+for (const [id, plug, label, circuit] of [
+  ['haltech-elite-2500', 0, '26', 'ECU injector power input'], ['haltech-elite-2500', 0, '31', 'Stepper 1 P1 / DPO'], ['haltech-elite-2500', 1, '11', '+13.8V ECU supply'], ['haltech-elite-2500', 1, '23', 'CAN high'],
+  ['haltech-nexus-r5', 0, 'A13', 'Ignition switch 1'], ['haltech-nexus-r5', 0, 'A27', 'Ignition 1'], ['haltech-nexus-r5', 1, 'B14', 'Injector 17'], ['haltech-nexus-r5', 1, 'B20', 'Injector 18'], ['haltech-nexus-r5', 2, 'C21', 'CAN 2 high'], ['haltech-nexus-r5', 2, 'C28', 'MAP'], ['haltech-nexus-r5', 3, 'D9', 'Signal ground B'], ['haltech-nexus-r5', 3, 'D15', '+5V sensor supply'], ['haltech-nexus-r5', 3, 'D26', 'AVI 23'],
+  ['haltech-pd16', 0, 'A12', 'Sensor +5V'], ['haltech-pd16', 0, 'A19', 'SPI 4'], ['haltech-pd16', 0, 'A23', 'CAN high'], ['haltech-pd16', 0, 'A26', 'Ignition switch power'], ['haltech-pd16', 0, 'A29', ''], ['haltech-pd16', 0, 'A31', 'Battery ground'],
+  ['aem-infinity-506-508', 0, 'C1-10', '+12V permanent (CPU)'], ['aem-infinity-506-508', 0, 'C1-35', 'CAN A high'], ['aem-infinity-506-508', 0, 'C1-48', '+12V switched'], ['aem-infinity-506-508', 0, 'C1-63', '+12V in'], ['aem-infinity-506-508', 0, 'C1-78', 'Injector 1'],
+  ['ampefi-ms3pro-evo-plus', 0, '18', 'Sensor return'], ['ampefi-ms3pro-evo-plus', 0, '34', 'CAN high'], ['ampefi-ms3pro-evo-plus', 1, '16', 'Spark H'], ['ampefi-ms3pro-evo-plus', 1, '27', 'Spark A'], ['ampefi-ms3pro-evo-plus', 2, '15', '+5V reference 2'], ['ampefi-ms3pro-evo-plus', 2, '22', '+5V reference 1'],
+  ['ecumaster-pmu-24', 0, '25', 'Ground'], ['ecumaster-pmu-24', 0, '36', 'CAN 1 low'], ['ecumaster-adu', 0, '12', 'Battery +12V'], ['ecumaster-adu', 0, '22', 'Power ground'], ['ecumaster-emu-pro-8', 2, 'C29', 'Analog GND'],
+]) assert.equal(pinOf(id, plug, label).circuit, circuit, `${id} ${label}`);
+assert.equal(pinOf('ampefi-ms3pro-evo-plus', 0, '2').notes, "Maker's loom: light green/blue");
 assert.equal(pinOf('ecumaster-emu-pro-16', 3, 'D14').circuit, 'H-bridge 4A / Ignition 11');
 assert.equal(pinOf('ecumaster-emu-black', 0, '13').circuit, 'Battery +12V');
 assert.equal(pinOf('ecumaster-pmu-16', 0, '25').circuit, 'Ground');
@@ -204,7 +227,7 @@ assert.equal(pinOf('maxxecu-gen2-race', 3, '30').circuit, 'CAN 2 high');
 assert.equal(pinOf('holley-terminator-x', 0, 'A32').circuit, 'CAN high');
 assert.equal(pinOf('holley-terminator-x', 1, 'B14').circuit, 'Ground');
 assert.equal(pinOf('autosportlabs-esp32-can-x2-revc', 0, '6').circuit, '+12V in');
-assert.deepEqual(findModules('ecumaster', 'power').map((m) => m.id), ['ecumaster-pmu-16']);
+assert.deepEqual(findModules('ecumaster', 'power').map((m) => m.id), ['ecumaster-pmu-16', 'ecumaster-pmu-24']);
 assert.deepEqual(findModules('4-1437290-1').map((m) => m.id), ['ecumaster-emu-pro-16', 'maxxecu-gen2-race']);
 // Blocks: what a name means.
 const means = (text) => { const v = signalOf(text); return v && [v.kind, v.level, v.bus].filter(Boolean).join(' '); };
@@ -366,12 +389,42 @@ for (const b of BUILT_IN) assert.ok(BLOCK_KINDS[b.kind] && b.pins, b.id);
   assert.deepEqual(columns, ['connector', 'pin', 'toConnector', 'toPin', 'circuit', 'color', 'size', 'length', 'notes']);
   const h = whole(rows, header, columns);
   assert.deepEqual([h.connectors.length, h.wires.length, h.splices.length, h.odd.length], [2, 2, 1, 0]);
-  assert.deepEqual([h.wires[0].lengthOverrideMm, h.wires[0].gauge], [1219.2, { system: 'awg', value: 20 }]); // 48 in
+  assert.deepEqual([Number(h.wires[0].lengthOverrideMm.toFixed(3)), h.wires[0].gauge], [1219.2, { system: 'awg', value: 20 }]); // 48 in
   // Row 0 is the title. Row 2 names pin 1 again, row 3 has no pin and nowhere to go, row 4 a color nobody knows.
   const odd = whole(split('Connector,Pin,To connector,To pin,Color\nECU,1,A,1,RED\nECU,1,B,1,RED\nECU,,,,RED\nECU,4,B,2,QQQ'), 0, ['connector', 'pin', 'toConnector', 'toPin', 'color']);
   assert.deepEqual(odd.odd.map((o) => o.at).sort(), [1, 2, 3, 4]);
   assert.match(odd.warnings[0], /^More than one wire in: ECU pin 1\./);
   assert.match(odd.warnings.at(-1), /2 wires|3 wires have no clear size.*Not known/);
+}
+
+// Export: the wire list reads back as the same harness.
+{
+  const { sheetsOf, workbook, zip } = await import('./workbook.js');
+  const { toHarness: whole } = await import('./wirelist.js');
+  const { guessColumns: guess } = await import('./pinlist.js');
+  const { readText } = await import('../server/tbh.js');
+  const { TEMPLATES } = await import('./templates.js');
+  const parts = (d) => ({ cut: d.wires.map((w) => ({ id: w.id, mm: 254, done: false })), parts: [], wires: [], sleeving: [], cables: [], extras: [] });
+  for (const t of TEMPLATES) {
+    const d = t.make();
+    const [{ rows }] = sheetsOf(d, parts(d));
+    const text = rows.map((r) => r.map(String)); // as a spreadsheet gives them back
+    const { header, columns } = guess(text);
+    const back = whole(text, header, columns);
+    const count = (x) => [x.connectors.length, x.wires.length, x.splices.length, x.freeEnds.length, x.connectors.reduce((n, c) => n + c.pins.length, 0)];
+    assert.deepEqual([t.id, count(back)], [t.id, count(d)]);
+    assert.deepEqual(back.wires.map((w) => [w.name, w.baseColor, w.stripeColor, Number(w.lengthOverrideMm.toFixed(6))]), d.wires.map((w) => [w.name, w.baseColor, w.stripeColor, 254]));
+  }
+  // Two plugs called J1 stay two, a splice called LIN stays a splice, and an open pin keeps its place.
+  const pin = (id, label, circuitText = '') => ({ id, label, circuitText, notes: '' });
+  const d = { connectors: [{ id: 'a', label: 'J1', pins: [pin('p', '1'), pin('q', '2', 'spare')] }, { id: 'b', label: 'J1', pins: [pin('p', '1')] }], splices: [{ id: 's', label: 'LIN' }], freeEnds: [],
+    wires: [['a'], ['b']].map(([c], i) => ({ id: `w${i}`, name: 'LIN', endA: { type: 'splice', spliceId: 's' }, endB: { type: 'pin', connectorId: c, pinId: 'p' }, baseColor: 'LT BLU', stripeColor: 'WHT', gauge: { system: 'mm2', value: 0.5 } })) };
+  const [{ rows }] = sheetsOf(d, parts(d), 'mm');
+  assert.deepEqual(rows.slice(1), [['J1', '1', 'Splice LIN', '', 'LIN', 'LT BLU/WHT', '0.5 mm2', 254, ''], ['J1 (2)', '1', 'Splice LIN', '', 'LIN', 'LT BLU/WHT', '0.5 mm2', 254, ''], ['J1', '2', '', '', 'spare', '', '', '', '']]);
+  const file = workbook([{ name: 'A & B', rows: [['x'], ['=1+1 <b>'], [5]] }]);
+  assert.match(await readText(file, 'xl/workbook.xml'), /name="A &amp; B"/);
+  assert.match(await readText(file, 'xl/worksheets/sheet1.xml'), /<c r="A2" t="inlineStr"><is><t xml:space="preserve">=1\+1 &lt;b&gt;<\/t><\/is><\/c>.*<c r="A3"><v>5<\/v>/);
+  assert.equal(new DataView(zip([['a', '123456789']]).buffer).getUint32(14, true), 0xcbf43926); // the CRC-32 check value
 }
 
 console.log('all page tests passed');

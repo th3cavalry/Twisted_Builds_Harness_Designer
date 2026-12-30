@@ -28,7 +28,7 @@ export function faceSection(c, { redraw, pick, edit }) {
     drawFace(face, facePins(c.pins), { side: viewSide(), pick, name: c.label || 'Connector' }),
     missing.length ? el('p.explain', {}, `Not on the drawing: ${missing.slice(0, 12).join(', ')}${missing.length > 12 ? ' and more' : ''}`) : null,
     unknown.length ? el('p.explain', {}, `On the drawing, but this connector has no such pin: ${unknown.slice(0, 12).join(', ')}`) : null,
-    face.from === 'own' ? null : el('p.explain', {}, face.from === 'same' ? 'Drawn for the same part number in this harness.' : `From ${face.source}. Check the numbers molded into your plug.`));
+    face.from === 'own' && !face.source ? null : el('p.explain', {}, face.from === 'same' ? 'Drawn for the same part number in this harness.' : `From ${face.source}. Check the numbers molded into your plug.`));
 }
 
 // Where a wire goes, on both of its connectors.

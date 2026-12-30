@@ -30,6 +30,8 @@
 #include <QRegularExpression>
 #include <QUndoStack>
 
+#include <QSet>
+
 #include <algorithm>
 #include <cmath>
 
@@ -580,9 +582,46 @@ QJsonArray problemsData(const Document *document, const HarnessModel *model)
             continue;
         list.append(QJsonObject{{u"kind"_s, int(p.kind)}, {u"id"_s, p.itemId}, {u"text"_s, p.message}, {u"error"_s, p.error}});
     }
-    for (const Cable &c : model->harness().cables) {
-        if (isCanPair(model, c) && c.extra[kCanEnds].toString().isEmpty())
-            list.append(QJsonObject{{u"cable"_s, c.id}, {u"text"_s, Tr::tr("%1: say where the 120 ohm resistors at the two ends of the bus are.").arg(c.label.isEmpty() ? Tr::tr("CAN pair") : c.label)}, {u"error"_s, false}});
+    // One question for each bus: pairs that meet at a splice or pin are the same one.
+    QSet<QString> settled; // the points of buses that are answered or asked about
+    std::vector<std::pair<const Cable *, QSet<QString>>> pairs;
+    for (const Cable &c : h.cables) {
+        if (!isCanPair(model, c))
+            continue;
+        QSet<QString> points;
+        for (const Wire &w : h.wires) {
+            if (std::find(c.wireIds.begin(), c.wireIds.end(), w.id) == c.wireIds.end())
+                continue;
+            for (const WireEnd *end : {&w.endA, &w.endB}) {
+                if (const auto *pin = std::get_if<PinRef>(end))
+                    points.insert(pin->connectorId + u' ' + pin->pinId);
+                else if (const auto *splice = std::get_if<SpliceRef>(end))
+                    points.insert(splice->spliceId);
+            }
+        }
+        pairs.emplace_back(&c, points);
+    }
+    const auto settle = [&pairs, &settled](const QSet<QString> &points) {
+        settled += points;
+        for (bool more = true; more;) {
+            more = false;
+            for (const auto &[c, own] : pairs) {
+                if (settled.intersects(own) && !settled.contains(own)) {
+                    settled += own;
+                    more = true;
+                }
+            }
+        }
+    };
+    for (const auto &[c, points] : pairs) {
+        if (!c->extra[kCanEnds].toString().isEmpty())
+            settle(points);
+    }
+    for (const auto &[c, points] : pairs) {
+        if (!c->extra[kCanEnds].toString().isEmpty() || settled.intersects(points))
+            continue;
+        settle(points);
+        list.append(QJsonObject{{u"cable"_s, c->id}, {u"text"_s, Tr::tr("%1: say where the 120 ohm resistors at the two ends of the bus are.").arg(c->label.isEmpty() ? Tr::tr("CAN pair") : c->label)}, {u"error"_s, false}});
     }
     for (const QJsonValue &p : ownProblems(model->harness()))
         list.append(p);

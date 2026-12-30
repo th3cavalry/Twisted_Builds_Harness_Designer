@@ -78,7 +78,7 @@ const DEUTSCH = { // plugs (06, sockets) from the wire side; a receptacle (04) n
   2: { rows: '1 2', latch: 'top' }, 4: { rows: '4 1\n3 2', latch: 'top' }, 6: { rows: '6 1\n5 2\n4 3', latch: 'top' },
   8: { rows: '1 2 3 4\n8 7 6 5', latch: 'ends' }, 12: { rows: '1 2 3 4 5 6\n12 11 10 9 8 7', latch: 'ends' },
 };
-const SUPERSEAL = {
+export const SUPERSEAL = {
   34: { rows: '1 2 3 4 5 6 7 8 9\n10 11 12 13 14 15 16 17\n18 19 20 21 22 23 24 25\n26 27 28 29 30 31 32 33 34', side: 'wire', latch: 'top' },
   26: { rows: '1 2 3 4 5 6 7\n8 9 10 11 12 13\n14 15 16 17 18 19\n20 21 22 23 24 25 26', side: 'wire', latch: 'top' },
 };
