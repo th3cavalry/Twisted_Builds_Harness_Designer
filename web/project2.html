@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- The front page of project2.build; server/worker.js shows it at that address. -->
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>project2.build: free tools for car projects</title><meta name="description" content="Free tools for car builds: a wiring harness designer, CAN tools and tuning definitions.">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>project2.build: free tools for car projects</title><meta name="description" content="Free tools for car builds, starting with Loomwerks, a wiring harness designer for your browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
 <script src="load.js" data-version="dev"></script>
 <script src="theme.js"></script><link rel="stylesheet" href="site.css">
@@ -18,19 +18,16 @@
   .lead { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 34px; align-items: center; } .lead h3 { margin: 0; font-size: 44px; display: flex; align-items: center; gap: 13px; } .lead p { margin: 14px 0 20px; font-size: 17.5px; } .lead #shot .picture { height: 100%; } .lead #shot { height: 260px; overflow: hidden; border-radius: 10px; border: 1px solid var(--line); }
   .mark { width: 46px; height: 46px; fill: none; stroke-linecap: round; flex: none; }
   .go { display: flex; gap: 8px; flex-wrap: wrap; } .go .button { min-height: 44px; padding: 0 20px; border-radius: 7px; font-size: 16px; }
-  .rows { list-style: none; margin: -14px 0 0; padding: 0; } .rows li { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 4px 30px; padding: 18px 0; border-bottom: 1px solid var(--line); } .rows li:last-child { border: 0; } .rows h3 { margin: 0; font-size: 23px; } .rows p { margin: 2px 0 0; color: var(--quiet); }
   footer { border-top: 1px solid var(--line); padding: 24px 0 48px; color: var(--quiet); font-size: 15px; }
-  @media (max-width: 760px) { .top nav a:first-child { display: none; } #harness { height: 250px; } .say, .stage, .lead, .rows li { grid-template-columns: 1fr; } .say { padding-bottom: 54px; } .say p { font-size: 18px; } .stage { padding: 32px 0 44px; } .rows { margin: 0; } }
+  @media (max-width: 760px) { #harness { height: 250px; } .say, .stage, .lead { grid-template-columns: 1fr; } .say { padding-bottom: 54px; } .say p { font-size: 18px; } .stage { padding: 32px 0 44px; } }
 </style></head><body>
-<div class="in top"><a class="word" href="./">project2.<b>build</b></a><nav><a href="#projects">Projects</a><a href="https://github.com/th3cavalry">GitHub</a></nav><div data-theme-menu></div></div>
+<div class="in top"><a class="word" href="./">project2.<b>build</b></a><nav><a href="https://github.com/th3cavalry/loomwerks">GitHub</a></nav><div data-theme-menu></div></div>
 <canvas id="harness" role="img" aria-label="Loose wires on the left gather into a finished, sleeved harness with a connector on the right"></canvas>
 <main class="in">
-  <div class="say"><h1>project2.<b>build</b></h1><p>Every build starts as a project. These are free tools for the part in between: the wiring, the tuning and the late nights.</p></div>
+  <div class="say"><h1>project2.<b>build</b></h1><p>Every build starts as a project. These are free tools for the part in between: the planning, the wiring and the late nights.</p></div>
   <section class="stage"><header><h2>Builds</h2><p>Finished enough to use</p></header>
     <div class="lead"><div><h3><svg class="mark" viewBox="0 0 48 48"><path d="M4 9c12 0 12 11 23 13" stroke="#d62728" stroke-width="5"/><path d="M4 24h23" stroke="#f2b61b" stroke-width="5"/><path d="M4 39c12 0 12-11 23-13" stroke="#1f5fd6" stroke-width="5"/><path d="M29 24h13" stroke="currentColor" stroke-width="15" stroke-linecap="butt"/></svg>Loomwerks</h3>
       <p>Design a wiring harness in your browser. Lay it out like it sits in the car, and get cut lengths and a parts list.</p><div class="go"><a class="button main" href="https://harness.project2.build">Open Loomwerks</a></div></div><div id="shot"></div></div></section>
-  <section class="stage" id="projects"><header><h2>Projects</h2><p>Still on the bench</p></header>
-    <ul class="rows"><li><h3>CAN logger</h3><p>Record what the car is saying from your phone, with a small plug-in board.</p></li><li><h3>CAN gateway</h3><p>Lets an engine and a chassis from different makers talk to each other.</p></li><li><h3><a href="https://github.com/th3cavalry/Tacoma-ATC700-Standalone">Transfer case controller</a></h3><p>Runs a Tacoma transfer case on its own, without the factory computer.</p></li><li><h3><a href="https://github.com/th3cavalry/EDC17CP09-Master-XDF-Library">EDC17 tuning definitions</a></h3><p>TunerPro files for BMW EDC17CP09 diesel computers.</p></li></ul></section>
 </main>
 <footer class="in">Free to use. Loomwerks is built on the engine of <a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer">Twisted Builds Harness Designer</a> by Twisted Builds LLC.</footer>
 <script type="module">
