@@ -363,4 +363,4 @@ export function drawWrap(ctx, at, d, width, c, chosen, hover) {
   ctx.restore();
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["layoutdraw.js"] = "4b67c0a";
+;if (globalThis.pageFiles) pageFiles.seen["layoutdraw.js"] = "2eb1308";

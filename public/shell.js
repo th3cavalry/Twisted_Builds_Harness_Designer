@@ -2,9 +2,10 @@
 // The editor's menus, tools and tabs, drawn by the page from what the app says it has.
 import { makeEngine } from './engine.js';
 import { startInspector } from './inspector.js';
-import { startLayout, TOOLS } from './layout.js';
+import { startLayout, TOOLS as LAYOUT_TOOLS } from './layout.js';
 import { startParts } from './parts.js';
 import { startPins } from './pins.js';
+import { startSchematic, TOOLS as SCHEMATIC_TOOLS } from './schematic.js';
 import { icon as mark, say, el } from './kit.js';
 
 const $ = (id) => document.getElementById(id);
@@ -22,6 +23,11 @@ const ICONS = {
   'Zip tie': 'M3 12h18M9 7v10M12 7v10M9 7V4h3v3', Note: 'M5 4h14v11l-5 5H5zM14 20v-5h5M8.5 8.5h7M8.5 12h4', 'Zoom to fit': 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   'Add Ground': 'M12 3v9M5 12h14M8 16h8M10.5 20h3', 'Zoom to Fit': 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', 'Add Branch Point': 'M3 12h9l7-7M12 12l7 7',
 };
+Object.assign(ICONS, {
+  Connector: ICONS['Add Connector'], Splice: ICONS['Add Splice'], 'Flying lead': ICONS['Add Flying Lead'], Eyelet: ICONS['Add Eyelet'], Ground: ICONS['Add Ground'],
+  'Tidy up': 'M4 5h6v5H4zM14 5h6v3h-6zM14 12h6v3h-6zM4 14h6v5H4zM10 7.5h4M10 16h2v-2.5h2',
+  Outline: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M11 4h2M11 20h2M4 11v2M20 11v2', Find: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 20 20',
+});
 function icon(text) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
@@ -48,11 +54,11 @@ export async function startShell(app) {
   };
   // Typing goes back to the drawing after a press.
   const canvases = (node) => [...node.querySelectorAll('*')].flatMap((n) => (n.shadowRoot ? canvases(n.shadowRoot) : n.tagName === 'CANVAS' ? [n] : []));
-  const typeInDrawing = () => layoutOpen ? layout.focus() : ($('screen').shadowRoot ? canvases($('screen').shadowRoot) : canvases($('screen')))[0]?.focus();
+  const typeInDrawing = () => board ? board.focus() : ($('screen').shadowRoot ? canvases($('screen').shadowRoot) : canvases($('screen')))[0]?.focus();
   const press = (id, text) => {
-    if (layoutOpen && layout.menu(text)) return;
+    if (board?.menu(text)) return;
     app.tbhPress(id);
-    setTimeout(layout.update, 90); // the View menu's switches
+    setTimeout(() => board?.update(), 90); // the View menu's switches
     typeInDrawing();
     setTimeout(show, 60);
   };
@@ -95,13 +101,15 @@ export async function startShell(app) {
       // Read again each time: what is possible changes with the selection.
       const own = () => {
         if (menu.text !== 'View') return [];
-        const b = make('button', 'Original layout view');
-        b.setAttribute('aria-checked', theirLayout);
-        b.onclick = () => {
-          theirLayout = !theirLayout;
-          show();
-        };
-        return [make('hr'), b];
+        return [make('hr'), ...['Schematic', 'Layout'].map((name) => {
+          const b = make('button', `Original ${name.toLowerCase()} view`);
+          b.setAttribute('aria-checked', theirs.has(name));
+          b.onclick = () => {
+            theirs.has(name) ? theirs.delete(name) : theirs.add(name);
+            show();
+          };
+          return b;
+        })];
       };
       box.ontoggle = () => !box.open ? typeInDrawing() : inside.replaceChildren(...menuItems(state(true)?.menus[i].items || []), ...own());
       inside.onclick = () => (box.open = false);
@@ -124,9 +132,13 @@ export async function startShell(app) {
   }
 
   const engine = makeEngine(app);
-  let layoutOpen = false; // our layout view is showing
-  let theirLayout = false; // the original's was asked for
-  const layout = startLayout($('layout'), engine, { changed: () => ((last = ''), show()) });
+  let board = null; // our drawing that is showing, if any
+  const theirs = new Set(); // the original's views that were asked for instead
+  const redraw = { changed: () => ((last = ''), show()) };
+  const boards = {
+    Schematic: { view: startSchematic($('schematic'), engine, redraw), tools: SCHEMATIC_TOOLS },
+    Layout: { view: startLayout($('layout'), engine, redraw), tools: LAYOUT_TOOLS },
+  };
   const pins = startPins($('pins'), engine);
   let last = '';
   let lastSaid = 'Ready';
@@ -165,7 +177,8 @@ export async function startShell(app) {
     $('properties').querySelector('span').textContent = panel ? 'Close' : 'Properties';
     $('properties').setAttribute('aria-label', panel ? 'Hide properties' : 'Show properties');
     $('tools').hidden = partsOpen;
-    layout.show(layoutOpen && !partsOpen);
+    for (const { view } of Object.values(boards)) if (view !== board || partsOpen) view.show(false);
+    if (!partsOpen) board?.show(true);
   }
   $('more').onclick = () => $('more').setAttribute('aria-expanded', $('top').classList.toggle('all'));
   $('classic-done').onclick = () => setClassic(false);
@@ -189,7 +202,7 @@ export async function startShell(app) {
     if (!list.length) $('problem-list').hidden = true;
     $('problem-list').replaceChildren(el('ul', {}, list.map((p) => el('li', {}, el('button', { type: 'button', class: p.error ? 'error' : null, onclick: () => {
       $('problem-list').hidden = true;
-      p.cable ? engine.change({ op: 'select', kind: 'cable', id: p.cable }) : app.tbhShowProblem(p.kind, p.id);
+      p.cable || p.pick ? engine.change({ op: 'select', ...(p.pick || { kind: 'cable', id: p.cable }) }) : app.tbhShowProblem(p.kind, p.id);
       show();
     } }, p.text)))));
   }
@@ -206,8 +219,22 @@ export async function startShell(app) {
   }
   addEventListener('tbhchange', () => setTimeout(() => (follow(), show())));
 
+  // While a window of the app is open it is on top, over our own drawing or parts list, and has the keys.
+  // The app cannot answer then, so no answer means that one is open.
+  let windowOpen = false;
+  function raise(on) {
+    if (on === windowOpen) return;
+    windowOpen = on;
+    const root = canvases($('screen'))[0]?.getRootNode();
+    for (const node of [$('screen'), root?.host]) node?.classList.toggle('over', on && !!(board || partsOpen));
+    if (on) {
+      const top = [...(root?.querySelectorAll('.qt-window.has-border') || [])].at(-1);
+      (top && canvases(top)[0])?.focus();
+    } else if (!document.activeElement || $('screen').contains(document.activeElement) || document.activeElement === document.body) typeInDrawing();
+  }
   function show() {
     const now = state();
+    raise(!now || now.busy);
     if (!now) return;
     if (!menusDrawn) {
       drawMenus();
@@ -221,11 +248,11 @@ export async function startShell(app) {
       return show();
     }
     const name = app.tbhName();
-    document.body.classList.toggle('app-window', now.busy);
-    layoutOpen = !theirLayout && !classic && now.tabs[now.tab] === 'Layout';
-    if (name !== lastName) layout.reset();
+    const tab = now.tabs[now.tab];
+    board = theirs.has(tab) || classic ? null : boards[tab]?.view || null;
+    if (name !== lastName) for (const { view } of Object.values(boards)) view.reset();
     lastName = name;
-    const text = JSON.stringify([layoutOpen, layoutOpen && layout.mode, now.tools, now.tabs, now.tab, name, window.tbhUnsaved, partsOpen]);
+    const text = JSON.stringify([!!board, board?.mode, now.tools, now.tabs, now.tab, name, window.tbhUnsaved, partsOpen]);
     if (now.status !== lastSaid) {
       lastSaid = now.status;
       say(/^(Ready|\d+ .*selected.*|.*selected|Wire .*)?$/s.test(now.status) ? '' : now.status.replace('/tmp/web-files/', ''));
@@ -248,7 +275,7 @@ export async function startShell(app) {
       return b;
     }));
     place();
-    const tools = layoutOpen ? TOOLS.map((t) => ({ ...t, on: true, checked: t.line || t.id === 'fit' ? undefined : t.id === layout.mode, run: () => (layout.setMode(t.id), layout.focus()) })) : now.tools;
+    const tools = board ? boards[tab].tools.map((t) => ({ ...t, on: true, checked: t.line || ['fit', 'find', 'tidy'].includes(t.id) ? undefined : t.id === board.mode, run: () => (board.focus(), board.setMode(t.id)) })) : now.tools;
     $('tools').replaceChildren(...tools.filter((t, i, all) => !t.line || (i && i < all.length - 1)).map((tool) => {
       if (tool.line) return make('hr');
       const b = make('button');
@@ -263,11 +290,19 @@ export async function startShell(app) {
   }
   // The app's keys work from the panels too, and typing there stays there.
   document.addEventListener('keydown', (event) => {
-    if ($('screen').contains(event.target) || event.defaultPrevented || !(event.ctrlKey || event.metaKey) || document.querySelector('dialog[open]')) return;
+    if ($('screen').contains(event.target) || event.defaultPrevented || document.querySelector('dialog[open]')) return;
+    if (!(event.ctrlKey || event.metaKey) && !/^F\d+$/.test(event.key)) return;
     const key = event.key.toLowerCase();
     if (key === 's') document.querySelector('#account .main')?.click();
     else if ((key === 'z' || key === 'y') && !event.target.isBusy?.() && event.target.type !== 'search') engine.change({ op: key === 'y' || event.shiftKey ? 'redo' : 'undo' });
-    else return;
+    else if (!/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) {
+      // Any other shortcut in the app's menus.
+      const combo = [event.ctrlKey || event.metaKey ? 'Ctrl' : '', event.altKey ? 'Alt' : '', event.shiftKey ? 'Shift' : '', event.key.length === 1 ? event.key.toUpperCase() : event.key].filter(Boolean).join('+');
+      const find = (items) => items.map((i) => (i.items ? find(i.items) : i.keys === combo && i.on ? i : null)).find(Boolean);
+      const item = find(state(true)?.menus.map((m) => ({ items: m.items })) || []);
+      if (!item) return;
+      press(item.id, item.text);
+    } else return;
     event.preventDefault();
   });
   // After a click (not a key press) on a panel's button, keys go to the drawing again.
@@ -278,7 +313,8 @@ export async function startShell(app) {
   const frames = make('style', `.qt-window.has-border:not(.maximized) { border: 1px solid var(--line) !important; border-radius: 6px; overflow: hidden; }
     .title-bar, .qt-window.inactive .title-bar { background: var(--sheet) !important; color: var(--ink) !important; font: 600 16px Barlow !important; opacity: 1; }
     .title-bar .window-name { color: var(--ink) !important; font: 600 16px Barlow !important; }
-    .title-bar img { filter: var(--mark); }`);
+    .title-bar img { filter: var(--mark); }
+    :host(.over) .qt-window.has-title:not(.has-border) { visibility: hidden; }`);
   const root = canvases($('screen'))[0]?.getRootNode();
   if (root instanceof ShadowRoot) root.append(frames);
   // A press on the page closes a menu the app has open, as anywhere else.
@@ -295,4 +331,4 @@ export async function startShell(app) {
   setInterval(show, 400);
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["shell.js"] = "4b67c0a";
+;if (globalThis.pageFiles) pageFiles.seen["shell.js"] = "2eb1308";

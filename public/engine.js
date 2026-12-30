@@ -11,11 +11,14 @@ export function makeEngine(app) {
   const engine = {
     app,
     selection: () => read(() => app.tbhSelection()),
+    schematic: () => read(() => app.tbhSchematic()),
     layout: () => read(() => app.tbhLayout()),
     parts: () => read(() => app.tbhParts()),
     choices: (request) => read(() => app.tbhChoices(JSON.stringify(request))) || [],
     // True once done. Asks first where wires would be deleted.
     change: async (change) => !!(await engine.ask(change)),
+    // Without waiting or messages: for every step of a drag.
+    now: (change) => read(() => app.tbhEdit(JSON.stringify(change))),
     // The engine's answer, or null if it did not work.
     async ask(change) {
       const reply = read(() => app.tbhEdit(JSON.stringify(change)));
@@ -29,4 +32,4 @@ export function makeEngine(app) {
   return engine;
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["engine.js"] = "4b67c0a";
+;if (globalThis.pageFiles) pageFiles.seen["engine.js"] = "2eb1308";

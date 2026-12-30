@@ -57,4 +57,4 @@ export const chatPrompt = `${RULES}
 Reply with only a tab-separated table in a code block, with this header line:
 Pin\tSignal\tColor\tSize\tNotes`;
 
-;if (globalThis.pageFiles) pageFiles.seen["prompt.js"] = "4b67c0a";
+;if (globalThis.pageFiles) pageFiles.seen["prompt.js"] = "2eb1308";

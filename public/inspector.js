@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The panel beside the drawing: what is selected, and its settings.
+import { plan, showPlan } from './twist.js';
 import { el, icon, dot, wireBar, COLORS, paint, colorName, suggest, lengthText, fractionText } from './kit.js';
 
 const FREE_ENDS = { flyingLead: 'Flying lead', eyelet: 'Eyelet', ringTerminal: 'Ring terminal', bare: 'Bare end', cut: 'Cut in a wire' };
@@ -122,6 +123,7 @@ export function startInspector(box, engine, act) {
         fold('Waste and bundles', row('Wire waste', input('settings.wasteFactorWirePercent', { number: true, suffix: '%' })), row('Sleeving waste', input('settings.wasteFactorSleevingPercent', { number: true, suffix: '%' })),
           row('Twist take-up', input('settings.twistTakeUpPercent', { number: true, suffix: '%' })), row('Sleeving margin', input('settings.sleevingDiameterMarginPercent', { number: true, suffix: '%' })),
           row('Packing factor', input('settings.packingFactor', { number: true }))),
+        fold('Electrical', row('System voltage', input('settings.systemVolts', { number: true, suffix: 'V', placeholder: '12' }), 'For voltage drop: enter a wire\'s current in its panel')),
         fold('Title block', row('Author', input('author')), row('Copyright', input('copyrightOwner', { placeholder: 'None set' })))];
     },
     wire(items) {
@@ -148,6 +150,10 @@ export function startInspector(box, engine, act) {
           row('Type', select('wireTypeId', [['', 'None'], ...s.wireTypes.map((t) => [t.value, t.text])], { disabled: supplied }), one ? `${s.diameter} across${s.diameterNote ? `, ${s.diameterNote}` : ''}` : null)),
         data.cables.length ? section(data.cables.length === 1 ? 'Part of a cable' : 'Part of cables', data.cables.map(jump)) : one || supplied ? null : group(items),
         colors(supplied),
+        section('Voltage drop', row('Current', input('loadAmps', { number: true, suffix: 'A', placeholder: 'What it carries' })),
+          one && s.drop ? el(s.drop.waiting ? 'p.explain' : s.drop.ok ? 'p.fit.good' : 'p.fit.poor', {}, s.drop.waiting ? null : icon(s.drop.ok ? 'check' : 'warn'), s.drop.text) : null,
+          one && s.drop?.better && !supplied ? el('div.picks', {}, el('button.small', { type: 'button', onclick: () => set('gauge', { system: s.drop.better.system, value: s.drop.better.value }) }, s.drop.better.text)) : null,
+          one && s.drop && !s.drop.waiting ? el('p.explain', {}, 'One way, for copper at room temperature; the ground wire loses its own share. This does not check how warm the wire gets: go by its maker\'s current rating.') : null),
         section('Length', row('Set by hand', input('lengthOverrideMm', { length: true, placeholder: 'From the layout', disabled: supplied })),
           s.trimmable ? row('Trim to', input('trimToMm', { length: true, placeholder: 'What the route needs' })) : null),
         section(null, toggle('factory', 'Factory wire', 'Already in the vehicle: not cut or counted')),
@@ -221,6 +227,7 @@ export function startInspector(box, engine, act) {
         section('Sleeving', sleeving, s.fit ? el(s.fitOk ? 'p.fit.good' : 'p.fit.poor', {}, icon(s.fitOk ? 'check' : 'warn'), s.fit) : null,
           s.suggestions.length ? el('div.picks', {}, el('small', {}, 'Sizes that fit'), s.suggestions.filter((x) => x.value !== s.sleevingId).slice(0, 5).map((x) => el('button.small', { type: 'button', onclick: () => set('sleevingId', x.value) }, x.text))) : null,
           s.factoryOnly && s.sleevingId ? toggle('addOnSleeving', 'Added in this build', 'Only factory wires run here, so it is not counted otherwise') : null),
+        one && s.wires.length > 3 ? section('Concentric twist', twistNote(s.wires)) : null,
         one && s.wires.length ? section('Wires inside', wireList(s.wires)) : null,
         one ? more(s.layers ? `Extra layers of sleeving (${s.layers})` : 'Add another layer of sleeving') : null];
     },
@@ -260,6 +267,14 @@ export function startInspector(box, engine, act) {
     const choice = (title, text, preset, icon2) => el('button.choice', { type: 'button', onclick: () => make(preset) }, icon(icon2), el('span', {}, el('strong', {}, title), el('small', {}, text)));
     return section('Make a cable', pair ? choice('CAN pair', 'Twisted once an inch', 'can', 'cable') : null, pair ? choice('Shielded pair', 'Twisted, with a shield and drain wire', 'shielded', 'segment') : null,
       choice(pair ? 'Plain twisted pair' : `Cable of ${items.length} wires`, pair ? 'Set the rest yourself' : 'Twisted; add a shield or jacket after', '', 'harness'));
+  }
+
+  function twistNote(wires) {
+    const p = plan(wires);
+    const size = `${lengthText(p.across, data.units, data.units === 'in' ? 3 : 1)} ${data.units}`;
+    const counts = [p.core, ...p.layers.map((l) => l.items)].map((l) => l.length).join(' + ');
+    return [el('p.explain', {}, `${counts} in ${p.layers.length + 1} layers, ${size} across`, p.fillers ? ` with ${p.fillers} filler${p.fillers > 1 ? 's' : ''}` : '', '.'),
+      el('button.small', { type: 'button', onclick: () => showPlan(p, `${data.summary.from} to ${data.summary.to}`, data.units) }, 'Show the layers')];
   }
 
   // The bundle cut through: every wire in its color, packed round.
@@ -318,4 +333,4 @@ export function startInspector(box, engine, act) {
   return { draw, data: () => data };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["inspector.js"] = "4b67c0a";
+;if (globalThis.pageFiles) pageFiles.seen["inspector.js"] = "2eb1308";

@@ -166,4 +166,4 @@ export function fractionText(mm, units) {
   return lengthText(mm, units);
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["kit.js"] = "4b67c0a";
+;if (globalThis.pageFiles) pageFiles.seen["kit.js"] = "2eb1308";
