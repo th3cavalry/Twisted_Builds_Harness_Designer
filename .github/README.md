@@ -7,7 +7,7 @@
 
 Draw a wiring harness in your browser, lay it out like it sits in the car, and get cut lengths and a parts list. Free, with nothing to install. Part of [project2.build](https://project2.build).
 
-**[Open Loomwerks](https://harness.project2.build)** | [What's new](https://harness.project2.build/changelog.html) | [Report a problem](https://github.com/th3cavalry/Twisted_Builds_Harness_Designer/issues)
+**[Open Loomwerks](https://harness.project2.build)** | [What's new](https://harness.project2.build/changelog.html) | [Report a problem](https://github.com/th3cavalry/loomwerks/issues)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../docs/images/schematic-dark.png">

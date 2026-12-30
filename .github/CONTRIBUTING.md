@@ -4,7 +4,7 @@ The most useful thing you can add is a harness you know is right.
 
 - **A factory harness:** draw it as the factory built it, then choose Submit as factory under My projects. Say how you checked it: on the car, or from the maker's own diagram. Do not upload copies of the maker's documents.
 - **A wrong pin:** vote "Found an error" on the harness and name the connector and pin in a comment.
-- **A problem in the app:** [open an issue](https://github.com/th3cavalry/Twisted_Builds_Harness_Designer/issues/new/choose).
+- **A problem in the app:** [open an issue](https://github.com/th3cavalry/loomwerks/issues/new/choose).
 
 ## Code
 

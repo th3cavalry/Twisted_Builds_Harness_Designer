@@ -10,7 +10,7 @@ import { promptFor, SCHEMA } from './prompt.js';
 import { readHarness } from './tbh.js';
 import { bodyOf, fail, isAdmin, json, now, octets, randomToken, readLimited, sha256, text } from './util.js';
 
-const SOURCE = 'https://github.com/th3cavalry/Twisted_Builds_Harness_Designer/tree/loomwerks'; // the one place to change it
+const SOURCE = 'https://github.com/th3cavalry/loomwerks'; // the one place to change it
 const MAX_BYTES = 1_500_000; // under D1's row limit
 const MAX_DESIGNS = 100;
 const SESSION_SECONDS = 30 * 24 * 3600;
