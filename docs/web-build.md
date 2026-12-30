@@ -103,3 +103,14 @@ Blocks (web/blocks.js, web/blocksview.js, server/blocks.js, table `blocks`): a b
 `ports`, the ends whose wires left when it was cut out. Items put in a harness carry `block: {id, name, revision, copy, item}`,
 which the engine keeps as an unknown field. The engine operations are `join` and `takeOut` (WebData.cpp). Built-in modules
 (web/modules.js) are blocks too. When publishing a change to server/schema.sql, run it on the live database first.
+
+## Block versions, reports and errors
+
+- A block keeps its old versions in `block_versions`, so the editor can compare the one someone has with the newest
+  (`compare`, `inWords`, `bring` in `web/blocks.js`; engine op `updateBlock`). A new version of an approved block waits in
+  `blocks.next` until the moderator approves it. Wires, plugs and renumbered pins are listed for the person, not changed.
+- `web/report.js` puts "Report a problem" in every `[data-report]` element. Its email address is the `EMAIL` constant.
+- `server/errors.js` counts errors from pages (`POST /api/errors`) and from the Worker. Quoted text, email addresses and
+  ids are taken out of messages first, and no user or IP address is stored. The moderator reads them in `errors.html`.
+  Entries go 90 days after they last happened; 500 different ones are kept at most.
+- This is the site's own code. The engine and the desktop app still contain no network code.

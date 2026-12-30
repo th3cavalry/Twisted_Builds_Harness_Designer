@@ -239,10 +239,67 @@ assert.equal((await blocksSeen(undefined, '6hp trans e70')).length, 1);
 assert.equal((await blocksSeen(undefined, '8hp')).length, 0);
 assert.deepEqual((await (await call(blockPath)).json()).data, { ...blockData, cables: [] });
 assert.equal(await status(blockPath, undefined, 'DELETE'), 401);
+
+// Newer versions: of an approved block they wait for the moderator, and the one before is kept.
+const newer = { ...blockData, connectors: [{ ...dde, pins: [{ ...dde.pins[0], circuitText: 'Injector 2' }] }] };
+const at = async (cookie, more = '') => (await call(`${blockPath}${more}`, { cookie })).json();
+assert.equal(await status(blockPath, two, 'PUT', { data: newer, change: 'x' }), 403);
+assert.equal(await status(blockPath, one, 'PUT', { data: newer, change: '' }), 400);
+assert.equal(await status(blockPath, one, 'PUT', { data: blockData, change: 'same' }), 400);
+assert.deepEqual(await (await send(blockPath, one, 'PUT', { data: newer, change: 'Pin 1 was wrong' })).json(), { waiting: true });
+const versionsOf = async (cookie, ids = blockId) => (await (await call(`/api/blocks/versions?ids=${ids}`, { cookie })).json()).blocks;
+assert.equal((await versionsOf())[0].revision, 1, 'nobody gets it before approval');
+assert.equal((await call(`${blockPath}?next`)).status, 404);
+assert.equal((await at(two, '?next')).data.connectors[0].pins[0].circuitText, 'Injector 2');
+assert.deepEqual([(await blocksSeen(two))[0].waiting, (await blocksSeen())[0].waiting], [1, 0]);
+assert.equal((await (await call('/api/me', { cookie: two })).json()).waitingBlocks, 1);
+await send(`${blockPath}/decline`, two, 'POST', { note: 'Sure?' });
+assert.deepEqual([(await at()).revision, (await blocksSeen(one))[0].state, (await blocksSeen(one))[0].reply], [1, 'approved', 'Sure?']);
+await send(blockPath, one, 'PUT', { data: newer, change: 'Pin 1 was wrong' });
+assert.equal(await status(`${blockPath}/approve`, two, 'POST'), 200);
+assert.deepEqual(await versionsOf(undefined, `${blockId},x,' OR 1=1`), [{ id: blockId, name: '6HP28', revision: 2, change: 'Pin 1 was wrong' }]);
+assert.deepEqual([(await at()).data.connectors[0].pins[0].circuitText, (await at(undefined, '?revision=1')).data.connectors[0].pins[0].circuitText], ['Injector 2', 'Injector 1']);
+assert.equal((await call(`${blockPath}?revision=7`)).status, 404);
 await send(blockPath, two, 'DELETE');
 assert.deepEqual([(await blocksSeen()).length, (await blocksSeen(one))[0].state], [0, 'private'], 'taken off the list, still its author\'s');
 assert.equal(await status(blockPath, one, 'DELETE'), 200);
 assert.equal((await blocksSeen(one)).length, 0);
+assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM block_versions').get().n, 0);
+
+// What goes wrong: counted, with nothing about who it was, for the moderator only.
+const problems = async () => (await (await call('/api/errors', { cookie: two })).json()).errors;
+const oops = { message: 'Could not open "Brandon\'s Tacoma" for a.b@c.com', stack: 'f@https://example.test/shell.js?v=1:3:4\ng@https://example.test/a/b.js:5:6', page: 'edit', version: 'v1', browser: 'Chrome 140, Windows', user: 'Person 1' };
+assert.equal(await status('/api/errors', undefined, 'POST', oops), 200);
+await send('/api/errors', one, 'POST', { ...oops, stack: oops.stack.replace(':3:4', ':9:9') });
+let [first, ...others] = await problems();
+assert.deepEqual([first.count, others.length, first.message], [2, 0, 'Could not open "..." for (email)']);
+assert.equal(first.place, 'f@shell.js:9:9\ng@b.js:5:6');
+assert.ok(!/Person|Brandon|example\.test/.test(JSON.stringify(first)));
+assert.equal((await call('/api/errors', { cookie: one })).status, 404);
+assert.equal((await call('/api/errors')).status, 404);
+assert.equal(await status('/api/errors', undefined, 'POST', {}), 400);
+assert.equal((await (await call('/api/me', { cookie: two })).json()).problems, 1);
+await send(`/api/errors/${first.id}`, two, 'POST', {});
+assert.equal((await (await call('/api/me', { cookie: two })).json()).problems, 0);
+await send('/api/errors', undefined, 'POST', oops);
+assert.equal((await problems())[0].fixed, 'v1', 'an old page open somewhere does not open it again');
+await send('/api/errors', undefined, 'POST', { ...oops, version: 'v2' });
+assert.equal((await problems())[0].fixed, '', 'a newer version with it does');
+await send(`/api/errors/${first.id}`, two, 'DELETE');
+assert.equal((await problems()).length, 0);
+// A fault in the server is noted too, and answered plainly.
+const { prepare } = env.DB;
+const quiet = console.error;
+console.error = () => {};
+env.DB.prepare = (sql) => { if (sql.includes('FROM factory_connectors AS c')) throw new Error('D1 is down'); return prepare(sql); };
+const broke = await call('/api/connectors?q=bmw');
+assert.deepEqual([broke.status, (await broke.json()).error.startsWith('Something went wrong on our side')], [500, true]);
+env.DB.prepare = prepare;
+console.error = quiet;
+[first] = await problems();
+assert.deepEqual([first.kind, first.message, first.page], ['server', 'D1 is down', 'GET /api/connectors']);
+for (let n = 0; n < 25; n++) await send('/api/errors', undefined, 'POST', oops);
+assert.equal(await status('/api/errors', undefined, 'POST', oops), 429);
 
 // Earlier saves: the last ten, for the owner only.
 const { id: kept } = await (await call('/api/designs?name=Kept', { method: 'PUT', cookie: one, body: zip })).json();

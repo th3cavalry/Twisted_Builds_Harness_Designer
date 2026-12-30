@@ -498,6 +498,48 @@ QJsonObject joinEnds(Document *document, SelectionModel *selection, const QJsonO
     return {};
 }
 
+// Brings a placed block up to a newer version, as one undo step:
+// {"connectors": [{"id", "block": {...}, "pins": [{"id", "circuitText", "notes"}]}], "splices": [{"id", "block"}], "freeEnds": [...]}
+// `block` says where the item came from (web/blocks.js). A pin's new text also goes to the wires that had the old one.
+QJsonObject updateBlock(Document *document, const QJsonObject &change)
+{
+    HarnessModel *model = document->model();
+    constexpr auto kBlock = "block"_L1;
+    UndoBatch batch(document->undoStack(), Tr::tr("Update block"));
+    for (const QJsonValue &v : change[u"connectors"].toArray()) {
+        const Connector *there = model->find<Connector>(v[u"id"].toString());
+        if (!there)
+            continue;
+        Connector c = *there;
+        if (v[kBlock].isObject())
+            c.extra[kBlock] = v[kBlock];
+        for (const QJsonValue &p : v[u"pins"].toArray()) {
+            const auto pin = std::find_if(c.pins.begin(), c.pins.end(), [&](const Pin &x) { return x.id == p[u"id"].toString(); });
+            if (pin == c.pins.end())
+                continue;
+            pin->circuitText = p[u"circuitText"].toString(pin->circuitText);
+            pin->notes = p[u"notes"].toString(pin->notes);
+        }
+        if (auto command = updateConnector(model, c, Tr::tr("Update block")))
+            batch.push(std::move(command));
+    }
+    for (const QJsonValue &v : change[u"splices"].toArray()) {
+        if (const Splice *there = model->find<Splice>(v[u"id"].toString())) {
+            Splice s = *there;
+            s.extra[kBlock] = v[kBlock];
+            batch.push(std::make_unique<UpdateEntityCommand<Splice>>(model, s, QString()));
+        }
+    }
+    for (const QJsonValue &v : change[u"freeEnds"].toArray()) {
+        if (const FreeEnd *there = model->find<FreeEnd>(v[u"id"].toString())) {
+            FreeEnd f = *there;
+            f.extra[kBlock] = v[kBlock];
+            batch.push(std::make_unique<UpdateEntityCommand<FreeEnd>>(model, f, QString()));
+        }
+    }
+    return {};
+}
+
 // A size of 0 mm2 is one nobody knows yet, as on a harness drawn from a pin table (0 AWG is a real size).
 QString sizeText(const Gauge &gauge)
 {
@@ -1111,6 +1153,8 @@ QJsonObject edit(Document *document, SelectionModel *selection, const QJsonObjec
         document->undoStack()->redo();
     } else if (op == "makeCable"_L1) {
         return groupWires(document, selection, change);
+    } else if (op == "updateBlock"_L1) {
+        return updateBlock(document, change);
     } else if (op == "takeOut"_L1) { // from every sheet, with the wires on them
         const auto ids = [&](const QString &list) {
             QSet<QString> set;

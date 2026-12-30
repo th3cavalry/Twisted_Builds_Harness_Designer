@@ -187,6 +187,32 @@ CREATE TABLE IF NOT EXISTS blocks (
   revision INTEGER NOT NULL DEFAULT 1,
   updated INTEGER NOT NULL,
   state TEXT NOT NULL,
-  reply TEXT NOT NULL DEFAULT '' -- the moderator's, when declined
+  reply TEXT NOT NULL DEFAULT '', -- the moderator's, when declined
+  change TEXT NOT NULL DEFAULT '', -- what is new in this revision, in the author's words
+  next TEXT,                       -- a newer version of an approved block, waiting for the moderator
+  next_change TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS blocks_user ON blocks (user_id);
+-- Earlier versions of blocks, to tell what changed since the one a harness uses.
+CREATE TABLE IF NOT EXISTS block_versions (
+  block_id TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  data TEXT NOT NULL,
+  PRIMARY KEY (block_id, revision)
+);
+-- What went wrong on the site (server/errors.js). One row for each different problem, with no names, addresses or
+-- harnesses. fixed: the version it was marked fixed in; it opens again if a later one has it.
+CREATE TABLE IF NOT EXISTS errors (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,       -- page or server
+  message TEXT NOT NULL,
+  place TEXT NOT NULL,      -- the first lines of the stack
+  page TEXT NOT NULL,
+  version TEXT NOT NULL,
+  browser TEXT NOT NULL,
+  count INTEGER NOT NULL DEFAULT 1,
+  first INTEGER NOT NULL,
+  last INTEGER NOT NULL,
+  fixed TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS errors_last ON errors (last);

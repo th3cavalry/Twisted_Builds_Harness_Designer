@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Run with: node web/test.mjs
-import { BLOCK_KINDS, BUILT_IN, cutOut, joins, matches, signalOf, toInsert } from './blocks.js';
+import { BLOCK_KINDS, BUILT_IN, bring, compare, cutOut, inWords, joins, used, matches, signalOf, toInsert } from './blocks.js';
 import { KINDS, MODULES, findModules } from './modules.js';
 import { plan } from './twist.js';
 import assert from 'node:assert/strict';
@@ -255,5 +255,31 @@ assert.deepEqual(joins(asked.map((m) => [m, m.choice])), [
 // Two powertrain buses that are not joined: no telling which.
 const twoBuses = { ...swapped, splices: [...swapped.splices, { id: 'h2', label: 'PT-CAN high' }], wires: [...swapped.wires, run('w9', 'PT-CAN high', P('fuse', 0), S('h2'))] };
 assert.equal(matches(twoBuses, lamik, 'copy1').find((m) => m.port.name === 'CAN 2 high, engine ECU').choice, -1);
+// Versions: what the author changed goes into a placed copy, except where the person changed that pin.
+const v1 = { connectors: [plug('box', 'CAN high', 'CAN low', 'Reverse', 'LIN'), plug('sel', 'LIN')], splices: [{ id: 's', label: 'LIN' }], freeEnds: [], wires: [run('w5', 'LIN', P('box', 3), S('s'), 'BLU')] };
+const v2 = structuredClone(v1);
+Object.assign(v2.connectors[0].pins[0], { circuitText: 'CAN low' });
+Object.assign(v2.connectors[0].pins[1], { circuitText: 'CAN high', notes: 'was swapped' });
+Object.assign(v2.connectors[0].pins[2], { circuitText: 'Reverse light' });
+v2.connectors[0].pins.push({ id: 'box9', label: '9', circuitText: 'Wake-up' });
+v2.connectors.unshift(plug('extra', 'Fan'));
+v2.wires[0].baseColor = 'WHT';
+const differ = compare(v1, v2);
+assert.deepEqual(differ.pins.map((p) => [p.plug, p.pin, p.field, p.now]), [[0, 0, 'circuitText', 'CAN low'], [0, 1, 'circuitText', 'CAN high'], [0, 1, 'notes', 'was swapped'], [0, 2, 'circuitText', 'Reverse light']]);
+assert.deepEqual(differ.other, ['BOX has a new pin 9: Wake-up.', 'New plug EXTRA, 1 pins.', 'The wire from BOX pin 4 to LIN was BLU and is now WHT.']);
+assert.deepEqual([differ.plug, differ.splice], [[1, 2], [0]]);
+assert.equal(inWords(v1, differ)[0], 'BOX pin 1: "CAN high" is now "CAN low".');
+assert.deepEqual(inWords(v1, compare(v1, v1)), []);
+const mark = (item) => ({ id: 'B', name: 'Box', revision: 1, copy: 'c1', item });
+const mineNow = {
+  connectors: [{ ...structuredClone(v1.connectors[0]), id: 'n1', label: 'BOX-2', block: mark(0) }, { ...structuredClone(v1.connectors[1]), id: 'n2', block: mark(1) }, plug('other', 'CAN high')],
+  splices: [{ id: 'n3', label: 'LIN', block: mark(0) }], freeEnds: [], wires: [],
+};
+mineNow.connectors[0].pins[2].circuitText = 'My own name';
+assert.deepEqual(used(mineNow), [{ id: 'B', name: 'Box', revision: 1, copy: 'c1' }]);
+const brought = bring(mineNow, 'c1', v1, { id: 'B', name: 'Box', revision: 2 }, differ);
+assert.deepEqual(brought.change.connectors[0], { id: 'n1', block: { ...mark(1), revision: 2 }, pins: [{ id: 'box0', circuitText: 'CAN low' }, { id: 'box1', circuitText: 'CAN high', notes: 'was swapped' }] });
+assert.deepEqual([brought.change.connectors[1].block.item, brought.change.connectors.length, brought.change.splices], [2, 2, [{ id: 'n3', block: { ...mark(0), revision: 2 } }]]);
+assert.deepEqual(brought.kept, ['BOX-2 pin 3: you have "My own name", the block now says "Reverse light".']);
 for (const b of BUILT_IN) assert.ok(BLOCK_KINDS[b.kind] && b.pins, b.id);
 console.log('all page tests passed');

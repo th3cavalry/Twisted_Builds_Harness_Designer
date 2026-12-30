@@ -338,6 +338,30 @@ private slots:
         }
     }
 
+    void updatesBlocks()
+    {
+        Harness h = small();
+        h.connectors[0].pins[0].circuitText = u"IGN"_s; // wire w1 is named IGN
+        h.connectors[0].extra = {{u"later"_s, 1}};
+        model()->reset(h);
+        const int before = m_document->undoStack()->count();
+        const QJsonObject from{{u"id"_s, u"x"_s}, {u"revision"_s, 2}};
+        change({{u"op"_s, u"updateBlock"_s},
+                {u"connectors"_s, QJsonArray{QJsonObject{{u"id"_s, u"a"_s}, {u"block"_s, from}, {u"pins"_s, QJsonArray{QJsonObject{{u"id"_s, u"a1"_s}, {u"circuitText"_s, u"KL15"_s}}}}},
+                                             QJsonObject{{u"id"_s, u"gone"_s}}}},
+                {u"splices"_s, QJsonArray{QJsonObject{{u"id"_s, u"s1"_s}, {u"block"_s, from}}}}});
+        QCOMPARE(m_document->undoStack()->count(), before + 1);
+        const Connector &c = model()->harness().connectors[0];
+        QCOMPARE(c.pins[0].circuitText, u"KL15"_s);
+        QCOMPARE(c.extra[u"block"][u"revision"].toInt(), 2);
+        QCOMPARE(c.extra[u"later"].toInt(), 1);
+        QCOMPARE(model()->harness().wires[0].name, u"KL15"_s); // it followed the pin
+        QCOMPARE(model()->harness().splices[0].extra[u"block"][u"revision"].toInt(), 2);
+        change({{u"op"_s, u"undo"_s}});
+        QCOMPARE(model()->harness().connectors[0].pins[0].circuitText, u"IGN"_s);
+        QVERIFY(!model()->harness().connectors[0].extra.contains(u"block"));
+    }
+
     void takesOut()
     {
         model()->reset(small());

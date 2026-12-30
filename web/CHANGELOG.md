@@ -5,6 +5,13 @@
   part out and puts another in, say a 6HP for an 8HP controller, and lists what each connection point could join to. Only
   CAN wires on a bus that clearly matches are filled in; power, grounds and signals are yours to choose. Blocks are private
   until you offer them to everyone and the moderator approves them.
+- **Newer versions of blocks:** when the author corrects a block that your harness uses, the editor says so, shows what
+  changed and offers Update. It corrects the names and notes of pins that you have not changed yourself and lists the rest
+  for you to do. Authors: choose Library > Blocks > Update from what I picked.
+- **Report a problem:** a link at the bottom of every page, to report on GitHub or by email. Nothing is sent by itself,
+  and your harness is not attached.
+- **Error log:** when something goes wrong in the page or on the server, the site now notes the error, the page, the
+  site's version and the kind of browser, so we can fix what nobody reports. No names, addresses or harnesses are noted.
 - **Modules** are now blocks: aftermarket ECUs, transmission controllers, power distribution and CAN gateways with every pin
   named, from each maker's own pinout with a link to it. The first eleven are from Ecumaster, Haltech, HP Tuners, MaxxECU,
   Holley, TurboLamik, Eaton Bussmann and Autosport Labs; there is a form to ask for others.

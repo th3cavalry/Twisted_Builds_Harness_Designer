@@ -27,6 +27,7 @@ PAGE = f'''<!doctype html>
 <title>Changelog - Loomwerks</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
 <script src="load.js" data-version="dev"></script>
+<script src="report.js"></script>
 <script src="theme.js"></script>
 <link rel="stylesheet" href="site.css">
 <style>
@@ -52,6 +53,7 @@ PAGE = f'''<!doctype html>
 only to the desktop app. Newer versions: <a href="{UPSTREAM}/releases">their releases</a>.</p>
 {html(HERE.parent / 'docs' / 'original' / 'CHANGELOG.md')}
 </section>
+<p data-report></p>
 </body>
 </html>
 '''

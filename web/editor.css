@@ -200,3 +200,12 @@ dialog.ask { width: min(460px, 94vw); border-radius: 14px; border-color: var(--e
   #parts .inside { padding: 18px 16px 60px; } #parts h1 { font-size: 28px; } .cutbar { flex-direction: column; align-items: stretch; gap: 14px; } .cutlist li > button { grid-template-columns: 1fr; gap: 8px; padding: 12px 4px; } .cutlist li { grid-template-columns: 40px minmax(0, 1fr) minmax(76px, auto); } .now .ends { grid-template-columns: 1fr; gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+#report-corner { position: absolute; left: 16px; bottom: 2px; z-index: 1; font-size: 13px; }
+#block-news { position: absolute; left: 14px; bottom: 68px; z-index: 1; min-height: 36px; background: var(--sheet); border: 1px solid var(--edge); border-radius: 18px; box-shadow: var(--lift); }
+.waiting :is(#block-news, #report-corner) { display: none; }
+@media (max-width: 1500px) { #block-news { bottom: 142px; } }
+@media (max-width: 760px) {
+  #report-corner { bottom: calc(66px + env(safe-area-inset-bottom)); }
+  #problems { bottom: calc(100px + env(safe-area-inset-bottom)); }
+  #block-news { bottom: calc(146px + env(safe-area-inset-bottom)); }
+}
