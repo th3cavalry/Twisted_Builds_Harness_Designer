@@ -1,19 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A picture of a harness: its layout, with every wire in its own color. `design` is what
-// readDesign() in tbh.js gives.
-const SVG = 'http://www.w3.org/2000/svg';
-const COLORS = {
-  BLK: 'light-dark(#2b3035, #717c87)', BRN: '#7b4a24', RED: '#d62728', ORN: '#ff8c1a', YEL: '#f2d21b', GRN: '#2ca02c', BLU: '#1f5fd6', VIO: '#8e44ad', GRY: '#8c8c8c',
-  WHT: '#cfd6db', PNK: '#f48fb1', TAN: '#d2b48c', 'LT GRN': '#90ee90', 'DK GRN': '#1b5e20', 'LT BLU': '#81c3f5', 'DK BLU': 'light-dark(#0d2b6b, #3a5fb0)',
-};
-const MOST = 16; // wires drawn side by side in one bundle
+// A picture of a harness as the Layout view draws it: wire colors, braid, taped joints, connectors.
+// `design` is what readDesign() in tbh.js gives.
+import * as art from './layoutdraw.js';
 
-const make = (tag, attributes) => {
-  const node = document.createElementNS(SVG, tag);
-  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
-  return node;
-};
-const colorOf = (wire) => COLORS[wire.base?.toUpperCase()] || (/^#[0-9a-f]{6}$/i.test(wire.base) ? wire.base : COLORS.GRY);
+const MOST = 16; // wires drawn side by side in one bundle
 
 // Which wires run through each segment: the way from one end's place to the other's.
 function bundles({ wires, layout }) {
@@ -39,51 +29,136 @@ function bundles({ wires, layout }) {
   return through;
 }
 
-export function harnessPicture(design) {
-  const svg = make('svg', { class: 'picture', role: 'img', 'aria-label': 'The harness, drawn with its wire colors', preserveAspectRatio: 'xMidYMid meet' });
+const unit = ([x, y]) => {
+  const long = Math.hypot(x, y) || 1;
+  return [x / long, y / long];
+};
+
+// Bundles and the things on their ends, in drawing units. `near` pulls the parts together, so a small picture
+// shows them larger; `dressed` puts braid on every bundle, whatever the design says.
+function sceneOf(design, near, dressed) {
   const { layout, connectors, wires } = design;
-  if (!layout.segments.length || !wires.length) {
-    // Nothing laid out yet: the wires side by side, or the connectors as blocks.
-    const some = wires.slice(0, 28);
-    svg.setAttribute('viewBox', '0 0 300 170');
-    if (some.length) some.forEach((wire, i) => {
-      const y = 85 + (i - (some.length - 1) / 2) * Math.min(9, 130 / some.length);
-      const end = 85 + ((i * 7) % some.length - (some.length - 1) / 2) * Math.min(9, 130 / some.length);
-      svg.append(make('path', { d: `M30 ${y}h70c50 0 50 ${end - y} 100 ${end - y}h70`, stroke: colorOf(wire), 'stroke-width': 3, fill: 'none', 'stroke-linecap': 'round' }));
-    });
-    else connectors.slice(0, 12).forEach((c, i) => svg.append(make('rect', { x: 45 + (i % 4) * 56, y: 32 + Math.floor(i / 4) * 40, width: 42, height: 26, rx: 3, fill: '#8c99a5' })));
-    return svg;
-  }
-  const at = new Map(layout.nodes.map((n) => [n.id, n]));
-  const xs = layout.nodes.map((n) => n.x);
-  const ys = layout.nodes.map((n) => n.y);
-  const [left, top] = [Math.min(...xs), Math.min(...ys)];
-  const [width, height] = [Math.max(...xs) - left || 1, Math.max(...ys) - top || 1];
-  const size = Math.max(width, height * 1.8);
-  const lane = size / 330;
-  const pad = size * 0.06;
-  svg.setAttribute('viewBox', [left - pad, top - pad, width + 2 * pad, height + 2 * pad].join(' '));
+  if (!layout.segments.length || !wires.length) return loose(wires, connectors);
+  const at = new Map(layout.nodes.map((n) => [n.id, { ...n, at: [n.x * near, n.y * near], legs: [] }]));
   const through = bundles(design);
-  for (const s of layout.segments) {
+  const segments = layout.segments.map((s) => {
     const [a, b] = [at.get(s.a), at.get(s.b)];
-    const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    const [nx, ny] = [-(b.y - a.y) / length, (b.x - a.x) / length];
+    const mid = art.controlOf(a.at, b.at, s.bend);
     // The same order everywhere, so a color keeps its side of the bundle.
-    const list = through.get(s.id).slice().sort((p, q) => (p.base + p.id < q.base + q.id ? -1 : 1));
-    const step = Math.ceil(list.length / MOST) || 1;
-    const lanes = list.filter((_, i) => i % step === 0);
-    if (!lanes.length) lanes.push({ base: 'GRY' });
-    lanes.forEach((wire, i) => {
-      const off = (i - (lanes.length - 1) / 2) * lane;
-      svg.append(make('line', { x1: a.x + nx * off, y1: a.y + ny * off, x2: b.x + nx * off, y2: b.y + ny * off, stroke: colorOf(wire), 'stroke-width': lane * 1.08, 'stroke-linecap': 'round' }));
-    });
-  }
-  for (const node of layout.nodes) {
-    if (node.type !== 'connector') continue;
-    const side = lane * (5 + Math.min(9, Math.sqrt(node.pins) * 1.5));
-    svg.append(make('rect', { x: node.x - side / 2, y: node.y - side * 0.36, width: side, height: side * 0.72, rx: lane * 1.2, fill: 'light-dark(#20262b, #dfe5ea)' }));
-  }
-  return svg;
+    const all = through.get(s.id).slice().sort((p, q) => (p.base + p.id < q.base + q.id ? -1 : 1));
+    const step = Math.ceil(all.length / MOST) || 1;
+    const some = all.filter((_, i) => i % step === 0);
+    const width = art.widthFor(all.length);
+    a.legs.push({ d: art.directionAt(a.at, mid, b.at, 0), width });
+    b.legs.push({ d: art.directionAt(a.at, mid, b.at, 1).map((v) => -v), width });
+    const bare = (n) => (n.type === 'connector' ? 13 : n.type === 'branch' ? 0 : 9);
+    return { list: art.samples(a.at, mid, b.at, s.bend ? 32 : 12), width, wires: some.length ? some : [{ base: 'GRY' }], xray: 0, bareA: bare(a), bareB: bare(b), sleeve: s.sleeved || (dressed && all.length > 2) ? 'braid' : '' };
+  });
+  const nodes = [...at.values()].filter((n) => n.legs.length).map((n) => {
+    const sum = n.legs.reduce(([x, y], l) => [x + l.d[0], y + l.d[1]], [0, 0]);
+    return { ...n, dirs: n.legs, legs: n.legs.length, out: n.type === 'splice' ? n.legs[0].d : unit([-sum[0], -sum[1]]), width: Math.max(...n.legs.map((l) => l.width)) };
+  });
+  return { segments, nodes };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["picture.js"] = "2eb1308";
+// Nothing laid out yet: the wires in one bundle, or the connectors in a row.
+function loose(wires, connectors) {
+  const [a, b] = [[0, 0], [170, 0]];
+  const some = connectors.slice(0, 6);
+  if (!wires.length) return { segments: [], nodes: some.map((n, i) => ({ type: 'connector', at: [(i % 3) * 60, Math.floor(i / 3) * 62], out: [1, 0], pins: n.pins.length, width: 8 })) };
+  const width = art.widthFor(wires.length);
+  const pins = (n) => n?.pins.length || wires.length;
+  return {
+    segments: [{ list: art.samples(a, [85, 0], b, 12), width, wires: wires.slice(0, MOST), xray: 0, bareA: 0, bareB: 0 }],
+    nodes: [{ type: 'connector', at: a, out: [-1, 0], pins: pins(some[0]), width }, { type: 'connector', at: b, out: [1, 0], pins: pins(some[1]), width }],
+  };
+}
+
+// `lens`: every bundle is braided, and a round window shows the wires inside, where the pointer is.
+export function harnessPicture(design, { near = 0.55, lens = false } = {}) {
+  const box = document.createElement('div');
+  box.className = 'picture';
+  box.setAttribute('role', 'img');
+  const canvas = document.createElement('canvas');
+  box.append(canvas);
+  const scene = sceneOf(design, near, lens);
+  if (!scene.nodes.length) {
+    box.textContent = 'Nothing drawn yet';
+    box.classList.add('blank');
+    return box;
+  }
+  box.setAttribute('aria-label', 'The harness, drawn with its wire colors');
+  const ends = scene.nodes.map((n) => n.at);
+  const [xs, ys] = [0, 1].map((i) => ends.map((p) => p[i]));
+  const [left, right, top, bottom] = [Math.min(...xs) - 45, Math.max(...xs) + 45, Math.min(...ys) - 40, Math.max(...ys) + 40];
+  let eye = null; // where the window is, in shares of the picture
+
+  const paint = () => {
+    const [w, h, r] = [canvas.clientWidth, canvas.clientHeight, devicePixelRatio || 1];
+    if (!w || !h) return;
+    canvas.width = w * r;
+    canvas.height = h * r;
+    const ctx = canvas.getContext('2d');
+    const dark = window.theme?.isDark();
+    // Small and far away, black braid needs more light to show on a dark page.
+    const c = { ...art.palette(dark), ...(dark && { loom: ['#7b8691', '#343b42'], rim: '#59636d', tape: '#262b30', tapeLight: '#59636d' }) };
+    const z = Math.min(w / (right - left), h / (bottom - top), 2.2);
+    const all = (more) => {
+      ctx.save();
+      ctx.setTransform(r * z, 0, 0, r * z, (w / 2 - ((left + right) / 2) * z) * r, (h / 2 - ((top + bottom) / 2) * z) * r);
+      for (const g of scene.segments) art.drawBundle(ctx, { ...g, ...more }, c, z);
+      for (const n of scene.nodes) if (!more || n.type !== 'branch') art.drawNode(ctx, n, c, z);
+      ctx.restore();
+    };
+    all();
+    if (!lens || !eye) return;
+    const [x, y, size] = [eye[0] * w, eye[1] * h, Math.min(74, w * 0.13)];
+    ctx.save();
+    ctx.scale(r, r);
+    ctx.beginPath();
+    ctx.arc(x, y, size, 0, 7);
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = getComputedStyle(box).backgroundColor;
+    ctx.fillRect(x - size, y - size, 2 * size, 2 * size);
+    all({ sleeve: '' });
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(x, y, size, 0, 7);
+    ctx.strokeStyle = c.blue;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  };
+  new ResizeObserver(paint).observe(box);
+  addEventListener('themechange', paint);
+  if (lens && scene.segments.length) {
+    // Once along the harness by itself, then it follows the pointer.
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const path = scene.segments.reduce((most, g) => (g.width * g.list.at(-1).along > most.width * most.list.at(-1).along ? g : most)).list;
+    const share = (p) => {
+      const [w, h] = [canvas.clientWidth, canvas.clientHeight];
+      const z = Math.min(w / (right - left), h / (bottom - top), 2.2);
+      return [0.5 + ((p[0] - (left + right) / 2) * z) / w, 0.5 + ((p[1] - (top + bottom) / 2) * z) / h];
+    };
+    let [begun, taken] = [0, false];
+    const step = (now) => {
+      if (taken) return;
+      begun ||= now;
+      const t = still ? 1 : Math.min(1, (now - begun) / 1800);
+      eye = share(path[Math.round((1 - (1 - t) ** 3) * (path.length - 1) * 0.6)].p);
+      paint();
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+    canvas.onpointermove = (event) => {
+      taken = true;
+      const b = canvas.getBoundingClientRect();
+      eye = [(event.clientX - b.left) / b.width, (event.clientY - b.top) / b.height];
+      requestAnimationFrame(paint);
+    };
+  }
+  return box;
+}
+
+;if (globalThis.pageFiles) pageFiles.seen["picture.js"] = "282213f";

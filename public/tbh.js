@@ -106,7 +106,7 @@ export async function readDesign(bytes) {
       }),
       segments: (layout.segments || [])
         .filter((s) => ids.has(s.nodeA) && ids.has(s.nodeB))
-        .map((s) => ({ id: s.id, a: s.nodeA, b: s.nodeB, lengthMm: s.lengthMm || 0, label: s.label || '' })),
+        .map((s) => ({ id: s.id, a: s.nodeA, b: s.nodeB, lengthMm: s.lengthMm || 0, label: s.label || '', bend: s.bend ? [s.bend.x || 0, s.bend.y || 0] : null, sleeved: !!s.sleevingId })),
       accessories: (layout.accessories || []).map((a) => ({
         kind: a.kind, segment: a.segmentId, offsetMm: a.offsetMm || 0, text: a.text || '',
       })),
@@ -114,4 +114,4 @@ export async function readDesign(bytes) {
   };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["tbh.js"] = "2eb1308";
+;if (globalThis.pageFiles) pageFiles.seen["tbh.js"] = "282213f";

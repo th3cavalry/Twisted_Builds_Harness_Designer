@@ -329,4 +329,4 @@ export function boardPdf(board, layout, paper, name) {
   return `${out}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["board.js"] = "2eb1308";
+;if (globalThis.pageFiles) pageFiles.seen["board.js"] = "282213f";

@@ -85,7 +85,7 @@ if (user) {
     'Nothing here yet. Start a project, or import a wire list you already have.');
 } else {
   $('hero').hidden = false;
-  design('example.tbh').then((d) => $('hero-picture').append(harnessPicture(d))).catch(() => {});
+  design('example.tbh').then((d) => $('hero-picture').append(harnessPicture(d, { near: 0.8, lens: true }))).catch(() => {});
   $('who').append(...providers.map((p) => {
     const link = make('a', `Sign in with ${{ github: 'GitHub', google: 'Google' }[p]}`, 'button');
     link.href = `/auth/${p}`;
@@ -94,4 +94,4 @@ if (user) {
 }
 for (const list of ['factory', 'shared']) browse(list).catch(() => fill(list, [], 'The library could not be loaded. Reload the page to try again.'));
 
-;if (globalThis.pageFiles) pageFiles.seen["home.js"] = "2eb1308";
+;if (globalThis.pageFiles) pageFiles.seen["home.js"] = "282213f";
