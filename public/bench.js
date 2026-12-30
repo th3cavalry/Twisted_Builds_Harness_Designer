@@ -192,7 +192,7 @@ function draw() {
     if (!pins.length) continue;
     const box = make('details');
     box.dataset.id = c.id;
-    box.append(make('summary', `${c.label || 'Connector'}${c.partNumber ? `, ${c.partNumber}` : ''} (${narrowed ? `${pins.length} of ` : ''}${c.pins.length} pins)`));
+    box.append(make('summary', `${c.label || 'Connector'}${c.partNumber ? `, ${c.partNumber}` : ''} (${narrowed ? `${pins.length} of ` : ''}${c.pins.length} ${c.pins.length === 1 ? 'pin' : 'pins'})`));
     if (c.description) box.append(make('p', c.description));
     // Big harnesses have thousands of pins; rows are made when their connector is opened.
     const fill = () => box.querySelector('.pin') || box.append(...pins.map((p) => pinRow(c, p)));
@@ -380,4 +380,4 @@ guard(async () => {
   if (!designs.length) $('mine').textContent = 'Nothing saved online yet.';
 })();
 
-;if (globalThis.pageFiles) pageFiles.seen["bench.js"] = "282213f";
+;if (globalThis.pageFiles) pageFiles.seen["bench.js"] = "0db817a";

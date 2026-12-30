@@ -290,7 +290,7 @@ export function startSchematic(box, engine, { changed }) {
     // The name of the wire in question, by its longest level stretch.
     const w = scene.wires.find((x) => x.chosen) && all.length === 1 ? scene.wires.find((x) => x.chosen) : !act && hover?.kind === 'wires' ? scene.wires.find((x) => x.id === hover.id) : null;
     if (w && !act && !typing.open) {
-      const text = [w.name || 'Unnamed wire', w.gauge].filter(Boolean).join('  ');
+      const text = [w.name || 'Unnamed wire', /^0 mm/.test(w.gauge) ? '' : w.gauge].filter(Boolean).join('  ');
       let best = null;
       w.points.forEach((p, i, list) => {
         const q = list[i + 1];
@@ -1243,4 +1243,4 @@ export function startSchematic(box, engine, { changed }) {
   };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["schematic.js"] = "282213f";
+;if (globalThis.pageFiles) pageFiles.seen["schematic.js"] = "0db817a";

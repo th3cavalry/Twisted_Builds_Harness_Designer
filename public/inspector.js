@@ -134,9 +134,11 @@ export function startInspector(box, engine, act) {
       const sameLook = shared('baseColor')[1] && shared('stripeColor')[1];
       const [gauge, sameGauge] = shared('gauge');
       const gaugeKey = `${gauge.system} ${gauge.value}`;
+      const unknown = sameGauge && gaugeKey === 'mm2 0'; // a harness drawn from a pin table
       const known = [...GAUGES, ...METRIC];
       const size = el('select', { 'data-key': 'gauge', disabled: supplied }, sameGauge ? null : el('option', { selected: true, disabled: true }, 'Several values'),
-        known.some(([v]) => v === gaugeKey) || !sameGauge ? null : el('option', { value: gaugeKey, selected: true }, gauge.system === 'awg' ? `${gauge.value} AWG` : `${gauge.value} mm²`),
+        unknown ? el('option', { value: gaugeKey, selected: true }, 'Not known') : null,
+        known.some(([v]) => v === gaugeKey) || !sameGauge || unknown ? null : el('option', { value: gaugeKey, selected: true }, gauge.system === 'awg' ? `${gauge.value} AWG` : `${gauge.value} mm²`),
         [['AWG', GAUGES], ['Metric', METRIC]].map(([label, list]) => el('optgroup', { label }, list.map(([v, text]) => el('option', { value: v, selected: sameGauge && v === gaugeKey }, text)))));
       size.onchange = () => {
         const [system, value] = size.value.split(' ');
@@ -147,7 +149,7 @@ export function startInspector(box, engine, act) {
         el('div.result', {}, el('strong', { class: s.lengthKnown ? null : 'open' }, s.length.replace(' (override)', '')), one && first.lengthOverrideMm !== undefined ? el('span.soft', {}, ' set by hand') : null, s.lengthDetail ? el('details', {}, el('summary', {}, one && s.lengthKnown ? 'How it adds up' : 'Why'), el('p', {}, s.lengthDetail)) : null)),
         one ? section('Runs between', jump(s.endA), jump(s.endB)) : null,
         section(null, one ? row('Name', input('name', { options: () => engine.choices({ what: 'circuits' }) })) : null, one ? row('Circuit', input('circuitId')) : null, row('Size', size),
-          row('Type', select('wireTypeId', [['', 'None'], ...s.wireTypes.map((t) => [t.value, t.text])], { disabled: supplied }), one ? `${s.diameter} across${s.diameterNote ? `, ${s.diameterNote}` : ''}` : null)),
+          row('Type', select('wireTypeId', [['', 'None'], ...s.wireTypes.map((t) => [t.value, t.text])], { disabled: supplied }), one && s.diameter ? `${s.diameter} across${s.diameterNote ? `, ${s.diameterNote}` : ''}` : null)),
         data.cables.length ? section(data.cables.length === 1 ? 'Part of a cable' : 'Part of cables', data.cables.map(jump)) : one || supplied ? null : group(items),
         colors(supplied),
         section('Voltage drop', row('Current', input('loadAmps', { number: true, suffix: 'A', placeholder: 'What it carries' })),
@@ -333,4 +335,4 @@ export function startInspector(box, engine, act) {
   return { draw, data: () => data };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["inspector.js"] = "282213f";
+;if (globalThis.pageFiles) pageFiles.seen["inspector.js"] = "0db817a";

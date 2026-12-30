@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width">
 <title>Changelog - Loomwerks</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
-<script data-version="282213f">
+<script data-version="0db817a">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // For a minute after a publish the servers can mix old and new files. This notices and loads the page again.
 // web/stamp.py puts it inside each published page and marks every script with the version it belongs to.
@@ -61,6 +61,8 @@ addEventListener('load', () => {
 <p>What we changed. Please do not report problems with these to Twisted Builds LLC.</p>
 <h2>2026-12-30</h2>
 <ul>
+<li><strong>Harnesses drawn from a pin table:</strong> a wire's size can be left as Not known, and it then gets no made-up diameter or
+  voltage drop. Before anything is laid out, one line says so in place of a warning per wire and connector.</li>
 <li><strong>New home page pictures,</strong> drawn like the Layout view. Move over the big harness to see the wires inside its braid.</li>
 <li><strong>Our own Schematic view,</strong> with mouse, trackpad and touch. Connectors show each pin's wire color, wires are drawn in
   their real colors with stripes, and CAN pairs and shields look like what they are. Drag from pin to pin to run a wire,

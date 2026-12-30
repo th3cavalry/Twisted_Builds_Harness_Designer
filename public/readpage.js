@@ -588,4 +588,4 @@ export function setupReader({ api, addToDesign, isModerator }) {
   };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["readpage.js"] = "282213f";
+;if (globalThis.pageFiles) pageFiles.seen["readpage.js"] = "0db817a";

@@ -52,7 +52,7 @@ button:disabled { opacity: .4; cursor: default; }
 #tools button[aria-pressed=true] { background: var(--action); color: #fff; }
 #tools svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 #tools hr { flex: none; width: 1px; height: auto; margin: 8px 4px; border: 0; background: var(--edge); }
-#problems { position: absolute; left: 14px; bottom: 26px; min-height: 36px; background: var(--sheet); color: var(--bad); border: 1px solid var(--edge); border-radius: 18px; box-shadow: var(--lift); }
+#problems { position: absolute; left: 14px; bottom: 26px; z-index: 1; min-height: 36px; background: var(--sheet); color: var(--bad); border: 1px solid var(--edge); border-radius: 18px; box-shadow: var(--lift); }
 #problem-list { position: absolute; left: 14px; bottom: 72px; width: min(420px, calc(100% - 28px)); max-height: 50%; overflow: auto; padding: 6px; background: var(--sheet); border: 1px solid var(--edge); border-radius: 12px; box-shadow: var(--lift); z-index: 4; }
 #problem-list ul { list-style: none; margin: 0; padding: 0; }
 #problem-list button { width: 100%; justify-content: flex-start; text-align: left; background: none; font-weight: 400; line-height: 1.35; padding: 9px 10px; border-radius: 8px; }
@@ -184,6 +184,7 @@ input[role=switch]:checked { background: var(--action); } input[role=switch]:che
 .now { flex: 1; overflow: auto; display: flex; flex-direction: column; justify-content: center; gap: 14px; width: min(980px, 100%); margin: 0 auto; padding: 10px 24px; } .now p { margin: 0; font-size: 21px; } .now .color { font-size: 26px; font-weight: 500; } .now .wirebar { height: 46px; width: 100%; } .now .wirebar i { inset: 0 42px; border-radius: 9px; } .now .wirebar::before { inset: 13px 0; border-radius: 4px; } .now .length { font: 600 clamp(64px, 15vw, 148px)/1 'Barlow Semi Condensed'; letter-spacing: -.02em; } .now .length.none { font-size: 34px; color: var(--bad); letter-spacing: 0; } .now small { display: block; color: var(--quiet); font-size: 15px; } .ends { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; } .now .label { display: block; } .bench footer { display: flex; justify-content: center; gap: 10px; padding: 16px 20px max(20px, env(safe-area-inset-bottom)); } .bench footer button { min-height: 60px; min-width: 76px; font-size: 18px; border-radius: 10px; } .bench footer .main { flex: 0 1 380px; }
 dialog.ask { width: min(460px, 94vw); border-radius: 14px; border-color: var(--edge); } dialog.ask ul { margin: 0 0 18px; padding: 0; } dialog.ask li { padding: 6px 0; border: 0; } .ask .buttons { justify-content: flex-end; }
 
+@media (max-width: 1500px) { #problems { bottom: 100px; } }
 @media (max-width: 1240px) { #project { display: none; } #tabs button { padding: 0 12px; } #menus .menu summary { padding: 8px 6px; } }
 @media (max-width: 960px) and (min-width: 761px) { #tools button span { display: none; } #tools button { min-width: 44px; min-height: 42px; } }
 @media (max-width: 760px) {
