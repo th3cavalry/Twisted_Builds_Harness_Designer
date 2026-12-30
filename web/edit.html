@@ -24,6 +24,9 @@
   #preview table { border-collapse: collapse; }
   #preview :is(td, th) { border: 1px solid var(--line); padding: 3px 6px; text-align: left; }
   #found { white-space: pre-line; }
+  #next-odd { margin: 0 0 8px; text-align: left; }
+  #preview .odd { background: light-dark(#fff0c2, #4d3d08); }
+  #pinlist.dropping { outline: 3px dashed var(--blue); outline-offset: -8px; }
   dialog details { flex: 1 0 100%; }
   [hidden] { display: none !important; }
   #reader { width: min(1200px, 98vw); max-height: 96vh; }
@@ -72,7 +75,7 @@
     <section id="pins" aria-label="Pin table" hidden></section>
   </div>
   <aside id="inspector" aria-label="Properties" hidden></aside>
-  <section id="parts" aria-label="Parts and cut list" hidden></section>
+  <section id="parts" aria-label="Build" hidden></section>
   <button id="properties" aria-pressed="true" title="Show or hide the properties panel" hidden></button>
 </main>
 <p id="said" role="status"></p>
@@ -169,9 +172,9 @@
 <dialog id="pinlist">
   <h3>Import pins or a wire list</h3>
   <p>Paste a table, or choose a file: Excel, Word, CSV, text, PDF, a picture, or WireViz (.yml). It is read here in
-     your browser and not uploaded. With a Connector column you get several connectors; with To connector and To pin
+     your browser and not uploaded. Your column choices are remembered for the next table like it. With a Connector column you get several connectors; with To connector and To pin
      columns, the wires between them too.</p>
-  <p><button id="from-picture">From a scan or picture...</button></p>
+  <p><button id="from-picture">From a scan or picture...</button> <button id="blank-sheet">Get a blank sheet to fill in</button></p>
   <form id="pinlist-form" method="dialog">
     <label>Table <textarea name="text" rows="5" placeholder="1  Injector 1  RD/WS"></textarea></label>
     <label>or a file <input name="file" type="file" accept=".xlsx,.docx,.csv,.tsv,.txt,.pdf,.yml,.yaml,image/*"></label>
@@ -180,6 +183,7 @@
     <label class="one-connector">Connector name <input name="label" maxlength="100" placeholder="X60001"></label>
     <label class="one-connector">Part number (optional) <input name="partNumber" maxlength="100"></label>
     <p id="found" role="status"></p>
+    <button id="next-odd" type="button" hidden></button>
     <div id="preview"></div>
     <button value="add">Add to my design</button> <button value="" formnovalidate>Cancel</button>
   </form>

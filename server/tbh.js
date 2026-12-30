@@ -94,6 +94,7 @@ export async function readDesign(bytes) {
   return {
     connectors: benchConnectors,
     wires: allWires,
+    places,
     layout: {
       units,
       nodes: (layout.nodes || []).map((node) => {

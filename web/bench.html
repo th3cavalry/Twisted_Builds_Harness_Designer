@@ -46,6 +46,10 @@
   .circuit { border-top: 1px solid var(--line); padding: 10px 0; }
   .circuit label { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 4px 0; }
   .circuit input { width: 6rem; flex: none; }
+  .test { border-top: 1px solid var(--line); padding: 10px 0; break-inside: avoid; }
+  .test label { display: flex; gap: 10px; align-items: center; min-height: 40px; }
+  .test input { width: 24px; height: 24px; min-height: 0; flex: none; }
+  .test .good { opacity: .55; }
   .warning { border-left: 5px solid #d62728; padding-left: 8px; }
   [hidden] { display: none !important; }
   @media print {
@@ -84,6 +88,7 @@
       <button id="to-labels">Wire labels</button>
       <button id="to-fuses">Fuse check</button>
       <button id="to-board">Full-size board</button>
+      <button id="to-test">Continuity test</button>
       <button id="print">Print</button>
       <button id="csv">Pin list (CSV)</button>
     </div>
@@ -130,6 +135,16 @@
     </select></label>
     <button id="board-pdf">Save PDF</button></p>
   <p>Print at 100% or "actual size", then measure the check line at the bottom of a sheet before you build on it.</p>
+</section>
+<section id="test-view" hidden>
+  <button class="back">Back to pins</button>
+  <h2>Continuity test</h2>
+  <p>Unplug both ends and the battery first. Keep one probe on the first place and touch the other to each place listed: the meter should beep. Then touch the pins beside it, which should stay silent.</p>
+  <p>A beep shows that the ends are joined. It does not show that a crimp or splice can carry its load.</p>
+  <p id="test-count" role="status"></p>
+  <label><input id="test-left" type="checkbox"> Only what is left</label>
+  <button id="print-test">Print</button>
+  <div id="tests"></div>
 </section>
 <section id="label-view" hidden>
   <div id="setup">

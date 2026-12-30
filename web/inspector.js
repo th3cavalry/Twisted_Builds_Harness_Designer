@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The panel beside the drawing: what is selected, and its settings.
 import { plan, showPlan } from './twist.js';
+import { deep, simpleSwitch } from './start.js';
 import { editFace, faceSection, wireFaces } from './faceview.js';
 import { el, icon, dot, wireBar, COLORS, paint, colorName, suggest, lengthText, fractionText } from './kit.js';
 
@@ -119,13 +120,13 @@ export function startInspector(box, engine, act) {
           row('Units', select('units', [['in', 'Inches'], ['mm', 'Millimeters'], ['cm', 'Centimeters']])), row('Notes', input('description', { area: true }))),
         section('Wire length', row('Service loop', input('settings.serviceLoopPercent', { number: true, suffix: '%' })),
           row('Round up to', input('settings.lengthRoundingIncrementMm', { length: true, fraction: true, placeholder: 'No rounding' }))),
-        fold('Extra length at each end', [['pin', 'Pin or terminal'], ['splice', 'Splice'], ['flyingLead', 'Flying lead'], ['eyelet', 'Eyelet'], ['ringTerminal', 'Ring terminal'], ['bare', 'Bare end']]
-          .map(([k, text]) => row(text, input(`settings.stripAllowanceMm.${k}`, { length: true, placeholder: '0' })))),
-        fold('Waste and bundles', row('Wire waste', input('settings.wasteFactorWirePercent', { number: true, suffix: '%' })), row('Sleeving waste', input('settings.wasteFactorSleevingPercent', { number: true, suffix: '%' })),
+        deep(fold('Extra length at each end', [['pin', 'Pin or terminal'], ['splice', 'Splice'], ['flyingLead', 'Flying lead'], ['eyelet', 'Eyelet'], ['ringTerminal', 'Ring terminal'], ['bare', 'Bare end']]
+          .map(([k, text]) => row(text, input(`settings.stripAllowanceMm.${k}`, { length: true, placeholder: '0' })))), Object.values(h.settings?.stripAllowanceMm || {}).some(Boolean)),
+        deep(fold('Waste and bundles', row('Wire waste', input('settings.wasteFactorWirePercent', { number: true, suffix: '%' })), row('Sleeving waste', input('settings.wasteFactorSleevingPercent', { number: true, suffix: '%' })),
           row('Twist take-up', input('settings.twistTakeUpPercent', { number: true, suffix: '%' })), row('Sleeving margin', input('settings.sleevingDiameterMarginPercent', { number: true, suffix: '%' })),
-          row('Packing factor', input('settings.packingFactor', { number: true }))),
-        fold('Electrical', row('System voltage', input('settings.systemVolts', { number: true, suffix: 'V', placeholder: '12' }), 'For voltage drop: enter a wire\'s current in its panel')),
-        fold('Title block', row('Author', input('author')), row('Copyright', input('copyrightOwner', { placeholder: 'None set' })))];
+          row('Packing factor', input('settings.packingFactor', { number: true })))),
+        deep(fold('Electrical', row('System voltage', input('settings.systemVolts', { number: true, suffix: 'V', placeholder: '12' }), 'For voltage drop: enter a wire\'s current in its panel')), h.settings?.systemVolts),
+        deep(fold('Title block', row('Author', input('author')), row('Copyright', input('copyrightOwner', { placeholder: 'None set' }))))];
     },
     wire(items) {
       const s = data.summary;
@@ -154,13 +155,13 @@ export function startInspector(box, engine, act) {
           row('Type', select('wireTypeId', [['', 'None'], ...s.wireTypes.map((t) => [t.value, t.text])], { disabled: supplied }), one && s.diameter ? `${s.diameter} across${s.diameterNote ? `, ${s.diameterNote}` : ''}` : null)),
         data.cables.length ? section(data.cables.length === 1 ? 'Part of a cable' : 'Part of cables', data.cables.map(jump)) : one || supplied ? null : group(items),
         colors(supplied),
-        section('Voltage drop', row('Current', input('loadAmps', { number: true, suffix: 'A', placeholder: 'What it carries' })),
+        deep(section('Voltage drop', row('Current', input('loadAmps', { number: true, suffix: 'A', placeholder: 'What it carries' })),
           one && s.drop ? el(s.drop.waiting ? 'p.explain' : s.drop.ok ? 'p.fit.good' : 'p.fit.poor', {}, s.drop.waiting ? null : icon(s.drop.ok ? 'check' : 'warn'), s.drop.text) : null,
           one && s.drop?.better && !supplied ? el('div.picks', {}, el('button.small', { type: 'button', onclick: () => set('gauge', { system: s.drop.better.system, value: s.drop.better.value }) }, s.drop.better.text)) : null,
-          one && s.drop && !s.drop.waiting ? el('p.explain', {}, 'One way, for copper at room temperature; the ground wire loses its own share. This does not check how warm the wire gets: go by its maker\'s current rating.') : null),
+          one && s.drop && !s.drop.waiting ? el('p.explain', {}, 'One way, for copper at room temperature; the ground wire loses its own share. This does not check how warm the wire gets: go by its maker\'s current rating.') : null), items.some((w) => w.loadAmps)),
         section('Length', row('Set by hand', input('lengthOverrideMm', { length: true, placeholder: 'From the layout', disabled: supplied })),
           s.trimmable ? row('Trim to', input('trimToMm', { length: true, placeholder: 'What the route needs' })) : null),
-        section(null, toggle('factory', 'Factory wire', 'Already in the vehicle: not cut or counted')),
+        deep(section(null, toggle('factory', 'Factory wire', 'Already in the vehicle: not cut or counted')), items.some((w) => w.factory)),
         supplied ? more(`Comes with ${first.premade?.partNumber || 'a pre-made part'}: options`) : null];
     },
     connector([c]) {
@@ -185,9 +186,9 @@ export function startInspector(box, engine, act) {
           })), c.pins.length > lines.length ? el('button.more', { type: 'button', onclick: () => act.editPins(c.id) }, `All ${c.pins.length} pins`, icon('go')) : null),
         fold('Part details', row('Maker', input('manufacturer')), row('Description', input('description')), row('Gender', select('gender', { none: 'Not set', male: 'Male', female: 'Female' })), row('Pin count', pinCount),
           row('Boot', input('bootPartNumber', { options: () => engine.choices({ what: 'boots', id: c.id }) })), row('Backshell', input('backshellPartNumber')), row('Strain relief', input('strainReliefPartNumber'))),
-        fold('On the schematic', row('Pin leads', select('schematicPinSide', { both: 'Both sides', left: 'Left side', right: 'Right side' }, { empty: 'both' })), toggle('schematicReverseRows', 'Last pin at the top')),
-        section(null, row('Notes', input('notes', { area: true })), toggle('factory', 'Factory connector', 'Already in the vehicle: not built or counted')),
-        more('Pin label patterns and pins per sheet')];
+        deep(fold('On the schematic', row('Pin leads', select('schematicPinSide', { both: 'Both sides', left: 'Left side', right: 'Right side' }, { empty: 'both' })), toggle('schematicReverseRows', 'Last pin at the top')), c.schematicReverseRows),
+        section(null, row('Notes', input('notes', { area: true })), deep(toggle('factory', 'Factory connector', 'Already in the vehicle: not built or counted'), c.factory)),
+        deep(more('Pin label patterns and pins per sheet'))];
     },
     splice([s]) {
       const covering = s.covering || { kind: 'none' };
@@ -203,8 +204,8 @@ export function startInspector(box, engine, act) {
           covering.kind === 'heatShrink' ? row('Part', part, data.coveringNote) : null,
           ['tape', 'other'].includes(covering.kind) ? row('Material', input('covering.text')) : null,
           covering.kind !== 'none' ? row('Length', input('covering.lengthMm', { length: true })) : null),
-        fold('Size of the splice', row('Across', input('bodyDiameterMm', { length: true, decimals: data.units === 'in' ? 3 : 1, placeholder: 'Not set' })), row('Long', input('bodyLengthMm', { length: true, decimals: data.units === 'in' ? 3 : 1, placeholder: 'Not set' }))),
-        more('Edit connection points')];
+        deep(fold('Size of the splice', row('Across', input('bodyDiameterMm', { length: true, decimals: data.units === 'in' ? 3 : 1, placeholder: 'Not set' })), row('Long', input('bodyLengthMm', { length: true, decimals: data.units === 'in' ? 3 : 1, placeholder: 'Not set' }))), s.bodyDiameterMm || s.bodyLengthMm),
+        deep(more('Edit connection points'))];
     },
     freeEnd([f]) {
       return [head('freeEnd', f.label || FREE_ENDS[f.kind], f.label ? FREE_ENDS[f.kind] : null), points(),
@@ -218,7 +219,7 @@ export function startInspector(box, engine, act) {
           bought ? row('Jacket across', input('jacketOdMm', { length: true, placeholder: 'Not set' })) : null, toggle('twisted', 'Twisted'), c.twisted ? row('One twist', input('layLengthMm', { length: true, placeholder: 'Not set' })) : null,
           c.shieldWireId && !bought ? row('Shield part', input('shieldPartNumber')) : null),
         data.can ? section('Bus end resistors', el('p.explain', {}, 'A CAN bus needs one 120 ohm resistor at each of its two ends, often inside a module.'),
-          row('Where', select('canEnds', { '': 'Not decided', modules: 'Inside the modules', harness: 'Added in this harness' }, { empty: '' }), c.canEnds === 'harness' ? 'Add the resistors under Parts > Other items to order them' : null)) : null,
+          row('Where', select('canEnds', { '': 'Not decided', modules: 'Inside the modules', harness: 'Added in this harness' }, { empty: '' }), c.canEnds === 'harness' ? 'Add the resistors under Build > Other items to order them' : null)) : null,
         bought ? null : section('Shield', c.shieldWireId ? [jump({ kind: 'wire', id: c.shieldWireId, text: 'Shield wire' }), el('p.explain', {}, 'Its ends start bare. On the schematic, drag one to where the shield grounds and leave the other cut back.')] : el('p.explain', {}, 'Braid or foil around the wires, with a drain wire of its own.'),
           el('button.small', { type: 'button', onclick: () => engine.change({ op: 'shield', id: c.id }) }, c.shieldWireId ? 'Remove the shield' : 'Add a shield')),
         section('Wires', wireList(data.wires)), section(null, row('Notes', input('notes', { area: true }))), el('button.more', { type: 'button', onclick: () => engine.change({ op: 'ungroup', id: c.id }) }, 'Take the cable apart and keep the wires')];
@@ -235,9 +236,9 @@ export function startInspector(box, engine, act) {
         section('Sleeving', sleeving, s.fit ? el(s.fitOk ? 'p.fit.good' : 'p.fit.poor', {}, icon(s.fitOk ? 'check' : 'warn'), s.fit) : null,
           s.suggestions.length ? el('div.picks', {}, el('small', {}, 'Sizes that fit'), s.suggestions.filter((x) => x.value !== s.sleevingId).slice(0, 5).map((x) => el('button.small', { type: 'button', onclick: () => set('sleevingId', x.value) }, x.text))) : null,
           s.factoryOnly && s.sleevingId ? toggle('addOnSleeving', 'Added in this build', 'Only factory wires run here, so it is not counted otherwise') : null),
-        one && s.wires.length > 3 ? section('Concentric twist', twistNote(s.wires)) : null,
+        one && s.wires.length > 3 ? deep(section('Concentric twist', twistNote(s.wires))) : null,
         one && s.wires.length ? section('Wires inside', wireList(s.wires)) : null,
-        one ? more(s.layers ? `Extra layers of sleeving (${s.layers})` : 'Add another layer of sleeving') : null];
+        one ? deep(more(s.layers ? `Extra layers of sleeving (${s.layers})` : 'Add another layer of sleeving'), s.layers) : null];
     },
     node([n]) {
       const ref = el('select', { 'data-key': 'ref' }, el('option', { value: '' }, 'Branch point'), data.refs.map((r) => el('option', { value: r.value }, r.text)));
@@ -330,7 +331,7 @@ export function startInspector(box, engine, act) {
     const place = active?.dataset.key;
     const scroll = box.scrollTop;
     const same = next === key;
-    box.replaceChildren(...views[now.kind](now.items || []).filter(Boolean));
+    box.replaceChildren(...views[now.kind](now.items || []).filter(Boolean), simpleSwitch());
     key = next;
     box.scrollTop = same ? scroll : 0;
     if (!same && !matchMedia('(prefers-reduced-motion: reduce)').matches) box.animate([{ opacity: 0.2, transform: 'translateX(6px)' }, { opacity: 1, transform: 'none' }], { duration: 160, easing: 'ease-out' });

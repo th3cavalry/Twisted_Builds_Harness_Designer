@@ -3,6 +3,7 @@
 import { COLORS, dot, el, icon, say, lengthText } from './kit.js';
 import * as art from './schematicdraw.js';
 import { popMenu, typer } from './floating.js';
+import { startScreen } from './start.js';
 
 const { HEAD, ROW, LEAD } = art;
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -1164,7 +1165,9 @@ export function startSchematic(box, engine, { changed }) {
     const nothing = !Object.keys(data.at).length;
     empty.hidden = !nothing;
     if (nothing) empty.replaceChildren(...(data.elsewhere.length ? [el('h2', {}, 'An empty sheet'), el('p', {}, 'Add parts here, or right-click to show some from another sheet.')]
-      : [el('h2', {}, 'What connects to what'), el('p', {}, 'Add your connectors, then drag from pin to pin to wire them.'), el('div.buttons', {}, el('button.main', { type: 'button', onclick: () => put('connector', [cam.x, cam.y]) }, 'Add a connector'))]));
+      : [startScreen(() => put('connector', [cam.x, cam.y]))]));
+    empty.classList.toggle('start', nothing && !data.elsewhere.length);
+    empty.classList.toggle('start', nothing && !data.elsewhere.length);
     if (moved) {
       glides = new Map();
       const look = looks.get(data.sheet);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { readDesign } from './tbh.js';
-import { csv, labelLines, labelRows, labelsOf, pinKey, pinRows } from './benchlist.js';
+import { csv, labelLines, labelRows, labelsOf, pinKey, pinRows, testsOf } from './benchlist.js';
+import { take } from './handoff.js';
 import { showBoard } from './boardview.js';
 import { checkCircuit, circuitsOf } from './fuses.js';
 import { drawFace, faceOf, viewSide } from './faces.js';
@@ -118,7 +119,7 @@ async function open(bytes, name, source, id = '') {
   draw();
 }
 
-const VIEWS = ['view', 'label-view', 'fuse-view', 'board-view'];
+const VIEWS = ['view', 'label-view', 'fuse-view', 'board-view', 'test-view'];
 const view = (shown) => VIEWS.forEach((id) => ($(id).hidden = id !== shown));
 
 function wireLine(wire) {
@@ -387,6 +388,39 @@ $('to-fuses').onclick = () => {
   view('fuse-view');
   drawFuses();
 };
+function drawTests() {
+  const tests = testsOf(design);
+  const key = (t, end) => `test ${t.from.key} ${end.key}`;
+  const total = tests.reduce((n, t) => n + t.to.length, 0);
+  const count = () => ($('test-count').textContent = `${tests.reduce((n, t) => n + t.to.filter((e) => marks[key(t, e)]).length, 0)} of ${total} tested.`);
+  const shown = tests.filter((t) => !$('test-left').checked || t.to.some((e) => !marks[key(t, e)]));
+  $('tests').replaceChildren(...shown.map((t) => {
+    const box = make('div', '', 'test');
+    box.append(make('b', t.from.text), make('small', ` ${[t.name, t.color].filter(Boolean).join(', ')}`));
+    for (const end of t.to) {
+      const label = make('label', '', marks[key(t, end)] ? 'good' : '');
+      const tick = make('input');
+      tick.type = 'checkbox';
+      tick.checked = !!marks[key(t, end)];
+      tick.onchange = () => {
+        note(key(t, end), tick.checked ? { ok: true } : null);
+        label.className = tick.checked ? 'good' : '';
+        count();
+      };
+      label.append(tick, make('span', `to ${end.text}`));
+      box.append(label);
+    }
+    return box;
+  }));
+  if (!shown.length) $('tests').textContent = total ? 'Everything is tested.' : 'There is no wire between two ends you could reach.';
+  count();
+}
+$('to-test').onclick = () => {
+  view('test-view');
+  drawTests();
+};
+$('test-left').onchange = drawTests;
+$('print-test').onclick = () => print();
 $('fuse-filter').oninput = drawFuses;
 $('fuse-warned').onchange = drawFuses;
 $('to-board').onclick = () => {
@@ -412,6 +446,17 @@ async function load(kind, id, name) {
 
 guard(async () => {
   const query = new URLSearchParams(location.search);
+  if (query.get('now')) {
+    say('Loading...');
+    const harness = await take(Number(query.get('now')));
+    if (!harness) throw new Error('That harness is no longer here. Open it again from Build in the editor.');
+    // Notes on a harness that is also saved online go to the account.
+    const mine = await fetch('/api/designs').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    await open(harness.bytes, harness.name, `now ${harness.name}`, mine?.designs.find((d) => d.name === harness.name)?.id || '');
+    const part = { board: 'to-board', labels: 'to-labels', test: 'to-test', fuses: 'to-fuses' }[location.hash.slice(1)];
+    if (part) $(part).click();
+    return;
+  }
   for (const kind of ['designs', 'factory', 'shared'])
     if (query.get(kind)) return load(kind, query.get(kind), query.get('name') || 'Harness');
   const reply = await fetch('/api/designs').catch(() => null);

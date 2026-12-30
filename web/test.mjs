@@ -328,4 +328,50 @@ for (const b of BUILT_IN) assert.ok(BLOCK_KINDS[b.kind] && b.pins, b.id);
   assert.deepEqual(knownFaces(Array(5).fill('1')), []);
 }
 
+// Templates: every wire end exists, nothing repeats, and no size is made up.
+{
+  const { TEMPLATES } = await import('./templates.js');
+  for (const t of TEMPLATES) {
+    const d = t.make();
+    assert.deepEqual([t.id, d.tooBig], [t.id, false]);
+    const ends = new Set([...d.connectors.flatMap((c) => c.pins.map((p) => `${c.id} ${p.id}`)), ...d.splices.map((x) => x.id), ...d.freeEnds.map((x) => x.id)]);
+    for (const w of d.wires) {
+      for (const e of [w.endA, w.endB]) assert.ok(ends.has(e.type === 'pin' ? `${e.connectorId} ${e.pinId}` : e.spliceId || e.freeEndId), t.id);
+      assert.deepEqual(w.gauge, { system: 'mm2', value: 0 });
+    }
+    const used = d.wires.flatMap((w) => [w.endA, w.endB]).filter((e) => e.type === 'pin').map((e) => `${e.connectorId} ${e.pinId}`);
+    assert.equal(new Set(used).size, used.length, t.id); // one wire in each pin
+    assert.equal(used.length, d.connectors.reduce((n, c) => n + c.pins.length, 0), t.id); // and none left open
+  }
+  const eight = TEMPLATES.find((t) => t.id === 'injectors-8').make(); // 4 feeds + 8 powers + 8 signals
+  assert.deepEqual([eight.connectors.length, eight.wires.length, eight.splices.length], [9, 20, 1]);
+  assert.equal(TEMPLATES.find((t) => t.id === 'can').make().cables.length, 3);
+}
+
+// Continuity: A1 joins B1 and C1 through a splice; D1 to a stud; a lone splice end cannot be reached.
+{
+  const { testsOf } = await import('./benchlist.js');
+  const places = new Map([['pin a 1', 'A : 1'], ['pin b 1', 'B : 1'], ['pin c 1', 'C : 1'], ['pin d 1', 'D : 1'], ['free g', 'Eyelet Ground'], ['splice s', 'S1'], ['splice t', 'S2']]);
+  const run2 = (name, a, b) => ({ name, color: 'RED', ends: [a, b] });
+  const tests = testsOf({ places, wires: [run2('feed', 'pin c 1', 'splice s'), run2('feed', 'splice s', 'pin a 1'), run2('tap', 'pin b 1', 'splice s'), run2('ground', 'free g', 'pin d 1'), run2('odd', 'splice t', 'splice t')] });
+  assert.deepEqual(tests.map((t) => [t.from.text, t.to.map((e) => e.text), t.name]), [['A : 1', ['B : 1', 'C : 1'], 'feed, tap'], ['D : 1', ['Eyelet Ground'], 'ground']]);
+}
+
+// The blank sheet reads back as what its rows say, and odd rows are pointed at.
+{
+  const { BLANK_SHEET, splitRows: split, guessColumns: guess } = await import('./pinlist.js');
+  const { toHarness: whole } = await import('./wirelist.js');
+  const rows = split(BLANK_SHEET);
+  const { header, columns } = guess(rows);
+  assert.deepEqual(columns, ['connector', 'pin', 'toConnector', 'toPin', 'circuit', 'color', 'size', 'length', 'notes']);
+  const h = whole(rows, header, columns);
+  assert.deepEqual([h.connectors.length, h.wires.length, h.splices.length, h.odd.length], [2, 2, 1, 0]);
+  assert.deepEqual([h.wires[0].lengthOverrideMm, h.wires[0].gauge], [1219.2, { system: 'awg', value: 20 }]); // 48 in
+  // Row 0 is the title. Row 2 names pin 1 again, row 3 has no pin and nowhere to go, row 4 a color nobody knows.
+  const odd = whole(split('Connector,Pin,To connector,To pin,Color\nECU,1,A,1,RED\nECU,1,B,1,RED\nECU,,,,RED\nECU,4,B,2,QQQ'), 0, ['connector', 'pin', 'toConnector', 'toPin', 'color']);
+  assert.deepEqual(odd.odd.map((o) => o.at).sort(), [1, 2, 3, 4]);
+  assert.match(odd.warnings[0], /^More than one wire in: ECU pin 1\./);
+  assert.match(odd.warnings.at(-1), /2 wires|3 wires have no clear size.*Not known/);
+}
+
 console.log('all page tests passed');

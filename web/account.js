@@ -21,6 +21,7 @@ async function startAccount(app) {
   const pinForm = document.querySelector('#pinlist-form');
   const found = document.querySelector('#found');
   const preview = document.querySelector('#preview');
+  const nextOdd = document.querySelector('#next-odd');
   const kinds = {
     shared: { title: 'Shared designs', hint: 'Vehicle, engine or words', empty: 'No shared designs match.', up: 'Upvote', down: 'Downvote' },
     factory: {
@@ -352,9 +353,30 @@ async function startAccount(app) {
     let pdf = null;
     let latest = 0; // reads can finish out of order
     let whole = null; // a whole harness, when that is what the table or file holds
+    let lines = new Map(); // row of the table -> its line in the preview
+    // The rows to look at, marked in the preview with the reason.
+    function point(odd) {
+      for (const line of lines.values()) line.classList.remove('odd'), line.removeAttribute('title');
+      for (const { at, why } of odd) {
+        const line = lines.get(at);
+        if (!line) continue;
+        line.classList.add('odd');
+        line.title = [line.title, why].filter(Boolean).join('. ');
+      }
+      const marked = [...lines.values()].filter((l) => l.classList.contains('odd'));
+      nextOdd.hidden = !marked.length;
+      nextOdd.textContent = `Show the ${marked.length} marked row${marked.length === 1 ? '' : 's'}`;
+      let at = -1;
+      nextOdd.onclick = () => {
+        at = (at + 1) % marked.length;
+        marked[at].scrollIntoView({ block: 'nearest' });
+        nextOdd.textContent = `${at + 1} of ${marked.length}: ${marked[at].title}`;
+      };
+    }
     let tables = []; // the sheets of an Excel file, or the tables of a Word file
 
     function tellHarness() {
+      point(whole.odd || []);
       const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
       found.textContent = [
         `${count(whole.connectors.length, 'connector')} and ${count(whole.wires.length, 'wire')} found. Check them against your source.`,
@@ -368,13 +390,16 @@ async function startAccount(app) {
       whole = !message && table.rows.length && isWholeHarness(table.columns) ? toHarness(table.rows, table.header, table.columns) : null;
       single(!whole);
       if (whole) return tellHarness();
-      const { pins, warnings } = lists.toPins(table.rows, table.header, table.columns);
+      const { pins, warnings, odd } = lists.toPins(table.rows, table.header, table.columns);
+      point(message ? [] : odd);
       found.textContent = message || (table.rows.length
         ? [`${pins.length} pins found. Check them against your source.`, ...warnings].join('\n')
         : '');
     }
     function draw(rows, message) {
       table = { rows, ...lists.guessColumns(rows) };
+      const before = table.header >= 0 && lists.rememberedColumns(rows[table.header]);
+      if (before) table.columns = [...before];
       const grid = document.createElement('table');
       const heads = grid.insertRow();
       table.columns.forEach((field, i) => {
@@ -383,12 +408,15 @@ async function startAccount(app) {
         for (const f of lists.FIELDS) pick.add(new Option(fieldNames[f], f, false, f === field));
         pick.onchange = () => {
           table.columns[i] = pick.value;
+          if (table.header >= 0) lists.rememberColumns(rows[table.header], table.columns);
           tell();
         };
         heads.insertCell().append(pick);
       });
-      for (const cells of rows.slice(table.header + 1)) {
+      lines = new Map();
+      for (const [n, cells] of rows.slice(table.header + 1).entries()) {
         const line = grid.insertRow();
+        lines.set(table.header + 1 + n, line);
         for (const cell of cells) line.insertCell().textContent = cell;
       }
       preview.replaceChildren(...(rows.length ? [grid] : []));
@@ -416,8 +444,27 @@ async function startAccount(app) {
       sheet.hidden = true;
       read(async () => lists.splitRows(fields.text.value));
     };
-    fields.file.onchange = report(async () => {
-      const [file] = fields.file.files;
+    fields.file.onchange = report(() => readFile(fields.file.files[0]));
+    // A file dropped anywhere on the window.
+    pinDialog.ondragover = (event) => {
+      event.preventDefault();
+      pinDialog.classList.add('dropping');
+    };
+    pinDialog.ondragleave = () => pinDialog.classList.remove('dropping');
+    pinDialog.ondrop = (event) => {
+      event.preventDefault();
+      pinDialog.classList.remove('dropping');
+      report(() => readFile(event.dataTransfer.files[0]))();
+    };
+    document.querySelector('#blank-sheet').onclick = (event) => {
+      event.preventDefault();
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([lists.BLANK_SHEET], { type: 'text/csv' }));
+      link.download = 'wire list.csv';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    };
+    async function readFile(file) {
       if (!file) return;
       pages.hidden = true;
       sheet.hidden = true;
@@ -458,7 +505,7 @@ async function startAccount(app) {
         pages.firstChild.textContent = `PDF pages (of ${pdf.numPages}, e.g. 2-4) `;
         await readPages();
       } else await read(async () => lists.splitRows(new TextDecoder().decode(data)));
-    });
+    }
     fields.pages.onchange = report(readPages);
     pinForm.onsubmit = (event) => {
       if (event.submitter?.value !== 'add') return;
@@ -468,8 +515,7 @@ async function startAccount(app) {
           if (whole.tooBig) throw new Error(whole.warnings.join('\n'));
           if (!whole.connectors.length) throw new Error('No connectors found. Check what each column is.');
           const { connectors, wires, splices, freeEnds } = whole;
-          const error = app.tbhAddConnectors(JSON.stringify({ connectors, wires, splices, freeEnds }));
-          if (error) throw new Error(error);
+          addAll({ connectors, wires, splices, freeEnds });
           pinDialog.close();
           return;
         }
@@ -544,6 +590,30 @@ async function startAccount(app) {
       ]),
       saveButton,
     );
+  }
+
+  // The choices on an empty harness (start.js).
+  addEventListener('startwith', ({ detail }) => report(async () => {
+    await ready();
+    if (detail === 'import') return importPins();
+    if (detail === 'blocks') {
+      kind = 'blocks';
+      words.value = '';
+      return blocks.list();
+    }
+    if (detail === 'example') return download('example.tbh', 'Example harness');
+    const { TEMPLATES } = await import('./templates.js');
+    const template = TEMPLATES.find((t) => detail === `template ${t.id}`);
+    if (!template) return;
+    const { connectors, wires, splices, freeEnds, cables = [] } = template.make();
+    addAll({ connectors, wires, splices, freeEnds, cables });
+  })());
+  // Adds whole lists of a .tbh file. The first thing in a harness is tidied up; later ones leave what is there alone.
+  function addAll(lists2) {
+    const fresh = !Object.keys(JSON.parse(app.tbhSchematic())?.at || {}).length;
+    const error = app.tbhAddConnectors(JSON.stringify(lists2));
+    if (error) throw new Error(error);
+    if (fresh) app.tbhEdit(JSON.stringify({ op: 'schematic.tidy' }));
   }
 
   if (new URLSearchParams(location.search).get('signin') === 'failed') alert('Sign-in did not work. Please try again.');
