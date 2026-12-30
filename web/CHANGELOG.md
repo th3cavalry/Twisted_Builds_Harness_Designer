@@ -1,7 +1,8 @@
 ## 2026-12-30
 
 - **Terms, copyright and privacy:** one page in plain words, linked at the bottom of every page. It says what you can share,
-  how to report a copyright problem or answer a notice, and what the site keeps and for how long.
+  how to report a copyright problem or answer a notice, and what the site keeps and for how long. Information here is for
+  reference: check every pin, wire and fuse against your vehicle.
 - **Sharing is for facts.** Pin numbers, colors and what a wire does are facts, wherever you looked them up. When you share,
   you confirm that it holds no copied pages, drawings or paragraphs, and the site asks about notes as long as a paragraph.
 - **Pictures are never kept.** The choice to let us keep a picture of a pin table to improve the reader is gone. A picture
