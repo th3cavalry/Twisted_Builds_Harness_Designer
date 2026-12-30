@@ -35,6 +35,11 @@ fontTools for the drawing area.
 After copying the files to the published folder run `python3 web/stamp.py FOLDER VERSION`: web/load.js then reloads a
 page that got a mix of old and new files, which happens for a minute after each publish.
 
+## project2.build
+web/project2.html is the front page of the whole domain. The same Worker serves both addresses: server/worker.js shows
+that page at project2.build and sends every other page there back to it. Static files are handed out before the Worker
+runs, so wrangler.jsonc on `loomwerks-site` lists the pages under `run_worker_first`; add new pages to that list.
+
 ## Our own screens
 The Layout view is the page's too: web/layout.js (camera, pointer, touch, keys, typing) and web/layoutdraw.js (how things
 look). It reads tbhLayout() and sends changes whose op starts with "layout." to src/app/ui/WebLayout.cpp, tested by
