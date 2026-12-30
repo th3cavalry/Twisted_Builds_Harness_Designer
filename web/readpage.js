@@ -397,8 +397,6 @@ export function setupReader({ api, addToDesign, isModerator }) {
     work.rows = rows.map((row) => ({ ...row, doubt: [...new Set([...(row.doubt || []), ...doubts(row, rows)])] }));
     keep();
     $('bad').hidden = work.by !== 'site';
-    $('share-correction').hidden = work.by !== 'site';
-    $('agree').checked = false; // asked each time
     step('check');
     drawRows();
   }
@@ -519,7 +517,6 @@ export function setupReader({ api, addToDesign, isModerator }) {
 
   $('bad').onclick = guard(async () => {
     if (!confirm('Throw this reading away?')) return;
-    if ($('agree').checked) await share(null);
     const { refunded } = await (await api(`/api/ai/pages/${work.id}/bad`, { method: 'POST' })).json();
     forget();
     work = null;
@@ -527,31 +524,22 @@ export function setupReader({ api, addToDesign, isModerator }) {
     await loadStatus();
     say(refunded ? 'Thrown away. It does not count toward your pages.' : 'Thrown away.');
   });
-  async function share(rows) {
-    if (!work.image) return;
-    const form = new FormData();
-    form.append('image', work.image, 'page.jpg');
-    if (rows) form.append('rows', JSON.stringify(rows));
-    await api(`/api/ai/pages/${work.id}/keep`, { method: 'POST', body: form });
-  }
-
   $('use-pins').onclick = guard(async () => {
     const rows = work.rows.filter((row) => row.pin);
     if (!rows.length) throw new Error('Every pin needs its number.');
     if (rows.length < work.rows.length && !confirm(`${work.rows.length - rows.length} rows have no pin number and will be left out. Go on?`)) return;
     if (left()) throw new Error(`${left()} marked values still need a look: fix them, or press the mark if they are right.`);
     addToDesign({
-      label: $('read-label').value.trim() || 'J1', partNumber: $('read-part').value.trim(),
+      label: $('read-label').value.trim() || 'J1', factoryCode: $('read-code').value.trim(), partNumber: $('read-part').value.trim(),
       // Travels with the connector, so whoever gets it later knows where the pins are from.
       description: 'Pins read from a picture by AI and checked by hand. Not tested on a car.',
       pins: rows.map((row) => ({ ...row, label: row.pin })),
     });
-    if (work.by === 'site' && $('agree').checked) await share(rows).catch(() => {}); // a favor; never in the way
     forget();
     work = null;
     source = null;
     // A browser says nothing when the same file is chosen again, so the choice is cleared.
-    for (const id of ['picture-file', 'answer', 'read-label', 'read-part']) $(id).value = '';
+    for (const id of ['picture-file', 'answer', 'read-label', 'read-code', 'read-part']) $(id).value = '';
     $('picture-page').hidden = true;
     $('picture-page-number').value = 1;
     dialog.close();

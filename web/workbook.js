@@ -116,8 +116,8 @@ export function sheetsOf({ connectors, wires, splices, freeEnds }, parts, units 
   const all = (c, p, field) => (onPin.get(`${c.id} ${p.id}`) || []).map((w) => w[field]).filter(Boolean).join('; ');
   return [
     { name: 'Wire list', rows: [['Connector', 'Pin', 'To connector', 'To pin', 'Signal', 'Color', 'Size', `Length (${unit})`, 'Notes'], ...list, ...open] },
-    { name: 'Pins', rows: [['Connector', 'Part number', 'Pin', 'Signal', 'Color', 'Size', 'Goes to', 'Terminal', 'Seal', 'Notes'],
-      ...connectors.flatMap((c) => c.pins.map((p) => [names.get(c.id), c.partNumber || '', p.label, p.circuitText || '', all(c, p, 'color'), all(c, p, 'size'), all(c, p, 'to'), p.terminalPartNumber || '', p.sealPartNumber || '', p.notes || '']))] },
+    { name: 'Pins', rows: [['Connector', 'Factory code', 'Part number', 'Pin', 'Signal', 'Color', 'Size', 'Goes to', 'Terminal', 'Seal', 'Notes'],
+      ...connectors.flatMap((c) => c.pins.map((p) => [names.get(c.id), c.factoryCode || '', c.partNumber || '', p.label, p.circuitText || '', all(c, p, 'color'), all(c, p, 'size'), all(c, p, 'to'), p.terminalPartNumber || '', p.sealPartNumber || '', p.notes || '']))] },
     { name: 'Cut list', rows: [['Circuit', 'Name', 'From', 'To', 'Color', 'Size', 'Type', `Cut length (${unit})`, 'Cable', 'Cut'],
       ...parts.cut.map((c) => [c.circuit, c.name, c.endA, c.endB, [c.base, c.stripe].filter(Boolean).join('/'), c.gauge, c.type, long(c.mm), c.cable, c.done ? 'yes' : ''])] },
     { name: 'Parts', rows: [['Kind', 'Part number', 'Description', 'Quantity', 'Used at'],

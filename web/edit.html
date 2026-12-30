@@ -43,6 +43,7 @@
   #reading td.doubt { background: light-dark(#ffd54f, #6b5200); white-space: nowrap; }
   #reading td.doubt input { width: calc(100% - 2.2rem); }
   dialog label :is(input[type=radio], input[type=checkbox]) { display: inline; width: auto; }
+  dialog label.agree { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0; } dialog label.agree input { flex: none; margin-top: 4px; }
   #share, #submit, #save-block { width: min(480px, 94vw); }
   #join-list label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 10px; align-items: center; padding: 6px 0; margin: 0; border-top: 1px solid var(--line); }
   #join-list select { margin: 0; }
@@ -129,7 +130,7 @@
 <dialog id="share">
   <h3>Share publicly</h3>
   <p>Anyone can download the whole file, including any names and notes in it, and your display name
-     is shown. Share your own work, not scans of factory manuals. Later online saves under this name
+     is shown. Later online saves under this name
      update the public copy.</p>
   <form id="details" method="dialog">
     <label>Vehicle <input name="vehicle" maxlength="80"></label>
@@ -142,6 +143,8 @@
         <option value="verified">Verified and running</option>
       </select></label>
     <label>Description <textarea name="description" rows="4" maxlength="1000"></textarea></label>
+    <label class="agree"><input type="checkbox" name="facts" value="yes" required> <span>This is facts I looked up or measured, or my own work. It has no copied
+      pages, drawings or paragraphs from a manual. (<a href="terms.html" target="_blank">Terms</a>)</span></label>
     <button value="send">Share</button> <button value="" formnovalidate>Cancel</button>
   </form>
 </dialog>
@@ -149,8 +152,8 @@
   <h3>Submit as a factory harness</h3>
   <p>For harnesses drawn as the factory built them. The moderator reviews a copy; once approved, anyone
      can fork it, with credit to you. Later saves do not change it until you submit again. An approved
-     template stays listed if you delete the design; use Remove from list to withdraw it. Enter pin
-     information yourself; do not include scans of factory manuals.</p>
+     template stays listed if you delete the design; use Remove from list to withdraw it. Pin
+     numbers, colors and what a wire does are facts, so use the manual you have as your source and put them in your own words.</p>
   <form id="factory-details" method="dialog">
     <label>Make <input name="make" maxlength="60" required placeholder="BMW"></label>
     <label>Model <input name="model" maxlength="60" placeholder="X5"></label>
@@ -166,6 +169,8 @@
       </select></label>
     <label>Description: which harness, connector numbers, where the information came from
       <textarea name="description" rows="4" maxlength="1000"></textarea></label>
+    <label class="agree"><input type="checkbox" name="facts" value="yes" required> <span>This is facts I looked up or measured, or my own work. It has no copied
+      pages, drawings or paragraphs from a manual. (<a href="terms.html" target="_blank">Terms</a>)</span></label>
     <button value="send">Submit</button> <button value="" formnovalidate>Cancel</button>
   </form>
 </dialog>
@@ -180,7 +185,8 @@
     <label>or a file <input name="file" type="file" accept=".xlsx,.docx,.csv,.tsv,.txt,.pdf,.yml,.yaml,image/*"></label>
     <label id="sheets" hidden>Sheet or table <select name="sheet"></select></label>
     <label id="pages" hidden>PDF pages <input name="pages" value="1"></label>
-    <label class="one-connector">Connector name <input name="label" maxlength="100" placeholder="X60001"></label>
+    <label class="one-connector">Connector name <input name="label" maxlength="100" placeholder="DDE plug 1"></label>
+    <label class="one-connector">Factory code (optional) <input name="factoryCode" maxlength="60" placeholder="X60001"></label>
     <label class="one-connector">Part number (optional) <input name="partNumber" maxlength="100"></label>
     <p id="found" role="status"></p>
     <button id="next-odd" type="button" hidden></button>
@@ -215,8 +221,9 @@
           </fieldset>
           <div id="ai-site" hidden>
             <p id="site-status"></p>
-            <p>The picture is sent to this site and read on its operator's own machine. It is deleted from the site
-               once it is read.</p>
+            <p>The picture is sent to this site and read on its operator's own machine. It is erased from the site
+               once it is read, or after three days if nothing reads it. Only the pins stay, for a week. You check them
+               against your own copy.</p>
             <div id="bot-check"></div>
             <button id="read-site">Read it</button>
           </div>
@@ -260,10 +267,9 @@
           <button id="shift-up">Move up a row</button> <button id="shift-down">Move down a row</button>
           <label>Swap with <select id="swap-with"></select></label> <button id="swap">Swap</button>
         </details>
-        <label>Connector name <input id="read-label" maxlength="100" placeholder="X60001"></label>
+        <label>Connector name <input id="read-label" maxlength="100" placeholder="DDE plug 1"></label>
+        <label>Factory code (optional) <input id="read-code" maxlength="60" placeholder="X60001"></label>
         <label>Part number (optional) <input id="read-part" maxlength="100"></label>
-        <label id="share-correction"><input id="agree" type="checkbox"> Let the moderator keep this picture and my
-          corrections, to test and improve the reader. They are not published, and go when I delete my account.</label>
         <p><button id="use-pins">Add to my design</button> <button id="bad">Bad reading, throw it away</button></p>
       </div>
     </div>

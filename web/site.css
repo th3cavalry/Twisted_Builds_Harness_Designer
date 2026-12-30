@@ -83,6 +83,8 @@ section.shelf { margin-top: 38px; }
 .empty { background: var(--sheet); border-radius: 6px; padding: 24px; margin: 0; color: var(--quiet); }
 .credit { margin-top: 56px; color: var(--quiet); font-size: 15px; max-width: 75ch; }
 @media (max-width: 640px) { .bar nav { display: none; } .bar > :last-child { margin-left: auto; } .hero .words { padding: 6px 20px 24px; } .hero .picture { height: 34vh; } #blocks header { flex-wrap: wrap; } #blocks h2 { flex-basis: 100%; } #blocks input { width: auto; flex: 1; min-width: 0; } }
+.credit.legal { margin-top: 12px; }
+.terms-link { margin-left: 16px; color: var(--blue); }
 .report-link { min-height: 0; padding: 2px 0; background: none; border: 0; color: var(--blue); font: inherit; text-decoration: underline; cursor: pointer; }
 dialog.report { box-sizing: border-box; width: min(520px, 94vw); max-height: 90vh; }
 .report textarea { box-sizing: border-box; width: 100%; }

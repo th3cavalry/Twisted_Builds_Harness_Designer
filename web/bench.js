@@ -215,7 +215,7 @@ function draw() {
     if (which === 'wired' && !p.wires.length) return false;
     if (which === 'open' && (mark.done || !(p.wires.length || p.circuit))) return false;
     if (['keep', 'extend', 'remove'].includes(which) && mark.plan !== which) return false;
-    const all = [c.label, c.partNumber, p.label, p.circuit, p.notes, ...p.wires.flatMap((w) => [w.name, w.circuitId, w.color, w.size, w.to])].join(' ').toLowerCase();
+    const all = [c.label, c.factoryCode, c.partNumber, p.label, p.circuit, p.notes, ...p.wires.flatMap((w) => [w.name, w.circuitId, w.color, w.size, w.to])].join(' ').toLowerCase();
     return words.every((word) => all.includes(word));
   };
   const narrowed = words.length > 0 || which !== 'all';
@@ -226,7 +226,7 @@ function draw() {
     if (!pins.length) continue;
     const box = make('details');
     box.dataset.id = c.id;
-    box.append(make('summary', `${c.label || 'Connector'}${c.partNumber ? `, ${c.partNumber}` : ''} (${narrowed ? `${pins.length} of ` : ''}${c.pins.length} ${c.pins.length === 1 ? 'pin' : 'pins'})`));
+    box.append(make('summary', `${[c.label || 'Connector', c.factoryCode, c.partNumber].filter(Boolean).join(', ')} (${narrowed ? `${pins.length} of ` : ''}${c.pins.length} ${c.pins.length === 1 ? 'pin' : 'pins'})`));
     if (c.description) box.append(make('p', c.description));
     // Big harnesses have thousands of pins; rows are made when their connector is opened.
     const fill = () => {

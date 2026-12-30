@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The moderator's controls for the built-in reader.
 const $ = (id) => document.getElementById(id);
-const FIELDS = ['pin', 'circuit', 'color', 'size', 'notes'];
 const make = (tag, text = '') => {
   const node = document.createElement(tag);
   node.textContent = text;
@@ -35,24 +34,6 @@ const ago = (time) => {
   return !time ? 'never seen' : s < 300 ? 'working' : s < 7200 ? `last seen ${Math.round(s / 60)} minutes ago` : `last seen ${new Date(time * 1000).toLocaleString()}`;
 };
 
-function reading(sample) {
-  const table = make('table');
-  const before = new Map(sample.reading.map((row) => [row.pin, row]));
-  for (const row of sample.corrected || sample.reading) {
-    const line = table.insertRow();
-    for (const f of FIELDS) {
-      const cell = line.insertCell();
-      cell.textContent = row[f];
-      const was = before.get(row.pin)?.[f];
-      if (sample.corrected && was !== row[f]) {
-        cell.className = 'fixed';
-        cell.title = `The reader said: ${was ?? 'nothing'}`;
-      }
-    }
-  }
-  return table;
-}
-
 async function show() {
   const state = await call('');
   $('all').hidden = false;
@@ -82,27 +63,6 @@ async function show() {
     ...state.blocked.map((b) => item(`${b.name} (${b.who}): blocked`, block(b.who, false))),
   );
   if (!$('people').children.length) $('people').textContent = 'Nobody.';
-  $('samples').replaceChildren(...state.samples.map((s) => {
-    const more = make('details');
-    more.append(make('summary', 'Picture and pins'));
-    more.ontoggle = () => {
-      if (!more.open || more.querySelector('img')) return;
-      const image = make('img');
-      image.src = `/api/ai/moderator/samples/${s.id}/image`;
-      image.alt = 'The page';
-      more.append(image, reading(s));
-    };
-    const kind = !s.corrected ? 'reported as a bad reading' : s.approved ? 'approved' : 'waiting for your check';
-    return item(
-      `${s.name}, ${new Date(s.created * 1000).toLocaleDateString()}, ${s.model || 'unknown model'}, prompt ${s.prompt}: ${kind}`,
-      ...(s.corrected ? [button(s.approved ? 'Take back approval' : 'Approve', () => call(`/samples/${s.id}`, 'PUT', { approved: !s.approved }))] : []),
-      button('Delete', async () => {
-        if (confirm('Delete this page?')) await call(`/samples/${s.id}`, 'DELETE');
-      }),
-      more,
-    );
-  }));
-  if (!state.samples.length) $('samples').textContent = 'None yet.';
 }
 
 $('refresh').onclick = guard(show);

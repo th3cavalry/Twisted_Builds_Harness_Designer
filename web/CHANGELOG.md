@@ -1,5 +1,13 @@
 ## 2026-12-30
 
+- **Terms, copyright and privacy:** one page in plain words, linked at the bottom of every page. It says what you can share,
+  how to report a copyright problem or answer a notice, and what the site keeps and for how long.
+- **Sharing is for facts.** Pin numbers, colors and what a wire does are facts, wherever you looked them up. When you share,
+  you confirm that it holds no copied pages, drawings or paragraphs, and the site asks about notes as long as a paragraph.
+- **Pictures are never kept.** The choice to let us keep a picture of a pin table to improve the reader is gone. A picture
+  sent to the built-in reader is erased once it is read.
+- **Factory code:** a connector can have the car maker's own code, such as X20008, beside the name you give it. It shows on
+  the drawing, the Bench view and in Excel, and Find a connector looks for it.
 - **Say what each wire is for.** Pick a wire and type its function, or choose one: Injector 1, Ignition coil 1, TPS, IAC,
   CAN high and many more. Its pins get the name too. Pick several wires and type Injector 1, and they count up in the order
   of their pins. Enter on a picked wire does the same on the drawing.

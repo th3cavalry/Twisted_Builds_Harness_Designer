@@ -140,22 +140,12 @@ await moderator('settings', 'PUT', { line: 25, open: false });
 assert.match((await get('/api/ai', bob)).refusal, /switched off/);
 await moderator('settings', 'PUT', { open: true });
 
-// Keeping corrections: only what was sent for it, only one's own, and reviewed before use.
-const form = (rows) => {
-  const f = new FormData();
-  f.append('image', new Blob([jpeg]), 'page.jpg');
-  if (rows) f.append('rows', JSON.stringify(rows));
-  return f;
-};
-assert.equal((await call(`/api/ai/pages/${bobs}/keep`, { method: 'POST', cookie: back, body: form([{ pin: '1' }]) })).status, 404);
-assert.equal((await call(`/api/ai/pages/${bobs}/keep`, { method: 'POST', cookie: bob, body: form([{ pin: '1', circuit: 'Fixed', doubt: ['pin'] }]) })).status, 200);
-const samples = async () => (await (await machine('samples')).json()).samples;
-assert.equal((await samples()).length, 0);
-await moderator(`samples/${bobs}`, 'PUT', { approved: true });
-assert.deepEqual((await samples())[0].corrected, [{ pin: '1', circuit: 'Fixed', color: '', size: '', notes: '' }]);
-assert.equal((await machine(`samples/${bobs}`)).headers.get('content-type'), 'image/jpeg');
+// The picture is gone once it is read, and there is no way to keep one.
+assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM ai_jobs WHERE state IN ('done', 'failed') AND image IS NOT NULL").get().n, 0);
+assert.equal((await call(`/api/ai/pages/${bobs}/keep`, { method: 'POST', cookie: bob, body: '{}' })).status, 404);
+assert.equal((await machine('samples')).status, 404);
 await call('/api/account', { method: 'DELETE', cookie: bob });
-assert.equal((await samples()).length, 0, 'gone with the account');
+assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM ai_jobs WHERE id = ?").get(bobs).n, 0, 'gone with the account');
 
 // A cancelled key stops working.
 await moderator(`readers/${(await get('/api/ai/moderator', admin)).readers[0].id}`, 'DELETE');

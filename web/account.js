@@ -40,9 +40,22 @@ async function startAccount(app) {
     const reply = await fetch(path, options);
     if (!reply.ok) {
       const body = await reply.json().catch(() => ({}));
-      throw new Error(body.error || `The server answered ${reply.status}.`);
+      throw Object.assign(new Error(body.error || `The server answered ${reply.status}.`), { long: body.long, more: body.more });
     }
     return reply;
+  }
+  // Sends something others will see. The server names texts that are as long as a paragraph; the person says whose they are.
+  async function publish(path, method, body) {
+    const send = (more) => api(path, { method, body: JSON.stringify({ ...body, ...more }) });
+    try {
+      return await send();
+    } catch (e) {
+      if (!e.long) throw e;
+      const list = [...e.long, ...(e.more ? [`and ${e.more} more`] : [])].join('\n');
+      if (!confirm(`${e.message}\n\n${list}\n\nDid you write these yourself? Press OK only if you did. Otherwise cancel, and shorten them to the facts.`))
+        throw new Error('Nothing was shared.');
+      return send({ own: 'yes' });
+    }
   }
   const report = (action) => () => action().catch((e) => alert(e.message));
   function button(text, action) {
@@ -105,22 +118,22 @@ async function startAccount(app) {
   // Fills in `form`, shows its dialog and sends the answers if the person goes ahead.
   function ask(box, form, values, send) {
     form.reset();
-    for (const field of form.elements) if (field.name) field.value = values[field.name] || '';
+    for (const field of form.elements) if (field.name && field.type !== 'checkbox') field.value = values[field.name] || '';
     box.returnValue = '';
     box.onclose = report(async () => {
       if (box.returnValue !== 'send') return;
-      await send(JSON.stringify(Object.fromEntries(new FormData(form))));
+      await send(Object.fromEntries(new FormData(form)));
       await showDesigns();
     });
     box.showModal();
   }
 
   const askToShare = (design) =>
-    ask(sharing, details, design, (body) => api(`/api/designs/${design.id}/share`, { method: 'PUT', body }));
+    ask(sharing, details, design, (body) => publish(`/api/designs/${design.id}/share`, 'PUT', body));
 
   const askToSubmit = (design, before) =>
     ask(submitting, factoryDetails, before || {}, async (body) => {
-      await api(`/api/designs/${design.id}/factory`, { method: 'POST', body });
+      await publish(`/api/designs/${design.id}/factory`, 'POST', body);
       alert('Sent. It is listed under Factory harnesses once the moderator approves it.');
     });
 
@@ -149,6 +162,7 @@ async function startAccount(app) {
     const rows = designs.map((d) => {
       const factory = d.factory && JSON.parse(d.factory);
       const lines = [`${d.name} (${d.shared ? 'public' : 'private'}, ${new Date(d.updated * 1000).toLocaleDateString()})`];
+      if (design.takedown) lines.push(`Taken down after a copyright notice: ${design.takedown}. See the Terms page if that is wrong.`);
       if (factory) lines.push(states[factory.state] + (factory.note ? `. Moderator: ${factory.note}` : ''));
       return row(
         lines.join('\n'),
@@ -204,6 +218,8 @@ async function startAccount(app) {
       })();
     };
   }
+
+  const takedownReason = (name) => prompt(`Take down "${name}" and count it against its author? Use this for a copyright notice that holds up. Who sent it, and about what? The author sees this.`)?.trim();
 
   async function showLibrary() {
     const { designs } = await (await api(`/api/${kind}?q=${encodeURIComponent(words.value)}`)).json();
@@ -278,6 +294,13 @@ async function startAccount(app) {
       }
       if (admin || (d.mine && kind === 'factory'))
         actions.push(act('Remove from list', 'remove', `Remove "${d.name}" from ${labels.title}?`));
+      if (admin && !d.mine)
+        actions.push(button('Take down: copyright', async () => {
+          const copyright = takedownReason(d.name);
+          if (!copyright) return;
+          await post(`${path}/remove`, { copyright });
+          await showLibrary();
+        }));
       return row(lines.filter(Boolean).join('\n'), ...actions);
     });
     words.placeholder = labels.hint;
@@ -297,7 +320,7 @@ async function startAccount(app) {
       : { connectors: [] };
     const rows = connectors.map((c) => {
       const lines = [
-        [c.label, c.part_number, c.manufacturer].filter(Boolean).join(', '),
+        [c.label, c.code, c.part_number, c.manufacturer].filter(Boolean).join(', '),
         c.description,
         [c.vehicle, c.engine].filter(Boolean).join(', '),
         `From "${c.harness}" by ${c.author}. ${checked[c.status]} (author's word)`,
@@ -307,7 +330,7 @@ async function startAccount(app) {
         button('Add to my design', async () => {
           dialog.close();
           addToDesign({
-            label: c.label || 'J1', partNumber: c.part_number, manufacturer: c.manufacturer,
+            label: c.label || 'J1', factoryCode: c.code, partNumber: c.part_number, manufacturer: c.manufacturer,
             description: c.description, gender: c.gender, pins: c.pins,
           });
         }),
@@ -330,7 +353,7 @@ async function startAccount(app) {
   }
 
   const { setupBlocks } = await import('./blocksview.js');
-  const blocks = setupBlocks({ api, app, ready, row, button, show, words, dialog, report, signedIn: () => signedIn, isModerator: () => admin,
+  const blocks = setupBlocks({ api, publish, takedownReason, app, ready, row, button, show, words, dialog, report, signedIn: () => signedIn, isModerator: () => admin,
     searching: () => (kind = 'blocks') });
 
   const showList = () => ({ connectors: showConnectors, blocks: blocks.list }[kind] || showLibrary)();
@@ -522,7 +545,7 @@ async function startAccount(app) {
         const { pins } = lists.toPins(table.rows, table.header, table.columns);
         if (!pins.length) throw new Error('No pins found. Mark one column as Pin.');
         if (pins.length > lists.MAX_PINS) throw new Error(`A connector can have at most ${lists.MAX_PINS} pins.`);
-        addToDesign({ label: fields.label.value.trim() || 'J1', partNumber: fields.partNumber.value.trim(), pins });
+        addToDesign({ label: fields.label.value.trim() || 'J1', factoryCode: fields.factoryCode.value.trim(), partNumber: fields.partNumber.value.trim(), pins });
         pinDialog.close();
       })();
     };
@@ -577,7 +600,7 @@ async function startAccount(app) {
       add,
       menu(`Library${waiting ? ` (${waiting})` : ''}`, [button('My projects', showDesigns), ...browse]),
       menu(problems ? `${user.name} (${problems})` : user.name, [
-        ...(admin ? [button(`Errors on the site${problems ? ` (${problems})` : ''}`, async () => window.open('errors.html', '_blank', 'noopener'))] : []),
+        ...(admin ? [button(`Errors and notices${problems ? ` (${problems})` : ''}`, async () => window.open('errors.html', '_blank', 'noopener'))] : []),
         button('Sign out', async () => {
           await api('/api/logout', { method: 'POST' });
           await refresh();

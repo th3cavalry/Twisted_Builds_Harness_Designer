@@ -92,6 +92,7 @@ CREATE TABLE IF NOT EXISTS factory_connectors (
   manufacturer TEXT NOT NULL,
   description TEXT NOT NULL,
   gender TEXT NOT NULL,
+  code TEXT NOT NULL DEFAULT '', -- what the maker's own diagrams call it, such as X20008
   pins TEXT NOT NULL, -- JSON: [{label, circuit, wires, notes}]
   PRIMARY KEY (factory_id, position)
 );
@@ -158,19 +159,18 @@ CREATE TABLE IF NOT EXISTS ai_usage (
 );
 CREATE INDEX IF NOT EXISTS ai_usage_who ON ai_usage (who, at);
 CREATE TABLE IF NOT EXISTS ai_blocked (who TEXT PRIMARY KEY, name TEXT NOT NULL);
--- Pages people agreed to keep, with their corrections, for testing models and prompts.
-CREATE TABLE IF NOT EXISTS ai_samples (
-  id TEXT PRIMARY KEY,        -- the job's id
-  user_id TEXT NOT NULL,
-  image BLOB NOT NULL,
-  type TEXT NOT NULL,
-  reading TEXT NOT NULL,
-  corrected TEXT,             -- null: reported as a bad reading
-  model TEXT,
-  prompt INTEGER,
-  created INTEGER NOT NULL,
-  approved INTEGER NOT NULL DEFAULT 0
+-- What was taken down after a copyright notice (server/notices.js). who: provider and account id, so that it stays with
+-- the person. item: the design or block.
+CREATE TABLE IF NOT EXISTS takedowns (
+  id TEXT PRIMARY KEY,
+  who TEXT NOT NULL,
+  person TEXT NOT NULL,       -- their display name at the time
+  item TEXT NOT NULL,
+  name TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  created INTEGER NOT NULL
 );
+CREATE INDEX IF NOT EXISTS takedowns_who ON takedowns (who);
 -- Reusable parts of harnesses: an engine, a gearbox, a power box. state: private, pending, approved or declined.
 CREATE TABLE IF NOT EXISTS blocks (
   id TEXT PRIMARY KEY,

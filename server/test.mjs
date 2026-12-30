@@ -103,7 +103,8 @@ assert.equal((await (await call('/api/designs', { cookie: one })).json()).design
 // Sharing: private until published, then readable by anyone and copyable with credit.
 const send = (path, cookie, method, body) => call(path, { method, cookie, body: body && JSON.stringify(body) });
 const found = async (q, cookie) => (await (await call(`/api/shared?q=${encodeURIComponent(q)}`, { cookie })).json()).designs;
-const details = { vehicle: 'Tacoma', engine: 'M57', description: '100% mine', status: 'untested' };
+const details = { vehicle: 'Tacoma', engine: 'M57', description: '100% mine', status: 'untested', facts: 'yes' };
+assert.equal((await send(`/api/designs/${id}/share`, one, 'PUT', { ...details, facts: undefined })).status, 400, 'says whose it is');
 assert.equal((await call(`/api/shared/${id}`)).status, 404, 'private by default');
 assert.equal((await send(`/api/designs/${id}/share`, two, 'PUT', details)).status, 404, "cannot share others'");
 assert.equal((await send(`/api/designs/${id}/share`, one, 'PUT', { ...details, status: 'x' })).status, 400);
@@ -133,7 +134,7 @@ assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM shares').get().n, 0);
 // Factory templates: frozen copies, listed once the moderator (two) approves them.
 const factory = async (cookie, q = '') => (await (await call(`/api/factory?q=${encodeURIComponent(q)}`, { cookie })).json()).designs;
 const status = async (path, cookie, method, body) => (await send(path, cookie, method, body)).status;
-const oem = { make: 'BMW', model: 'X5', chassis: 'E70', engine: 'M57', years: '2009-2010', description: 'DDE side', status: 'measured' };
+const oem = { make: 'BMW', model: 'X5', chassis: 'E70', engine: 'M57', years: '2009-2010', description: 'DDE side', status: 'measured', facts: 'yes' };
 const submitPath = `/api/designs/${id}/factory`;
 assert.equal(await status(submitPath, two, 'POST', oem), 404, "cannot submit others'");
 assert.equal(await status(submitPath, one, 'POST', { ...oem, make: '' }), 400);
@@ -226,14 +227,14 @@ assert.deepEqual([(await blocksSeen(one)).length, (await blocksSeen(two)).length
 assert.deepEqual([(await blocksSeen(one))[0].plugs, (await blocksSeen(one))[0].pins, 'data' in (await blocksSeen(one))[0]], [1, 2, false]);
 assert.equal((await call(blockPath, { cookie: two })).status, 404, 'not even the moderator reads a private one');
 assert.equal(await status(`${blockPath}/submit`, two, 'POST'), 404);
-assert.equal(await status(`${blockPath}/submit`, one, 'POST'), 200);
-assert.equal(await status(`${blockPath}/submit`, one, 'POST'), 409);
+assert.equal(await status(`${blockPath}/submit`, one, 'POST', { facts: 'yes' }), 200);
+assert.equal(await status(`${blockPath}/submit`, one, 'POST', { facts: 'yes' }), 409);
 assert.equal((await (await call('/api/me', { cookie: two })).json()).waitingBlocks, 1);
 assert.equal((await blocksSeen()).length, 0, 'not listed before approval');
 assert.equal(await status(`${blockPath}/approve`, one, 'POST'), 403);
 await send(`${blockPath}/decline`, two, 'POST', { note: 'Which year?' });
 assert.deepEqual([(await blocksSeen(one))[0].state, (await blocksSeen(one))[0].reply], ['declined', 'Which year?']);
-await send(`${blockPath}/submit`, one, 'POST');
+await send(`${blockPath}/submit`, one, 'POST', { facts: 'yes' });
 assert.equal(await status(`${blockPath}/approve`, two, 'POST'), 200);
 assert.equal((await blocksSeen(undefined, '6hp trans e70')).length, 1);
 assert.equal((await blocksSeen(undefined, '8hp')).length, 0);
@@ -246,7 +247,7 @@ const at = async (cookie, more = '') => (await call(`${blockPath}${more}`, { coo
 assert.equal(await status(blockPath, two, 'PUT', { data: newer, change: 'x' }), 403);
 assert.equal(await status(blockPath, one, 'PUT', { data: newer, change: '' }), 400);
 assert.equal(await status(blockPath, one, 'PUT', { data: blockData, change: 'same' }), 400);
-assert.deepEqual(await (await send(blockPath, one, 'PUT', { data: newer, change: 'Pin 1 was wrong' })).json(), { waiting: true });
+assert.deepEqual(await (await send(blockPath, one, 'PUT', { data: newer, change: 'Pin 1 was wrong', facts: 'yes' })).json(), { waiting: true });
 const versionsOf = async (cookie, ids = blockId) => (await (await call(`/api/blocks/versions?ids=${ids}`, { cookie })).json()).blocks;
 assert.equal((await versionsOf())[0].revision, 1, 'nobody gets it before approval');
 assert.equal((await call(`${blockPath}?next`)).status, 404);
@@ -255,7 +256,7 @@ assert.deepEqual([(await blocksSeen(two))[0].waiting, (await blocksSeen())[0].wa
 assert.equal((await (await call('/api/me', { cookie: two })).json()).waitingBlocks, 1);
 await send(`${blockPath}/decline`, two, 'POST', { note: 'Sure?' });
 assert.deepEqual([(await at()).revision, (await blocksSeen(one))[0].state, (await blocksSeen(one))[0].reply], [1, 'approved', 'Sure?']);
-await send(blockPath, one, 'PUT', { data: newer, change: 'Pin 1 was wrong' });
+await send(blockPath, one, 'PUT', { data: newer, change: 'Pin 1 was wrong', facts: 'yes' });
 assert.equal(await status(`${blockPath}/approve`, two, 'POST'), 200);
 assert.deepEqual(await versionsOf(undefined, `${blockId},x,' OR 1=1`), [{ id: blockId, name: '6HP28', revision: 2, change: 'Pin 1 was wrong' }]);
 assert.deepEqual([(await at()).data.connectors[0].pins[0].circuitText, (await at(undefined, '?revision=1')).data.connectors[0].pins[0].circuitText], ['Injector 2', 'Injector 1']);
@@ -348,6 +349,57 @@ assert.equal((await call('/api/account', { method: 'DELETE', cookie: one })).sta
 assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM designs WHERE user_id = (SELECT id FROM users WHERE provider = \'google\')').get().n, 0);
 assert.equal((await call('/api/designs', { cookie: one })).status, 401);
 for (const table of ['factory', 'comments', 'votes', 'factory_connectors', 'versions', 'bench']) assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0, table);
+// Sharing is for facts: long texts are asked about, very long ones refused, and what a notice took down stays down.
+{
+  person = 1;
+  const ann = await signIn('google');
+  person = 2;
+  const mod = await signIn('github');
+  env.ADMIN_USER = sqlite.prepare("SELECT id FROM users WHERE provider = 'github'").get().id;
+  const make = async (name, notes = '', code = '') =>
+    (await (await call(`/api/designs?name=${name}`, { method: 'PUT', cookie: ann, body: tbh({ 'connectors.json': [{ ...dde, notes, factoryCode: code }], 'wires.json': [] }) })).json()).id;
+  const shareIt = (design, more = {}) => send(`/api/designs/${design}/share`, ann, 'PUT', { ...details, ...more });
+  const wordy = await make('Wordy', 'Check the plug. '.repeat(20)); // 16 letters x 20 = 320, trimmed to 319: over 240
+  const asked = await shareIt(wordy);
+  assert.equal(asked.status, 409);
+  assert.match((await asked.json()).long[0], /^"Check the plug\./);
+  assert.equal((await shareIt(wordy, { own: 'yes' })).status, 200);
+  const book = await make('Book', 'Check the plug. '.repeat(70)); // 1119 letters: over 1000
+  assert.equal((await shareIt(book, { own: 'yes' })).status, 400, 'too long whoever wrote it');
+
+  // The maker's code is found, and stays with the plug.
+  const coded = await make('Coded', '', 'X20008');
+  assert.equal(await status(`/api/designs/${coded}/factory`, ann, 'POST', oem), 200);
+  const { id: copyId } = sqlite.prepare("SELECT id FROM factory WHERE state = 'pending'").get();
+  assert.equal(await status(`/api/factory/${copyId}/approve`, mod, 'POST'), 200);
+  assert.deepEqual((await connectors('x20008')).map((c) => c.code), ['X20008']);
+
+  assert.equal((await call('/api/notices', { cookie: ann })).status, 404);
+  assert.equal(await status(`/api/shared/${wordy}/remove`, mod, 'POST', { copyright: 'Acme, their text' }), 200);
+  assert.equal((await shareIt(wordy, { own: 'yes' })).status, 403, 'not shared again');
+  const mine = (await (await call('/api/designs', { cookie: ann })).json()).designs;
+  assert.equal(mine.find((d) => d.id === wordy).takedown, 'Acme, their text', 'the author is told');
+  assert.equal((await shareIt(coded)).status, 200, 'other designs can still be shared');
+  assert.equal(await status(`/api/factory/${copyId}/remove`, mod, 'POST', { copyright: 'Acme' }), 200);
+  assert.equal(await status(`/api/designs/${coded}/factory`, ann, 'POST', oem), 403, 'nor sent again as a new copy');
+  assert.equal(await status(`/api/shared/${coded}/remove`, mod, 'POST'), 200);
+  const { id: third } = await (await send('/api/blocks', ann, 'POST', gearbox)).json();
+  await send(`/api/blocks/${third}/submit`, ann, 'POST', { facts: 'yes' });
+  await send(`/api/blocks/${third}/approve`, mod, 'POST');
+  assert.equal(await status(`/api/blocks/${third}`, mod, 'DELETE', { copyright: 'Acme' }), 200);
+  const fresh = await make('Fresh');
+  assert.equal((await shareIt(fresh)).status, 403, 'three notices');
+  // Neither a new account nor deleting this one shakes them off; the moderator can take one back.
+  await call('/api/account', { method: 'DELETE', cookie: ann });
+  person = 1;
+  const back = await signIn('google');
+  const again = (await (await call('/api/designs?name=Again', { method: 'PUT', cookie: back, body: zip })).json()).id;
+  assert.equal(await status(`/api/designs/${again}/share`, back, 'PUT', details), 403);
+  const { notices } = await (await call('/api/notices', { cookie: mod })).json();
+  assert.equal(notices.length, 3);
+  assert.equal(await status(`/api/notices/${notices[0].id}`, mod, 'DELETE'), 200);
+  assert.equal(await status(`/api/designs/${again}/share`, back, 'PUT', details), 200);
+}
 // The app is stored compressed and sent as it is.
 {
   const ASSETS = { fetch: async (request) => new URL(request.url).pathname === '/engine-0123456789ab.wasm.gz' ? new Response('packed') : new Response('', { status: 404 }) };

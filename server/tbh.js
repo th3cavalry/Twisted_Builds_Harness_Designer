@@ -78,7 +78,7 @@ export async function readDesign(bytes) {
     }
   }
   const benchConnectors = connectors.map((c) => ({
-    id: c.id, label: c.label || '', partNumber: c.partNumber || '', manufacturer: c.manufacturer || '',
+    id: c.id, label: c.label || '', factoryCode: c.factoryCode || '', partNumber: c.partNumber || '', manufacturer: c.manufacturer || '',
     description: c.description || '', gender: c.gender || 'none',
     face: c.face || null, sameFace: (c.partNumber && connectors.find((x) => x.partNumber === c.partNumber && x.face)?.face) || null,
     pins: c.pins.map((p) => ({

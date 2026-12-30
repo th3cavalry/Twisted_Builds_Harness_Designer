@@ -115,6 +115,25 @@ which the engine keeps as an unknown field. The engine operations are `join` and
   Entries go 90 days after they last happened; 500 different ones are kept at most.
 - This is the site's own code. The engine and the desktop app still contain no network code.
 
+## Terms, sharing and copyright notices
+
+- `web/terms.html` holds the terms, the copyright steps and the privacy facts. **Change it whenever what the site keeps
+  changes.** `web/report.js` links it from every `[data-report]` element.
+- `server/notices.js`: sharing, a factory submission and a block for everyone need `facts: 'yes'`; a text of 240 characters
+  or more needs `own: 'yes'`, and one over 1000 is refused. Saving over a shared design is not checked again.
+- "Take down: copyright" (moderator only) removes the item and adds a row to `takedowns`. The author sees the reason in My
+  projects. The same item cannot be shared again, and an account with three rows cannot share. `errors.html` lists them and
+  can take one back. Rows stay when the account is deleted.
+- The operator has to register an agent for notices at dmca.copyright.gov and renew it every three years, then put the
+  agent's name, address, telephone and email in `web/terms.html`. Not done yet.
+- `factoryCode` on a connector is an extra field of ours, which the engine keeps.
+
+### Before publishing this (live database)
+
+    CREATE TABLE takedowns ... and its index, as in server/schema.sql
+    ALTER TABLE factory_connectors ADD COLUMN code TEXT NOT NULL DEFAULT '';
+    DROP TABLE ai_samples;      after the new version is live
+
 ## Connector faces
 
 web/faces.js reads and draws a face (no page needed, tested in web/test.mjs), web/faceview.js is its part of the

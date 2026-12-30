@@ -282,6 +282,8 @@ QJsonObject WebSchematic::connectorData(const ConnectorItem *item, const calc::H
                   {u"shown"_s, item->shownRowCount()}, {u"first"_s, item->isScrollMode() ? item->firstVisibleRow() : 0},
                   {u"most"_s, item->maxVisibleRows()}, {u"left"_s, item->hasLeads(false)}, {u"right"_s, item->hasLeads(true)},
                   {u"side"_s, c.schematicPinSide == PinSide::Left ? u"left"_s : c.schematicPinSide == PinSide::Right ? u"right"_s : u"both"_s}};
+    if (const QString code = c.extra[u"factoryCode"].toString(); !code.isEmpty())
+        o[u"code"] = code;
     if (c.gender != Gender::None)
         o[u"gender"] = c.gender == Gender::Male ? u"male"_s : u"female"_s;
     if (item->isCollapsed())

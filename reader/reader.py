@@ -15,13 +15,15 @@ pins back. Needs Python 3.9+ and nothing else. Settings come from the environmen
   reader.py                 work until stopped
   reader.py --once          read one page, if there is one
   reader.py --file a.jpg    read a picture on this machine and print the pins; needs no key
-  reader.py --test          score the model on the pages the moderator approved
+  reader.py --test FOLDER   score the model on your own pages: each picture with a .json of the same name beside it,
+                            holding the right pins as [{"pin": "1", "circuit": "...", ...}]; needs no key
   add --fake to any of these to try everything but the model
 """
 import argparse
 import base64
 import json
 import os
+import pathlib
 import re
 import sys
 import time
@@ -162,25 +164,30 @@ def score(expected, got):
     return right, total + len(rows)  # an invented pin is a mistake too
 
 
-def test(model_call):
-    reply = json.loads(site('samples'))
-    if not reply['samples']:
-        sys.exit('No approved pages yet.')
+def test(model_call, folder):
+    # The site keeps no pictures, so the test pages are this machine's own.
+    pages = [(p, p.with_suffix('.json')) for p in sorted(folder.iterdir()) if p.suffix.lower() in ('.jpg', '.jpeg', '.png')]
+    pages = [(picture, right) for picture, right in pages if right.exists()]
+    if not pages:
+        sys.exit(f'No pictures with a .json beside them in {folder}.')
+    with urllib.request.urlopen(f'{SITE}/api/prompt', timeout=60) as answer:
+        reply = json.load(answer)
     right = total = flagged = wrong = 0
-    for sample in reply['samples']:
+    for picture, answers in pages:
+        expected = [{f: str(row.get(f, '')) for f in FIELDS} for row in json.loads(answers.read_text(encoding='utf-8'))]
         started = time.time()
-        got = read(model_call, reply['prompt'], site(f"samples/{sample['id']}"), reply['schema'])
-        r, t = score(sample['corrected'], got)
+        got = read(model_call, reply['prompt'], picture.read_bytes(), reply['schema'])
+        r, t = score(expected, got)
         right, total = right + r, total + t
-        truth = {row['pin'].lower(): row for row in sample['corrected']}
+        truth = {row['pin'].lower(): row for row in expected}
         for row in got:
             real = truth.get(row['pin'].lower())
             for field in FIELDS:
                 if real is None or not same(row[field], real[field]):
                     wrong += 1
                     flagged += field in row.get('doubt', ()) or 'pin' in row.get('doubt', ())
-        print(f"{sample['id']}  {r} of {t} right  {time.time() - started:.0f} s")
-    print(f"\n{name_of_model()}, prompt {reply['version']}: {right} of {total} right ({100 * right / max(1, total):.1f}%)")
+        print(f"{picture.name}  {r} of {t} right  {time.time() - started:.0f} s")
+    print(f"\n{name_of_model()}, {right} of {total} right ({100 * right / max(1, total):.1f}%)")
     print(f'{flagged} of {wrong} mistakes were marked for the person to check')
 
 
@@ -188,7 +195,7 @@ def main():
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     options.add_argument('--once', action='store_true')
     options.add_argument('--file')
-    options.add_argument('--test', action='store_true')
+    options.add_argument('--test', metavar='FOLDER')
     options.add_argument('--fake', action='store_true')
     options = options.parse_args()
     model_call = fake if options.fake else ask
@@ -201,10 +208,10 @@ def main():
             for row in read(model_call, form['prompt'], file.read(), form['schema']):
                 print('\t'.join(row[f] for f in FIELDS), '  <- check ' + ', '.join(row['doubt']) if row.get('doubt') else '')
         return
+    if options.test:
+        return test(model_call, pathlib.Path(options.test))
     if not KEY:
         sys.exit('Set READER_KEY (see reader.env).')
-    if options.test:
-        return test(model_call)
     log('reading for', SITE, 'with', 'a fake model' if options.fake else name_of_model())
     while True:
         try:

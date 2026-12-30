@@ -519,6 +519,9 @@ private slots:
         QJsonObject item = web::selectionData(m_document, m_selection)[u"items"].toArray().first().toObject();
         QCOMPARE(item[u"face"].toObject(), face);
         QVERIFY(!item.contains(u"sameFace"));
+        // The car maker's own code for the plug is kept beside its name.
+        set(u"connector"_s, first, {{u"factoryCode"_s, u"X20008"_s}});
+        QCOMPARE(model()->find<Connector>(first)->extra[u"factoryCode"].toString(), u"X20008"_s);
         pick(u"connector"_s, second);
         item = web::selectionData(m_document, m_selection)[u"items"].toArray().first().toObject();
         QCOMPARE(item[u"sameFace"].toObject(), face);

@@ -16,7 +16,6 @@ const KEEP_WAITING = 3 * DAY;
 const KEEP_DONE = 7 * DAY;
 const AREAS_PER_PAGE = 5;
 const BAD_PER_DAY = 2; // readings reported as bad that do not count
-const MAX_SAMPLES = 150; // about 200 MB at most
 const MAX_ROWS = 999; // pins the app allows on a connector
 const FIELDS = { pin: 40, circuit: 200, color: 40, size: 40, notes: 300 };
 
@@ -47,7 +46,7 @@ export function cleanRows(value) {
 }
 
 // Puts back pages a machine left unfinished, and forgets old ones.
-async function tidy(env) {
+export async function tidy(env) {
   const stuck = now() - STUCK;
   await env.DB.batch([
     env.DB.prepare(
@@ -183,68 +182,25 @@ async function markBad(env, user, id) {
   return json({ refunded: !!changed });
 }
 
-// Keeps a page with its corrections, sent only when the person ticked the box for it.
-async function keepSample(request, env, user, id) {
-  const job = await env.DB.prepare(
-    "SELECT result, model, prompt FROM ai_jobs WHERE id = ? AND user_id = ? AND state = 'done' AND parent IS NULL",
-  ).bind(id, user.id).first();
-  if (!job) return fail(404, 'Not found.');
-  const form = await request.formData().catch(() => null);
-  const file = form?.get('image');
-  if (!file || typeof file === 'string' || file.size > MAX_IMAGE) return fail(400, 'The picture is missing or too large.');
-  const image = new Uint8Array(await file.arrayBuffer());
-  const type = imageType(image);
-  if (!type) return fail(400, 'Send a JPEG or PNG picture.');
-  let corrected = null;
-  if (form.get('rows')) {
-    try {
-      corrected = cleanRows(JSON.parse(form.get('rows')));
-    } catch { /* stays null */ }
-    if (!corrected?.length) return fail(400, 'Those are not pins.');
-  }
-  await env.DB.prepare(
-    `INSERT INTO ai_samples (id, user_id, image, type, reading, corrected, model, prompt, created)
-     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9 WHERE (SELECT COUNT(*) FROM ai_samples) < ${MAX_SAMPLES}
-     ON CONFLICT (id) DO UPDATE SET corrected = excluded.corrected, approved = 0`,
-  )
-    .bind(id, user.id, image, type, job.result, corrected && JSON.stringify(corrected.map(({ doubt, ...row }) => row)), job.model, job.prompt, now())
-    .run();
-  return json({});
-}
-
-const sampleImage = async (env, id) => {
-  const row = await env.DB.prepare('SELECT image, type FROM ai_samples WHERE id = ?').bind(id).first();
-  if (!row) return fail(404, 'Not found.');
-  const reply = octets(row.image);
-  reply.headers.set('content-type', row.type);
-  return reply;
-};
-
 // The moderator's page.
 async function moderate(request, env, path) {
   const method = request.method;
-  const [what, id, extra] = path.split('/');
+  const [what, id] = path.split('/');
   if (!what && method === 'GET') {
-    const [readers, people, blocked, samples, counts] = await Promise.all([
+    const [readers, people, blocked, counts] = await Promise.all([
       env.DB.prepare('SELECT id, name, last_seen FROM ai_readers ORDER BY name').all(),
       env.DB.prepare(
         `SELECT who, name, COUNT(*) AS pages, SUM(refund = 'bad') AS bad, SUM(refund = 'failed') AS failed
          FROM ai_usage WHERE at > ? GROUP BY who ORDER BY pages DESC LIMIT 50`,
       ).bind(now() - DAY).all(),
       env.DB.prepare('SELECT who, name FROM ai_blocked ORDER BY name').all(),
-      env.DB.prepare(
-        `SELECT ai_samples.id, users.name, reading, corrected, model, prompt, ai_samples.created, approved
-         FROM ai_samples JOIN users ON users.id = user_id ORDER BY approved, ai_samples.created DESC LIMIT 200`,
-      ).all(),
       countsOf(env, ''),
     ]);
     return json({
       settings: await settings(env), readers: readers.results, people: people.results, blocked: blocked.results,
-      samples: samples.results.map((s) => ({ ...s, reading: JSON.parse(s.reading), corrected: s.corrected && JSON.parse(s.corrected) })),
       today: counts.today, inLine: counts.inLine, seconds: Math.round(counts.seconds || 0),
     });
   }
-  if (what === 'samples' && extra === 'image' && method === 'GET') return sampleImage(env, id);
   if (what === 'settings' && method === 'PUT') {
     const body = await bodyOf(request);
     const next = { ...(await settings(env)) };
@@ -288,16 +244,6 @@ async function moderate(request, env, path) {
     } else await env.DB.prepare('DELETE FROM ai_blocked WHERE who = ?').bind(who).run();
     return json({});
   }
-  if (what === 'samples' && id && method === 'PUT') {
-    await env.DB.prepare('UPDATE ai_samples SET approved = ? WHERE id = ? AND corrected IS NOT NULL')
-      .bind((await bodyOf(request)).approved ? 1 : 0, id)
-      .run();
-    return json({});
-  }
-  if (what === 'samples' && id && method === 'DELETE') {
-    await env.DB.prepare('DELETE FROM ai_samples WHERE id = ?').bind(id).run();
-    return json({});
-  }
   return fail(404, 'Not found.');
 }
 
@@ -319,9 +265,9 @@ export async function ai(request, env, user, path) {
   if (path === 'moderator' || path.startsWith('moderator/'))
     return admin ? moderate(request, env, path.slice('moderator/'.length)) : fail(404, 'Not found.');
   if (path === 'pages' && method === 'POST') return submit(request, env, user, new URL(request.url));
-  const page = path.match(/^pages\/([0-9a-f-]{36})(?:\/(bad|keep))?$/);
+  const page = path.match(/^pages\/([0-9a-f-]{36})(?:\/(bad))?$/);
   if (!page) return fail(404, 'Not found.');
-  if (page[2] && method === 'POST') return page[2] === 'bad' ? markBad(env, user, page[1]) : keepSample(request, env, user, page[1]);
+  if (page[2] && method === 'POST') return markBad(env, user, page[1]);
   if (!page[2] && method === 'GET') return jobView(env, user, page[1]);
   if (!page[2] && method === 'DELETE') {
     // A page nobody started on yet is taken out of line and does not count.
@@ -357,22 +303,17 @@ export async function reader(request, env, path) {
     if (!job) return json({ job: null });
     return json({ job: { id: job.id, turn: job.tries, prompt: promptFor(job.hint, !!job.parent) }, schema: SCHEMA });
   }
-  if (path === 'samples' && method === 'GET') {
-    const { results } = await env.DB.prepare('SELECT id, corrected FROM ai_samples WHERE approved = 1 AND corrected IS NOT NULL').all();
-    return json({ samples: results.map((s) => ({ id: s.id, corrected: JSON.parse(s.corrected) })), prompt: promptFor(), schema: SCHEMA, version: PROMPT_VERSION });
-  }
-  const match = path.match(/^(pages|samples)\/([0-9a-f-]{36})$/);
+  const match = path.match(/^pages\/([0-9a-f-]{36})$/);
   if (!match) return fail(404, 'Not found.');
-  const [, list, id] = match;
+  const [, id] = match;
   if (method === 'GET') {
-    if (list === 'samples') return sampleImage(env, id);
     const row = await env.DB.prepare("SELECT image, type FROM ai_jobs WHERE id = ? AND state = 'working'").bind(id).first();
     if (!row?.image) return fail(404, 'Not found.');
     const reply = octets(row.image);
     reply.headers.set('content-type', row.type);
     return reply;
   }
-  if (method !== 'POST' || list !== 'pages') return fail(405, 'Method not allowed.');
+  if (method !== 'POST') return fail(405, 'Method not allowed.');
   const body = await bodyOf(request);
   const rows = cleanRows(body.rows);
   // `turn` makes sure that a machine that was given up on cannot answer over a later one.
@@ -396,4 +337,4 @@ export async function reader(request, env, path) {
 
 // When an account is deleted. A block stays, as does two days of counts (see ai_usage).
 export const forgetReadings = (env, user) =>
-  env.DB.batch(['ai_jobs', 'ai_samples'].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(user.id)));
+  env.DB.prepare('DELETE FROM ai_jobs WHERE user_id = ?').bind(user.id).run();

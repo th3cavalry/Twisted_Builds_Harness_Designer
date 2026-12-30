@@ -52,10 +52,11 @@ On the site, sign in as the moderator, open /readers, and press **Make a key**. 
 While the built-in reader is closed, only the moderator's own pages are read. Test with those, then open it.
 
 ## Comparing models
-Pages people agreed to keep, once approved on /readers, are the test set:
+The site keeps no pictures, so use your own test pages. Put each picture in a folder with a file of the same name
+ending in .json that holds the right pins (`[{"pin": "1", "circuit": "CAN high", "color": "RD"}]`):
 
-    sudo sh -c 'set -a; . /etc/harness-reader.env; MODEL=qwen3-vl:8b-instruct python3 /opt/harness-reader/reader.py --test'
-    sudo sh -c 'set -a; . /etc/harness-reader.env; MODEL=qwen3-vl:32b-instruct python3 /opt/harness-reader/reader.py --test'
+    sudo sh -c 'set -a; . /etc/harness-reader.env; MODEL=qwen3-vl:8b-instruct python3 /opt/harness-reader/reader.py --test pages'
+    sudo sh -c 'set -a; . /etc/harness-reader.env; MODEL=qwen3-vl:32b-instruct python3 /opt/harness-reader/reader.py --test pages'
 
 It prints the share of right values, and how many of the mistakes were marked for the person to check. The 32b
 model is 21 GB, a tight fit in 24 GB with a large picture: if `ollama ps` shows part of it on the CPU, it will be

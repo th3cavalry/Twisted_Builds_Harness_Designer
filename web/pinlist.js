@@ -209,10 +209,10 @@ export function doubts(row, rows) {
 const join = (list) => list.filter(Boolean).join('; ');
 
 // One connector as connectors.json in a .tbh file holds it (docs/file-format.md).
-export function connectorJson({ label, partNumber = '', manufacturer = '', description = '', gender = 'none', pins }) {
+export function connectorJson({ label, factoryCode = '', partNumber = '', manufacturer = '', description = '', gender = 'none', pins }) {
   return JSON.stringify([
     {
-      id: 'imported', label, partNumber, manufacturer, description, gender, notes: '',
+      id: 'imported', label, ...(factoryCode && { factoryCode }), partNumber, manufacturer, description, gender, notes: '',
       pins: pins.map((pin, i) => ({
         id: `pin-${i}`, label: pin.label, circuitText: pin.circuit || '',
         notes: join([pin.wires || [pin.color, pin.size].filter(Boolean).join(' '), pin.notes]),
