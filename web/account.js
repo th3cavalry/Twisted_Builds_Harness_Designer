@@ -550,6 +550,9 @@ async function startAccount(app) {
   // Links from the other pages: ?designs=<id>, ?factory=<id> or ?shared=<id> opens one, ?block=<id>
   // starts a harness with that block (?module= is its older name), ?import starts an import.
   const query = new URLSearchParams(location.search);
+  // The app may be offering to recover unsaved work. That comes first, however long it takes to answer.
+  if (['designs', 'factory', 'shared', 'block', 'module', 'import'].some((k) => query.has(k)))
+    while (app.tbhReady() !== true) await new Promise((done) => setTimeout(done, 200));
   for (const list of ['designs', 'factory', 'shared'])
     if (query.get(list)) await download(`/api/${list}/${query.get(list)}`, query.get('name') || 'Harness').catch((e) => alert(e.message));
   const block = query.get('block') || query.get('module');

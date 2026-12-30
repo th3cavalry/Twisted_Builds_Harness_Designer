@@ -22,6 +22,7 @@
   fillers it needs and its size, with a sheet to print for the bench.
 - **More checks** in the problem list: too much voltage drop, two wires that look swapped end to end, repeated pin
   numbers, splices with fewer than two wires and loose ends with none.
+- **Fixed:** a link to a project or block did nothing when the editor first offered to recover unsaved work. It now waits.
 - **Fixed:** windows such as Export and Preferences opened behind the Layout view.
 - **Fixed:** on a phone, larger windows such as Export, Preferences and Parts Library now scroll, with OK in view.
 - **Fixed:** the app's keyboard shortcuts now also work while a drawing has the keys.
