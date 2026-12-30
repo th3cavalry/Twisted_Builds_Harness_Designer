@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Library > Blocks in the editor: saving a selection as a block, and adding or swapping one in.
 import { readEntry } from './tbh.js';
-import { BLOCK_KINDS, BUILT_IN, cutOut, joins, matches, signalName, signalOf, toInsert } from './blocks.js';
+import {
+  BLOCK_KINDS, BUILT_IN, bring, compare, cutOut, inWords, joins, matches, signalName, signalOf, toInsert, used,
+} from './blocks.js';
 
 const make = (tag, text = '', className = '') => {
   const node = document.createElement(tag);
@@ -78,6 +80,7 @@ export function setupBlocks(page) {
     const error = app.tbhAddConnectors(JSON.stringify(toInsert(block, copy)));
     if (error) throw new Error(error);
     if (many || swap) edit({ op: 'schematic.tidy' });
+    look().catch(() => {});
     const now = await design();
     // Alone in a new harness, there is nothing to join it to.
     if (now.connectors.some((c) => c.block?.copy !== copy)) ask(block, matches(now, block, copy, loose));
@@ -123,6 +126,68 @@ export function setupBlocks(page) {
     joining.showModal();
   }
 
+  // Newer versions of what this design uses. The built-in modules have no history, so they are left out.
+  const chip = document.querySelector('#block-news');
+  const news = document.querySelector('#news');
+  let looking = false;
+  async function look() {
+    if (looking || app.tbhReady() !== true) return [];
+    looking = true;
+    try {
+      const copies = used(await design()).filter((b) => /^[0-9a-f-]{36}$/.test(b.id));
+      const ids = [...new Set(copies.map((b) => b.id))];
+      const { blocks } = ids.length ? await (await api(`/api/blocks/versions?ids=${ids.join(',')}`)).json() : { blocks: [] };
+      const newest = new Map(blocks.map((b) => [b.id, b.revision]));
+      const old = copies.filter((b) => newest.get(b.id) > b.revision);
+      chip.hidden = !old.length;
+      chip.textContent = old.length === 1 ? 'A block has a newer version' : `${old.length} blocks have newer versions`;
+      chip.onclick = report(() => tell(old));
+      return old;
+    } finally {
+      looking = false;
+    }
+  }
+  async function tell(old) {
+    const rows = await Promise.all(old.map(async (b) => {
+      const [was, now] = await Promise.all([
+        api(`/api/blocks/${b.id}?revision=${b.revision}`).then((r) => r.json(), () => null), api(`/api/blocks/${b.id}`).then((r) => r.json()),
+      ]);
+      const head = `${b.name}: you have version ${b.revision}, the newest is ${now.revision}.\nThe author says: ${now.change}`;
+      if (!was) return row(`${head}\nYour version is too old to compare. Add the block again to get the new one.`);
+      const difference = compare(was.data, now.data);
+      return row([head, ...inWords(was.data, difference)].join('\n'), button('Update', async () => {
+        await ready();
+        const { change, kept } = bring(await design(), b.copy, was.data, now, difference);
+        edit({ op: 'updateBlock', ...change });
+        const left = [...kept, ...difference.other];
+        const rest = await look();
+        if (rest.length) await tell(rest);
+        else news.close();
+        alert(left.length ? `Updated. These are left for you to do:\n${left.join('\n')}` : 'Updated. Undo takes it back.');
+      }));
+    }));
+    document.querySelector('#news-list').replaceChildren(...rows);
+    if (!news.open) news.showModal();
+  }
+
+  // The author's next version, cut out of the open design.
+  async function replace(b) {
+    await ready();
+    const chosen = picked();
+    if (!chosen.connectors.length)
+      throw new Error(`Open a harness with the corrected plugs of "${b.name}" and pick them first. Then choose this again.`);
+    const data = cutOut(await design(), chosen);
+    const before = await (await api(`/api/blocks/${b.id}`)).json();
+    const lines = inWords(before.data, compare(before.data, data));
+    if (!lines.length) throw new Error('What you picked is the same as the block. There is nothing to update.');
+    const shown = [...lines.slice(0, 12), ...(lines.length > 12 ? [`and ${lines.length - 12} more`] : [])];
+    const change = prompt(`${shown.join('\n')}\n\nTell the people who use it what changed, and why:`);
+    if (!change?.trim()) return;
+    const { waiting } = await (await api(`/api/blocks/${b.id}`, { method: 'PUT', body: JSON.stringify({ data, change }) })).json();
+    alert(waiting ? 'Sent to the moderator. People keep getting the version they have until it is approved.' : 'Updated.');
+    await list();
+  }
+
   const full = async (b) => (b.builtIn ? b : (await api(`/api/blocks/${b.id}`)).json());
   const checked = { verified: 'verified and running', measured: 'measured on the car', untested: 'untested' };
   const states = { pending: 'Waiting for approval', private: 'Only you can see this', declined: 'Not approved', approved: '' };
@@ -143,7 +208,7 @@ export function setupBlocks(page) {
         b.name,
         [BLOCK_KINDS[b.kind], b.fits, `${b.pins} pins in ${count(b.plugs, 'plug')}`].filter(Boolean).join(', '),
         b.builtIn ? "Pins from the maker's own pinout" : `By ${b.author}, ${checked[b.status]} (author's word)`,
-        [states[b.state], b.reply].filter(Boolean).join(': '),
+        [b.waiting ? 'A newer version is waiting for approval' : states[b.state], b.reply].filter(Boolean).join(': '),
         b.note,
       ];
       const add = (swap) => async () => {
@@ -156,7 +221,12 @@ export function setupBlocks(page) {
       if (b.mine && ['private', 'declined'].includes(b.state)) item.append(button('Offer to everyone', async () => {
         if (confirm(`Send "${b.name}" to the moderator? If it is approved, anyone can use it, with your display name on it.`)) await post(b, 'submit');
       }));
-      if (b.state === 'pending' && page.isModerator()) item.append(
+      if (b.mine) item.append(button('Update from what I picked', () => replace(b)));
+      if (b.waiting) item.append(button('See the new version', async () => {
+        const [was, now] = await Promise.all([full(b), api(`/api/blocks/${b.id}?next`).then((r) => r.json())]);
+        alert([`The author says: ${now.change}`, ...inWords(was.data, compare(was.data, now.data))].join('\n'));
+      }));
+      if ((b.state === 'pending' || b.waiting) && page.isModerator()) item.append(
         button('Approve', () => post(b, 'approve')),
         button('Decline', async () => {
           const note = prompt('What should the author change?');
@@ -183,7 +253,17 @@ export function setupBlocks(page) {
 
   // For ?block=<id> links.
   const start = async (id) => put(BUILT_IN.find((b) => b.id === id) || (await full({ id })), false);
+  // Looks when another design is opened, and again now and then: a block can be corrected while someone works.
+  let seen = null;
+  let at = 0;
+  setInterval(() => {
+    if (document.hidden || app.tbhReady() !== true) return;
+    const name = app.tbhName();
+    if (name === seen && Date.now() - at < 15 * 60_000) return;
+    [seen, at] = [name, Date.now()];
+    look().catch(() => {});
+  }, 3000);
   return { list, save, start };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["blocksview.js"] = "c57afca";
+;if (globalThis.pageFiles) pageFiles.seen["blocksview.js"] = "539a8ba";

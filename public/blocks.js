@@ -167,4 +167,89 @@ export const joins = (chosen) => chosen.filter(([, i]) => i >= 0).map(([m, i]) =
   from: m.from, to: m.fits[i].end, name: m.port.name, base: m.fits[i].base || m.port.base, stripe: m.fits[i].base ? m.fits[i].stripe : m.port.stripe,
 }));
 
-;if (globalThis.pageFiles) pageFiles.seen["blocks.js"] = "c57afca";
+// What an author changed between two versions of a block. Plugs are matched by id, since a block cut again from the same
+// harness keeps them, or else by name; pins by id or number.
+// pins: [{ plug, pin, field, was, now }], other: what only a person can carry over, in words,
+// plug: old index -> new index (or -1), splice and free the same.
+export function compare(before, after) {
+  const twin = (list, x) => {
+    const byId = list.findIndex((y) => y.id === x.id);
+    return byId >= 0 ? byId : list.findIndex((y) => y.label && y.label === x.label);
+  };
+  const map = (key) => before[key].map((x) => twin(after[key], x));
+  const [plug, splice, free] = [map('connectors'), map('splices'), map('freeEnds')];
+  const pins = [];
+  const other = [];
+  before.connectors.forEach((old, i) => {
+    const c = after.connectors[plug[i]];
+    if (!c) return other.push(`Plug ${old.label} is gone.`);
+    if ((c.partNumber || '') !== (old.partNumber || '')) other.push(`${old.label}: part number ${old.partNumber || '(none)'} is now ${c.partNumber || '(none)'}.`);
+    const met = new Set();
+    old.pins.forEach((p, n) => {
+      const now = c.pins.find((q) => q.id === p.id) || c.pins.find((q) => q.label === p.label);
+      if (!now) return other.push(`${old.label} pin ${p.label} is gone.`);
+      met.add(now);
+      if (now.label !== p.label) other.push(`${old.label} pin ${p.label} is now pin ${now.label}. Move its wire.`);
+      for (const field of ['circuitText', 'notes'])
+        if ((now[field] || '') !== (p[field] || '')) pins.push({ plug: i, pin: n, field, was: p[field] || '', now: now[field] || '' });
+    });
+    for (const q of c.pins) if (!met.has(q)) other.push(`${old.label} has a new pin ${q.label}: ${q.circuitText || 'no name'}.`);
+  });
+  after.connectors.forEach((c, i) => {
+    if (!plug.includes(i)) other.push(`New plug ${c.label}, ${c.pins.length} pins.`);
+  });
+  const say = (data, end) => {
+    if (end.type !== 'pin') return [...data.splices, ...data.freeEnds].find((x) => x.id === (end.spliceId || end.freeEndId))?.label || 'a splice';
+    const c = data.connectors.find((x) => x.id === end.connectorId);
+    return `${c?.label} pin ${c?.pins.find((p) => p.id === end.pinId)?.label}`;
+  };
+  const wires = (data) => new Map(data.wires.map((w) => [
+    [say(data, w.endA), say(data, w.endB)].sort().join(' to '),
+    [w.baseColor, w.stripeColor].filter(Boolean).join('/') + (w.gauge?.value ? ` ${w.gauge.value} ${w.gauge.system}` : ''),
+  ]));
+  const [had, has] = [wires(before), wires(after)];
+  for (const [ends, look] of had) {
+    if (!has.has(ends)) other.push(`The wire from ${ends} is gone.`);
+    else if (has.get(ends) !== look) other.push(`The wire from ${ends} was ${look || 'not described'} and is now ${has.get(ends) || 'not described'}.`);
+  }
+  for (const [ends, look] of has) if (!had.has(ends)) other.push(`New wire from ${ends}${look && `, ${look}`}.`);
+  return { pins, other, plug, splice, free };
+}
+export const inWords = (data, { pins, other }) => [
+  ...pins.map((p) => {
+    const c = data.connectors[p.plug];
+    return `${c.label} pin ${c.pins[p.pin].label}${p.field === 'notes' ? ' note' : ''}: "${p.was || 'nothing'}" is now "${p.now || 'nothing'}".`;
+  }), ...other,
+];
+
+// The blocks a design holds: [{ id, name, revision, copy }], one for each copy.
+export function used(design) {
+  const copies = new Map();
+  for (const l of ['connectors', 'splices', 'freeEnds'])
+    for (const { block } of design[l]) if (block?.copy && !copies.has(block.copy)) copies.set(block.copy, block);
+  return [...copies.values()].map(({ id, name, revision, copy }) => ({ id, name, revision, copy }));
+}
+
+// The change for app.tbhEdit({ op: 'updateBlock' }) that brings one copy to `newest`. A pin whose text is no longer
+// what the old version had was changed by the person: it is left, and named in `kept`.
+export function bring(design, copy, before, newest, difference) {
+  const kept = [];
+  const mark = (item) => ({ id: newest.id, name: newest.name, revision: newest.revision, copy, item });
+  const mine = (list) => design[list].filter((x) => x.block?.copy === copy);
+  const connectors = mine('connectors').map((c) => {
+    const pins = new Map();
+    for (const p of difference.pins.filter((x) => x.plug === c.block.item)) {
+      const { label } = before.connectors[p.plug].pins[p.pin];
+      const pin = c.pins[p.pin]?.label === label ? c.pins[p.pin] : c.pins.find((x) => x.label === label);
+      if (!pin) continue;
+      const have = pin[p.field] || '';
+      if (have === p.was) pins.set(pin.id, { ...pins.get(pin.id), id: pin.id, [p.field]: p.now });
+      else if (have !== p.now) kept.push(`${c.label} pin ${pin.label}: you have "${have || 'nothing'}", the block now says "${p.now || 'nothing'}".`);
+    }
+    return { id: c.id, block: mark(difference.plug[c.block.item] ?? -1), pins: [...pins.values()] };
+  });
+  const marks = (list, map) => mine(list).map((x) => ({ id: x.id, block: mark(map[x.block.item] ?? -1) }));
+  return { change: { connectors, splices: marks('splices', difference.splice), freeEnds: marks('freeEnds', difference.free) }, kept };
+}
+
+;if (globalThis.pageFiles) pageFiles.seen["blocks.js"] = "539a8ba";

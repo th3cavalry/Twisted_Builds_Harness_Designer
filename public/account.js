@@ -487,7 +487,7 @@ async function startAccount(app) {
     // Without the server (a plain static copy of the site) the bar stays empty.
     const reply = await fetch('/api/me').catch(() => null);
     if (!reply || !reply.ok) return;
-    const { user, providers = [], admin: moderator, waiting: waitingFactory = 0, waitingBlocks = 0 } = await reply.json();
+    const { user, providers = [], admin: moderator, waiting: waitingFactory = 0, waitingBlocks = 0, problems = 0 } = await reply.json();
     signedIn = user;
     admin = !!moderator;
     const waiting = waitingFactory + waitingBlocks;
@@ -530,7 +530,8 @@ async function startAccount(app) {
     bar.replaceChildren(
       add,
       menu(`Library${waiting ? ` (${waiting})` : ''}`, [button('My projects', showDesigns), ...browse]),
-      menu(user.name, [
+      menu(problems ? `${user.name} (${problems})` : user.name, [
+        ...(admin ? [button(`Errors on the site${problems ? ` (${problems})` : ''}`, async () => window.open('errors.html', '_blank', 'noopener'))] : []),
         button('Sign out', async () => {
           await api('/api/logout', { method: 'POST' });
           await refresh();
@@ -560,4 +561,4 @@ async function startAccount(app) {
   if (query.has('import')) importPins();
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["account.js"] = "c57afca";
+;if (globalThis.pageFiles) pageFiles.seen["account.js"] = "539a8ba";

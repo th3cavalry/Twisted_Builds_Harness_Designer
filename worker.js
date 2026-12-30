@@ -6,7 +6,8 @@
 // Secrets: GOOGLE_CLIENT_ID/_SECRET, GITHUB_CLIENT_ID/_SECRET.
 
 import { ai, forgetReadings, reader } from './ai.js';
-import { blocks } from './blocks.js';
+import { blocks, blockVersions } from './blocks.js';
+import { errors, record } from './errors.js';
 import { promptFor, SCHEMA } from './prompt.js';
 import { readHarness } from './tbh.js';
 import { bodyOf, fail, isAdmin, json, now, octets, randomToken, readLimited, sha256, text } from './util.js';
@@ -597,6 +598,9 @@ async function handle(request, env) {
     /^\/api\/(shared|factory)(?:\/([0-9a-f-]{36})(?:\/(copy|report|remove|vote|comments|approve|decline))?)?$/,
   );
   if (item) return library(request, env, user, url, item[1], item[2], item[3]);
+  const problem = path.match(/^\/api\/errors(?:\/([0-9a-f]{32}))?$/);
+  if (problem) return errors(request, env, user, problem[1]);
+  if (path === '/api/blocks/versions' && request.method === 'GET') return blockVersions(env, user, url);
   const block = path.match(/^\/api\/blocks(?:\/([0-9a-f-]{36})(?:\/(submit|approve|decline))?)?$/);
   if (block) return blocks(request, env, user, url, block[1], block[2]);
   if (path === '/api/ai' || path.startsWith('/api/ai/')) return ai(request, env, user, path.slice('/api/ai'.length + 1));
@@ -606,13 +610,14 @@ async function handle(request, env) {
   if (path === '/api/me' && request.method === 'GET') {
     const waiting =
       isAdmin(env, user) && (await env.DB.prepare(
-        "SELECT (SELECT COUNT(*) FROM factory WHERE state = 'pending') AS n, (SELECT COUNT(*) FROM blocks WHERE state = 'pending') AS blocks",
+        "SELECT (SELECT COUNT(*) FROM factory WHERE state = 'pending') AS n, (SELECT COUNT(*) FROM blocks WHERE state = 'pending' OR next IS NOT NULL) AS blocks, (SELECT COUNT(*) FROM errors WHERE fixed = '') AS problems",
       ).first());
     return json({
       user: user ? { name: user.name, provider: user.provider } : null,
       admin: isAdmin(env, user),
       waiting: waiting ? waiting.n : 0,
       waitingBlocks: waiting ? waiting.blocks : 0,
+      problems: waiting ? waiting.problems : 0,
       providers: Object.keys(PROVIDERS).filter((p) => credentials(env, p)),
     });
   }
@@ -632,7 +637,7 @@ async function handle(request, env) {
     await forgetReadings(env, user);
     await env.DB.batch(
       ['DELETE FROM reports WHERE user_id = ?', 'DELETE FROM votes WHERE user_id = ?',
-        'DELETE FROM comments WHERE user_id = ?', 'DELETE FROM blocks WHERE user_id = ?', 'DELETE FROM bench WHERE user_id = ?', 'DELETE FROM account_ages WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM users WHERE id = ?']
+        'DELETE FROM comments WHERE user_id = ?', 'DELETE FROM block_versions WHERE block_id IN (SELECT id FROM blocks WHERE user_id = ?)', 'DELETE FROM blocks WHERE user_id = ?', 'DELETE FROM bench WHERE user_id = ?', 'DELETE FROM account_ages WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM users WHERE id = ?']
         .map((sql) => env.DB.prepare(sql).bind(user.id)),
     );
     const reply = json({});
@@ -670,4 +675,18 @@ async function engine(request, env) {
     'X-Content-Type-Options': 'nosniff' } });
 }
 
-export default { fetch: handle };
+// A fault of ours is written down (server/errors.js) and answered plainly, instead of with Cloudflare's error page.
+async function answer(request, env, context) {
+  try {
+    return await handle(request, env);
+  } catch (e) {
+    console.error(e);
+    const page = `${request.method} ${new URL(request.url).pathname}`;
+    const noted = record(env, { kind: 'server', message: e?.message || String(e), stack: e?.stack || '', page, version: '', browser: '' }).catch(() => {});
+    if (context?.waitUntil) context.waitUntil(noted);
+    else await noted;
+    return fail(500, 'Something went wrong on our side. It has been noted. Please try again in a minute.');
+  }
+}
+
+export default { fetch: answer };

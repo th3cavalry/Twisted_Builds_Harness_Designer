@@ -1,0 +1,96 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Errors - Loomwerks</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
+<script data-version="539a8ba">
+// SPDX-License-Identifier: GPL-3.0-or-later
+// For a minute after a publish the servers can mix old and new files. This notices and loads the page again.
+// web/stamp.py puts it inside each published page and marks every script with the version it belongs to.
+window.pageFiles = { version: document.currentScript.dataset.version, seen: {} };
+window.loadAgain = () => {
+  if (pageFiles.waiting) return;
+  pageFiles.waiting = true;
+  let tries = 9; // no storage: never reload over and over
+  try {
+    tries = Number(sessionStorage.getItem('loadTries'));
+    sessionStorage.setItem('loadTries', tries + 1);
+  } catch {}
+  const again = tries < 6;
+  const show = () => {
+    const note = document.createElement('p');
+    note.id = 'load-note';
+    note.setAttribute('role', 'status');
+    note.style.cssText = 'position:fixed;inset:0;z-index:99;margin:0;padding:30vh 20px 0;text-align:center;font:18px system-ui;background:Canvas;color:CanvasText';
+    note.textContent = again ? 'The site is being updated. This page opens again in a few seconds.'
+      : 'Part of this page did not load. Check your connection, wait a minute, then reload the page.';
+    document.body.append(note);
+  };
+  if (document.body) show();
+  else addEventListener('DOMContentLoaded', show);
+  if (again) setTimeout(() => location.reload(), 6000);
+};
+window.filesMatch = () => Object.values(pageFiles.seen).every((v) => v === pageFiles.version);
+addEventListener('error', (event) => {
+  if (event.target instanceof HTMLScriptElement || event.target instanceof HTMLLinkElement) loadAgain();
+}, true);
+addEventListener('load', () => {
+  if (!filesMatch()) loadAgain();
+  if (!pageFiles.waiting && !window.loadsMore) try { sessionStorage.removeItem('loadTries'); } catch {}
+});
+</script>
+<script src="report.js"></script>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="site.css">
+<style>
+  #faults { padding: 0; }
+  .fault { background: var(--sheet); border-radius: 6px; padding: 12px 16px; margin: 0 0 12px; list-style: none; overflow-wrap: anywhere; }
+  .fault small { display: block; color: var(--quiet); }
+  .fault pre { white-space: pre-wrap; font-size: 13px; }
+  .fault div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .fault.fixed { opacity: .6; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="bar"><a class="brand" href="./">Loomwerks</a><div data-theme-menu></div></header>
+  <h1>Errors on the site</h1>
+  <p class="about">What went wrong on people's screens or on the server, newest first. It holds no names, addresses or harnesses, and is kept for 90 days after the last time.</p>
+  <ul id="faults"></ul>
+  <p data-report></p>
+</div>
+<script type="module">
+const make = (tag, text = '', more = {}) => Object.assign(document.createElement(tag), { textContent: text, ...more });
+const faults = document.querySelector('#faults');
+const call = async (path, method = 'GET', body) => {
+  const reply = await fetch(path, { method, body: body && JSON.stringify(body) });
+  if (!reply.ok) throw new Error((await reply.json().catch(() => ({}))).error || `The server answered ${reply.status}.`);
+  return reply.json();
+};
+const day = (at) => new Date(at * 1000).toLocaleString();
+async function draw() {
+  const { errors } = await call('/api/errors');
+  faults.replaceChildren(...errors.map((e) => {
+    const item = make('li', '', { className: `fault${e.fixed ? ' fixed' : ''}` });
+    const more = make('details');
+    more.append(make('summary', 'Where in the code'), make('pre', e.place || 'Not known'));
+    const act = (text, method, body) => make('button', text, { onclick: () => call(`/api/errors/${e.id}`, method, body).then(draw).catch((x) => alert(x.message)) });
+    const facts = [e.message, '', `Page: ${e.page}`, `Browser: ${e.browser || '-'}`, `Site version: ${e.version || '-'}`, `Seen: ${e.count} times`, '', '```', e.place, '```'];
+    const issue = make('a', 'Make a GitHub issue', { className: 'button', target: '_blank', rel: 'noopener',
+      href: `https://github.com/th3cavalry/loomwerks/issues/new?${new URLSearchParams({ title: e.message.slice(0, 100), labels: 'bug', body: facts.join('\n') })}` });
+    const buttons = make('div');
+    buttons.append(e.fixed ? act('Open again', 'POST', { open: true }) : act('Mark as fixed', 'POST', {}), issue, act('Delete', 'DELETE'));
+    item.append(make('strong', e.message), make('small', `${e.count} time${e.count === 1 ? '' : 's'}, last ${day(e.last)}, first ${day(e.first)}`),
+      make('small', [e.kind === 'server' ? 'Server' : 'Page', e.page, e.browser, e.version && `version ${e.version}`, e.fixed && 'marked as fixed'].filter(Boolean).join(', ')),
+      more, buttons);
+    return item;
+  }));
+  if (!errors.length) faults.textContent = 'Nothing has gone wrong, as far as the site knows.';
+}
+draw().catch((e) => (faults.textContent = e.message === 'Not found.' ? 'This page is for the moderator. Sign in first.' : e.message));
+</script>
+</body>
+</html>

@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width">
 <title>Editor - Loomwerks</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
-<script data-version="c57afca">
+<script data-version="539a8ba">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // For a minute after a publish the servers can mix old and new files. This notices and loads the page again.
 // web/stamp.py puts it inside each published page and marks every script with the version it belongs to.
@@ -42,6 +42,7 @@ addEventListener('load', () => {
   if (!pageFiles.waiting && !window.loadsMore) try { sessionStorage.removeItem('loadTries'); } catch {}
 });
 </script>
+<script src="report.js"></script>
 <script src="theme.js"></script>
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="editor.css">
@@ -99,6 +100,8 @@ addEventListener('load', () => {
     <p id="status">Opening the editor...</p>
     <nav id="tools" aria-label="Tools" hidden></nav>
     <button id="problems" hidden></button>
+    <button id="block-news" hidden></button>
+    <div id="report-corner" data-report></div>
     <section id="problem-list" aria-label="Things to check" hidden></section>
     <button id="classic-done" hidden>Back to the main panel</button>
     <section id="pins" aria-label="Pin table" hidden></section>
@@ -137,6 +140,13 @@ addEventListener('load', () => {
     <label>Note <textarea name="note" rows="3" maxlength="1000"></textarea></label>
     <button value="send">Save</button> <button value="" formnovalidate>Cancel</button>
   </form>
+</dialog>
+<dialog id="news">
+  <h3>Newer versions of blocks you used</h3>
+  <p>Nothing changes until you press Update. It corrects the names and notes of pins that you have not changed yourself.
+    Wires, plugs and pin numbers stay as they are; what is new about them is listed for you to do.</p>
+  <ul id="news-list"></ul>
+  <form method="dialog"><button>Close</button></form>
 </dialog>
 <dialog id="join">
   <h3>Join</h3>
@@ -297,12 +307,12 @@ addEventListener('load', () => {
 <script src="account.js"></script>
 <script>
   window.loadsMore = true;
-  const engineFile = 'engine-b78026dff882.wasm'; // web/stamp.py puts the published name here
+  const engineFile = 'engine-7c25d0a9f681.wasm'; // web/stamp.py puts the published name here
   const status = document.querySelector('#status');
   // The app's own files are read first, so that they are in place when it starts.
   import('./keepfiles.js').then((keep) => keep.openKept()).then((restore) => qtLoad({ preRun: [restore], locateFile: (name) => (name.endsWith('.wasm') ? engineFile : name), qt: {
     onLoaded: () => { status.style.display = 'none'; },
-    onExit: () => { status.textContent = 'The app closed. Reload the page to start again.'; status.style.display = 'block'; },
+    onExit: (exit) => { window.tellError?.(new Error(exit?.text || `code ${exit?.code}`), 'The app closed'); status.textContent = 'The app closed. Reload the page to start again.'; status.style.display = 'block'; },
     entryFunction: window.twisted_harness_designer_entry,
     containerElements: [document.querySelector('#screen')],
   } })).then((app) => import('./shell.js').then(({ startShell }) => startShell(app)).then(() => {
@@ -311,6 +321,7 @@ addEventListener('load', () => {
     try { sessionStorage.removeItem('loadTries'); } catch {}
   })).catch(async (e) => {
     console.error(e);
+    window.tellError?.(e, 'The app could not start');
     status.textContent = 'The app could not start in this browser.';
     status.style.display = 'block';
     // A script that did not arrive, not a browser that cannot run the app.
