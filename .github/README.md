@@ -21,6 +21,8 @@ Wiring harness design in your browser. Lay it out like it sits in the car, and g
 
 ## What is ours
 
+- **Schematic view** with real wire colors, wiring by dragging from pin to pin, and one-press Tidy up.
+- **Voltage drop and concentric twist plans,** and extra checks in the problem list.
 - **Layout view** with real wire colors and sleeving, for mouse, trackpad and touch.
 - **Properties, pin table, parts and cut list,** with a cutting mode for the bench.
 - **Cables in one press:** CAN pairs, shielded pairs and plain twisted cables.

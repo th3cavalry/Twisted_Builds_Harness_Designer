@@ -1,5 +1,18 @@
 ## 2026-12-30
 
+- **Our own Schematic view,** with mouse, trackpad and touch. Connectors show each pin's wire color, wires are drawn in
+  their real colors with stripes, and CAN pairs and shields look like what they are. Drag from pin to pin to run a wire,
+  pick its colors before you draw it, type names on the drawing, and drag a wire's middle to move its run.
+  View > Original schematic view brings the original back.
+- **Tidy up:** one button sorts a sheet, keeping parts that share a splice together. Undo brings the old places back.
+- **Voltage drop:** enter a wire's amps and the panel shows the volts lost along its length, and which gauge would keep
+  the loss under 3%. It uses copper at 68 F (20 C) and is a guide, not a safety check; heat is not included.
+- **Concentric twist plan:** pick a branch to see how its wires lay up in layers, which way each layer turns, how many
+  fillers it needs and its size, with a sheet to print for the bench.
+- **More checks** in the problem list: too much voltage drop, two wires that look swapped end to end, repeated pin
+  numbers, splices with fewer than two wires and loose ends with none.
+- **Fixed:** windows such as Export and Preferences opened behind the Layout view.
+- **Fixed:** the app's keyboard shortcuts now also work while a drawing has the keys.
 - **New name: Loomwerks,** with its own logo and address, harness.project2.build. It is still built on the engine of
   Twisted Builds Harness Designer, and harness files still open in either.
 - **Phones:** the original's own windows, such as Recover Unsaved Work, now fit on a small screen.

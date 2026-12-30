@@ -14,7 +14,7 @@ button.small { min-height: 30px; padding: 0 10px; font-size: 14px; }
 button.danger { background: light-dark(#c22a2a, #c23a3a); color: #fff; }
 button.danger:hover { background: #a31f1f; }
 button:disabled { opacity: .4; cursor: default; }
-.app-window :is(#parts, #layout, #schematic) { visibility: hidden; } .waiting :is(#inspector, #properties, #tools) { display: none; }
+.waiting :is(#inspector, #properties, #tools) { display: none; }
 
 /* Top */
 #top { display: flex; align-items: center; gap: 6px; height: 54px; padding: 0 12px; background: var(--sheet); border-bottom: 1px solid var(--edge); position: relative; z-index: 6; }
@@ -27,7 +27,7 @@ button:disabled { opacity: .4; cursor: default; }
 .editor .menu > div { border-color: var(--edge); border-radius: 10px; box-shadow: var(--lift); }
 #menus .menu > div { left: 0; right: auto; min-width: 280px; max-height: 78vh; overflow: auto; }
 #menus hr { border: 0; border-top: 1px solid var(--edge); margin: 5px 0; }
-#menus .menu div button { min-height: 32px; justify-content: space-between; gap: 20px; }
+#menus .menu div button { min-height: 32px; justify-content: space-between; gap: 20px; text-align: left; white-space: nowrap; }
 #menus kbd { font: 13px Barlow; color: var(--quiet); }
 #menus .menu div button, .theme div button { padding-left: 30px; position: relative; }
 .menu button[aria-checked=true]::before { content: '\2713'; position: absolute; left: 10px; }
@@ -44,7 +44,7 @@ button:disabled { opacity: .4; cursor: default; }
 #stage { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--sheet); }
 /* Kept to itself: the app stacks its own windows with high z-indexes. */
 #screen { position: absolute; inset: 0; z-index: 0; isolation: isolate; }
-#stage > :not(#screen) { z-index: 2; }
+#stage > :not(#screen) { z-index: 2; } #screen.over { z-index: 8; background: #0004; }
 #stage #status { position: absolute; inset: 40% 0 auto; text-align: center; color: var(--quiet); }
 #tools { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); max-width: calc(100% - 24px); display: flex; align-items: stretch; gap: 2px; padding: 5px; background: var(--sheet); border: 1px solid var(--edge); border-radius: 14px; box-shadow: var(--lift); overflow-x: auto; scrollbar-width: none; }
 #tools button { flex: none; flex-direction: column; gap: 4px; min-width: 62px; min-height: 52px; padding: 5px 8px; border-radius: 10px; background: none; color: var(--quiet); font: 500 12px/1 Barlow; white-space: nowrap; }
@@ -73,7 +73,7 @@ button:disabled { opacity: .4; cursor: default; }
 .tray p { margin: 0 14px 6px; color: var(--quiet); font-size: 13.5px; } .tray ul { list-style: none; margin: 0; padding: 0 6px 6px; overflow: auto; scrollbar-width: thin; }
 .tray li button { width: 100%; justify-content: flex-start; background: none; font-weight: 400; min-height: 36px; padding: 0 8px; border-radius: 7px; cursor: grab; user-select: none; touch-action: none; } .tray li button:hover { background: var(--field); } .tray li .icon { color: var(--quiet); } .tray li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ghost { position: absolute; left: 0; top: 0; margin: -18px 0 0 -18px; display: flex; align-items: center; gap: 7px; padding: 8px 12px 8px 9px; border-radius: 9px; background: var(--action); color: #fff; box-shadow: var(--lift); pointer-events: none; font-size: 14.5px; }
-.board .empty { background: none; padding: 0; }
+.board .empty { background: none; padding: 0; pointer-events: none; } .board .empty button { pointer-events: auto; } .board:has(.typing, .hint:not(:empty)) .empty { visibility: hidden; }
 .colors { position: absolute; left: 50%; bottom: 104px; translate: -50% 0; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; background: var(--sheet); border: 1px solid var(--edge); border-radius: 12px; box-shadow: var(--lift); overflow-x: auto; scrollbar-width: none; } .colors[hidden] { display: none; } .colors > span { color: var(--quiet); font-size: 14px; white-space: nowrap; }
 .colors .which { flex: none; display: flex; background: var(--field); border-radius: 8px; padding: 2px; } .colors .which button { min-height: 28px; padding: 0 10px; background: none; border-radius: 6px; font-size: 14px; color: var(--quiet); } .colors .which [aria-pressed=true] { background: light-dark(#fff, #3a4048); color: var(--ink); box-shadow: 0 1px 2px #0002; }
 .colors .swatches { display: flex; gap: 5px; margin: 0; } .colors .swatches button { flex: none; width: 24px; } .wiring .hint { bottom: 164px; }

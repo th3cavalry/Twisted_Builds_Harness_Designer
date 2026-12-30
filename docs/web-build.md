@@ -41,6 +41,18 @@ look). It reads tbhLayout() and sends changes whose op starts with "layout." to 
 tst_webdata. The original's view keeps running underneath and is one View menu item away; three of its rules for
 splices (LayoutView::placeSpliceOnPoint, joinCutEnds, placeSpliceAlongLoom) are called rather than copied.
 
+The Schematic view works the same way: web/schematic.js and web/schematicdraw.js, tbhSchematic(), ops that start with
+"schematic." in src/app/ui/WebSchematic.cpp. That class is a friend of SchematicView and uses the hidden original view
+for wire routes, drop targets and moves, so check it first when a new version of the original does not build.
+web/floating.js holds the typing box and right-click menu both views share.
+
+src/app/ui/WebChecks.cpp has the voltage drop and our own entries in the problem list. A wire's amps (`loadAmps`) and
+the harness's volts (`systemVolts`) are saved as extra fields, which the original keeps but does not show.
+web/twist.js plans concentric twists; its numbers are tested in web/test.mjs.
+
+The app's own windows open inside #screen, under our views. shell.js puts #screen on top (class `over`) and hides the
+app's main window while one is open.
+
 Properties (web/inspector.js), the pin table (web/pins.js) and Parts (web/parts.js) are drawn by the page. They read
 and change the harness through src/app/ui/WebData.cpp, which has no browser code and is tested by tst_webdata: every
 change goes through the original's own undo commands, and fields have the names the .tbh format gives them. The app

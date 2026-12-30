@@ -219,8 +219,22 @@ export async function startShell(app) {
   }
   addEventListener('tbhchange', () => setTimeout(() => (follow(), show())));
 
+  // While a window of the app is open it is on top, over our own drawing or parts list, and has the keys.
+  // The app cannot answer then, so no answer means that one is open.
+  let windowOpen = false;
+  function raise(on) {
+    if (on === windowOpen) return;
+    windowOpen = on;
+    const root = canvases($('screen'))[0]?.getRootNode();
+    for (const node of [$('screen'), root?.host]) node?.classList.toggle('over', on && !!(board || partsOpen));
+    if (on) {
+      const top = [...(root?.querySelectorAll('.qt-window.has-border') || [])].at(-1);
+      (top && canvases(top)[0])?.focus();
+    } else if (!document.activeElement || $('screen').contains(document.activeElement) || document.activeElement === document.body) typeInDrawing();
+  }
   function show() {
     const now = state();
+    raise(!now || now.busy);
     if (!now) return;
     if (!menusDrawn) {
       drawMenus();
@@ -234,7 +248,6 @@ export async function startShell(app) {
       return show();
     }
     const name = app.tbhName();
-    document.body.classList.toggle('app-window', now.busy);
     const tab = now.tabs[now.tab];
     board = theirs.has(tab) || classic ? null : boards[tab]?.view || null;
     if (name !== lastName) for (const { view } of Object.values(boards)) view.reset();
@@ -277,11 +290,19 @@ export async function startShell(app) {
   }
   // The app's keys work from the panels too, and typing there stays there.
   document.addEventListener('keydown', (event) => {
-    if ($('screen').contains(event.target) || event.defaultPrevented || !(event.ctrlKey || event.metaKey) || document.querySelector('dialog[open]')) return;
+    if ($('screen').contains(event.target) || event.defaultPrevented || document.querySelector('dialog[open]')) return;
+    if (!(event.ctrlKey || event.metaKey) && !/^F\d+$/.test(event.key)) return;
     const key = event.key.toLowerCase();
     if (key === 's') document.querySelector('#account .main')?.click();
     else if ((key === 'z' || key === 'y') && !event.target.isBusy?.() && event.target.type !== 'search') engine.change({ op: key === 'y' || event.shiftKey ? 'redo' : 'undo' });
-    else return;
+    else if (!/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) {
+      // Any other shortcut in the app's menus.
+      const combo = [event.ctrlKey || event.metaKey ? 'Ctrl' : '', event.altKey ? 'Alt' : '', event.shiftKey ? 'Shift' : '', event.key.length === 1 ? event.key.toUpperCase() : event.key].filter(Boolean).join('+');
+      const find = (items) => items.map((i) => (i.items ? find(i.items) : i.keys === combo && i.on ? i : null)).find(Boolean);
+      const item = find(state(true)?.menus.map((m) => ({ items: m.items })) || []);
+      if (!item) return;
+      press(item.id, item.text);
+    } else return;
     event.preventDefault();
   });
   // After a click (not a key press) on a panel's button, keys go to the drawing again.
@@ -292,7 +313,8 @@ export async function startShell(app) {
   const frames = make('style', `.qt-window.has-border:not(.maximized) { border: 1px solid var(--line) !important; border-radius: 6px; overflow: hidden; }
     .title-bar, .qt-window.inactive .title-bar { background: var(--sheet) !important; color: var(--ink) !important; font: 600 16px Barlow !important; opacity: 1; }
     .title-bar .window-name { color: var(--ink) !important; font: 600 16px Barlow !important; }
-    .title-bar img { filter: var(--mark); }`);
+    .title-bar img { filter: var(--mark); }
+    :host(.over) .qt-window.has-title:not(.has-border) { visibility: hidden; }`);
   const root = canvases($('screen'))[0]?.getRootNode();
   if (root instanceof ShadowRoot) root.append(frames);
   // A press on the page closes a menu the app has open, as anywhere else.
