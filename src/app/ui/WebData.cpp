@@ -122,12 +122,20 @@ QJsonObject freeEndData(Document *document, const FreeEnd &f)
     return o;
 }
 
+QJsonObject connectorData(Document *document, const Connector &c);
+
 QJsonObject wireEndData(Document *document, const WireEnd &end)
 {
     QJsonObject o{{u"text"_s, describeWireEnd(document->model()->harness(), end)}};
     if (const auto *pin = std::get_if<PinRef>(&end)) {
         o[u"kind"] = u"connector"_s;
         o[u"id"] = pin->connectorId;
+        // The page shows where the wire goes on the connector's face.
+        if (const Connector *c = document->model()->find<Connector>(pin->connectorId)) {
+            o[u"connector"] = connectorData(document, *c);
+            const auto at = std::find_if(c->pins.begin(), c->pins.end(), [pin](const Pin &p) { return p.id == pin->pinId; });
+            o[u"pin"] = at != c->pins.end() ? at->label : QString();
+        }
     } else if (const auto *splice = std::get_if<SpliceRef>(&end)) {
         o[u"kind"] = u"splice"_s;
         o[u"id"] = splice->spliceId;
@@ -189,6 +197,15 @@ QJsonObject connectorData(Document *document, const Connector &c)
     o[u"pins"] = pins;
     o[u"supplied"] = c.premade.isSet() ? c.premade.partNumber : QString();
     o[u"inLibrary"] = housing != nullptr;
+    // `face` is the page's: where the pins sit (web/faces.js). One drawing does for every connector of a part number.
+    if (!c.extra[u"face"].isObject() && !c.partNumber.trimmed().isEmpty()) {
+        for (const Connector &other : h.connectors) {
+            if (other.partNumber.trimmed() == c.partNumber.trimmed() && other.extra[u"face"].isObject()) {
+                o[u"sameFace"] = other.extra[u"face"];
+                break;
+            }
+        }
+    }
     return o;
 }
 

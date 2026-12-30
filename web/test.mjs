@@ -282,4 +282,50 @@ assert.deepEqual(brought.change.connectors[0], { id: 'n1', block: { ...mark(1), 
 assert.deepEqual([brought.change.connectors[1].block.item, brought.change.connectors.length, brought.change.splices], [2, 2, [{ id: 'n3', block: { ...mark(0), revision: 2 } }]]);
 assert.deepEqual(brought.kept, ['BOX-2 pin 3: you have "My own name", the block now says "Reverse light".']);
 for (const b of BUILT_IN) assert.ok(BLOCK_KINDS[b.kind] && b.pins, b.id);
+// Connector faces.
+{
+  const { parseFace, seenFrom, faceTrouble, plainRows, builtInFace, faceOf } = await import('./faces.js');
+  const grid = (f) => { // the labels as rows, top to bottom, left to right
+    const rows = new Map();
+    for (const c of [...f.cells].sort((a, b) => a.y - b.y || a.x - b.x)) rows.set(c.y, [...(rows.get(c.y) || []), c.label]);
+    return [...rows.values()].map((r) => r.join(' ')).join('/');
+  };
+  // Three places wide; the one-pin row sits in the middle (x = 1.5).
+  const f = parseFace('1 . 3\n\n(4)\n5');
+  assert.deepEqual(f.cells.map((c) => [c.label, c.x, c.y, c.size]), [['1', 0.5, 0.5, 1], ['3', 2.5, 0.5, 1], ['4', 1.5, 1.75, 1.5], ['5', 1.5, 3, 1]]);
+  assert.deepEqual([f.w, f.h], [3, 3.5]);
+  // Four pins in a ring: radius 0.5 / sin(45 deg) = 0.7071; the first at the top, then clockwise.
+  const ring = parseFace('o 1 2 3 4');
+  assert.deepEqual(ring.cells.map((c) => [c.x.toFixed(2), c.y.toFixed(2)]), [['1.21', '0.50'], ['1.91', '1.21'], ['1.21', '1.91'], ['0.50', '1.21']]);
+  assert.equal(parseFace('o 1 2 3 4 5 6\no 7').cells[6].x.toFixed(3), '1.500'); // six around one: radius 1, middle at 1.5
+  assert.equal(grid(seenFrom({ rows: '1 2 3\n6 5 4', side: 'wire', latch: 'left' }, 'mating')), '3 2 1/4 5 6');
+  assert.equal(seenFrom({ rows: '1 2', side: 'wire', latch: 'left' }, 'mating').latch, 'right');
+  assert.equal(seenFrom({ rows: '1 2', side: 'mating', latch: 'top' }, 'mating').latch, 'top');
+  assert.deepEqual(faceTrouble('1 2 2 9', ['1', '2', '3']), { missing: ['3'], unknown: ['9'], twice: ['2'] });
+  assert.equal(plainRows(['1', '2', '3', '4', '5'], 2, 'loop'), '1 2 3\n. 5 4');
+  assert.equal(plainRows(['1', '2', '3', '4', '5', '6'], 2, 'same'), '1 2 3\n4 5 6');
+  // Against the drawings: TE's DT04-08PX from the wire side reads 4 3 2 1 over 5 6 7 8.
+  const wire = (part, labels) => grid(seenFrom(builtInFace(part, labels), 'wire'));
+  const front = (part, labels) => grid(seenFrom(builtInFace(part, labels), 'mating'));
+  assert.equal(wire('DT04-08PA'), '4 3 2 1/5 6 7 8');
+  assert.equal(wire('DTM06-12SA'), '1 2 3 4 5 6/12 11 10 9 8 7');
+  assert.equal(wire('DT06-3S', ['A', 'B', 'C']), 'B A/C'); // TE's DT06-3S-XXXX
+  assert.equal(front('DT04-3P', ['A', 'B', 'C']), 'B A/C'); // Turck, male 3 pin
+  assert.equal(front('DT06-4S'), '1 4/2 3'); // Turck, female 4 pin
+  assert.equal(front('DT04-6P'), '6 1/5 2/4 3'); // Turck, male 6 pin
+  assert.equal(front('DT06-2S'), '2 1');
+  assert.equal(wire('DTM06-3S-E007'), '1 2 3');
+  assert.equal(wire('4-1437290-0').split('/')[1], '10 11 12 13 14 15 16 17');
+  assert.equal(builtInFace('DTP06-2S'), null);
+  assert.equal(builtInFace('DT06-2P'), null);
+  for (const [part, n] of [['3-1437290-7', 26], ['4-1437290-1', 34], ['DT06-12SB', 12]])
+    assert.deepEqual(faceTrouble(builtInFace(part).rows, Array.from({ length: n }, (_, i) => `${i + 1}`)), { missing: [], unknown: [], twice: [] });
+  assert.equal(faceOf({ partNumber: 'DT06-2S', pins: [], face: { rows: '2 1' } }).from, 'own');
+  assert.equal(faceOf({ partNumber: 'none', pins: [] }), null);
+  const { knownFaces } = await import('./faces.js');
+  assert.deepEqual(knownFaces(Array(4).fill('1')).length, 6); // DT, DTM and DTP, both halves
+  assert.deepEqual(knownFaces(Array(26).fill('1')).map(([n]) => n), ['Superseal 1.0, 26-way ECU plug']);
+  assert.deepEqual(knownFaces(Array(5).fill('1')), []);
+}
+
 console.log('all page tests passed');

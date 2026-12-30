@@ -3,6 +3,7 @@ import { readDesign } from './tbh.js';
 import { csv, labelLines, labelRows, labelsOf, pinKey, pinRows } from './benchlist.js';
 import { showBoard } from './boardview.js';
 import { checkCircuit, circuitsOf } from './fuses.js';
+import { drawFace, faceOf, viewSide } from './faces.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, text = '', className = '') => {
@@ -150,7 +151,7 @@ function pinRow(connector, pin) {
     const mark = marks[key] || {};
     plan.value = mark.plan || '';
     done.checked = !!mark.done;
-    row.className = ['pin', mark.done && 'done', mark.plan].filter(Boolean).join(' ');
+    row.className = ['pin', mark.done && 'done', mark.plan, row.classList.contains('here') && 'here'].filter(Boolean).join(' ');
   };
   const change = (part) => {
     const mark = { ...marks[key], ...part };
@@ -165,6 +166,38 @@ function pinRow(connector, pin) {
   mark.append(plan, done);
   row.append(make('b', pin.label), text, mark);
   return row;
+}
+
+// The plug as it looks, with the wires that go in it. Tapping a cavity goes to its row.
+function facePart(connector, box) {
+  const face = faceOf(connector);
+  if (!face) return null;
+  const part = make('div', '', 'faces');
+  const draw = (picked = []) => {
+    const sides = make('div', '', 'sides');
+    for (const [side, text] of [['wire', 'Wire side'], ['mating', 'Mating side']]) {
+      const button = make('button', text);
+      button.setAttribute('aria-pressed', viewSide() === side);
+      button.onclick = () => {
+        viewSide(side);
+        draw(picked);
+      };
+      sides.append(button);
+    }
+    const pins = connector.pins.map((p) => ({ label: p.label, text: p.circuit || p.wires.map((w) => `${w.color} to ${w.to}`).join(', ') || 'Empty',
+      wires: p.wires.map((w) => ({ base: rgb(w.base), stripe: rgb(w.stripe) })) }));
+    part.replaceChildren(sides, drawFace(face, pins, { side: viewSide(), picked, name: connector.label || 'Connector', pick: (pin) => {
+      draw([pin.label]);
+      const row = [...box.querySelectorAll('.pin')].find((r) => r.dataset.pin === pin.label);
+      for (const other of box.querySelectorAll('.pin.here')) other.classList.remove('here');
+      row?.classList.add('here');
+      row?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    } }));
+    if (face.from === 'ours') part.append(make('small', `From ${face.source}. Check the numbers molded into your plug.`));
+  };
+  part.point = draw;
+  draw();
+  return part;
 }
 
 function progress() {
@@ -195,7 +228,22 @@ function draw() {
     box.append(make('summary', `${c.label || 'Connector'}${c.partNumber ? `, ${c.partNumber}` : ''} (${narrowed ? `${pins.length} of ` : ''}${c.pins.length} ${c.pins.length === 1 ? 'pin' : 'pins'})`));
     if (c.description) box.append(make('p', c.description));
     // Big harnesses have thousands of pins; rows are made when their connector is opened.
-    const fill = () => box.querySelector('.pin') || box.append(...pins.map((p) => pinRow(c, p)));
+    const fill = () => {
+      if (box.querySelector('.pin')) return;
+      const face = facePart(c, box);
+      box.append(...(face ? [face] : []), ...pins.map((p) => {
+        const row = pinRow(c, p);
+        row.dataset.pin = p.label;
+        if (face) {
+          const number = row.querySelector('b');
+          number.replaceChildren(Object.assign(make('button', p.label), { title: 'Show it on the plug', onclick: () => {
+            face.point([p.label]);
+            face.scrollIntoView({ block: 'nearest' });
+          } }));
+        }
+        return row;
+      }));
+    };
     box.ontoggle = () => box.open && fill();
     if (wasOpen.has(c.id) || connectors.length === 1 || (narrowed && pins.length <= 40)) {
       box.open = true;

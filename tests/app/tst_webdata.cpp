@@ -394,6 +394,42 @@ private slots:
         QVERIFY(!drop.contains(u"ok"));
     }
 
+    void sharesConnectorFaces()
+    {
+        // A second plug with J1's part number shows the face drawn for J1; a wire's ends bring their connector and pin.
+        Harness h = model()->harness();
+        QVERIFY(h.connectors.size() >= 2);
+        h.connectors[0].partNumber = h.connectors[1].partNumber = u"TEST-1"_s;
+        const QString first = h.connectors[0].id, second = h.connectors[1].id;
+        model()->reset(h);
+        const QJsonObject face{{u"rows"_s, u"1 2"_s}, {u"side"_s, u"wire"_s}, {u"latch"_s, u"top"_s}};
+        set(u"connector"_s, first, {{u"face"_s, face}});
+        pick(u"connector"_s, first);
+        QJsonObject item = web::selectionData(m_document, m_selection)[u"items"].toArray().first().toObject();
+        QCOMPARE(item[u"face"].toObject(), face);
+        QVERIFY(!item.contains(u"sameFace"));
+        pick(u"connector"_s, second);
+        item = web::selectionData(m_document, m_selection)[u"items"].toArray().first().toObject();
+        QCOMPARE(item[u"sameFace"].toObject(), face);
+        const Wire wire = model()->harness().wires.front();
+        const auto *pin = std::get_if<PinRef>(&wire.endA);
+        QVERIFY(pin);
+        const Connector *at = model()->find<Connector>(pin->connectorId);
+        QString label;
+        for (const Pin &p : at->pins)
+            if (p.id == pin->pinId)
+                label = p.label;
+        pick(u"wire"_s, wire.id);
+        const QJsonObject end = web::selectionData(m_document, m_selection)[u"summary"][u"endA"].toObject();
+        QCOMPARE(end[u"pin"].toString(), label);
+        QCOMPARE(end[u"connector"][u"id"].toString(), at->id);
+        // Taking the drawing away leaves no trace, and Undo brings it back.
+        set(u"connector"_s, first, {{u"face"_s, QJsonValue::Null}});
+        QVERIFY(!model()->find<Connector>(first)->extra.contains(u"face"));
+        change({{u"op"_s, u"undo"_s}});
+        QCOMPARE(model()->find<Connector>(first)->extra[u"face"].toObject(), face);
+    }
+
     void worksOutVoltageDrop()
     {
         // 18 AWG: 0.127 * 92^(18/39) = 1.0237 mm across, 0.8231 mm2. 1 m at 10 A: 10 * 0.01724 / 0.8231 = 0.2095 V.

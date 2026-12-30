@@ -209,3 +209,10 @@ dialog.ask { width: min(460px, 94vw); border-radius: 14px; border-color: var(--e
   #problems { bottom: calc(100px + env(safe-area-inset-bottom)); }
   #block-news { bottom: calc(146px + env(safe-area-inset-bottom)); }
 }
+.faces figure { margin: 12px 0 0; } .faces figcaption { font-size: 14px; color: var(--quiet); text-align: center; }
+.facebox { width: min(760px, 94vw); box-sizing: border-box; max-height: 92vh; overflow: auto; }
+.facebox .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; } .facebox .preview { align-self: center; }
+.facebox textarea { width: 100%; box-sizing: border-box; font: 500 17px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+.facebox .quick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0; font-size: 14px; } .facebox .quick input { width: 58px; }
+.facebox .go { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+@media (max-width: 620px) { .facebox .two { grid-template-columns: 1fr; } .facebox .preview { order: -1; } }

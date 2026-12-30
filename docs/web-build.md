@@ -114,3 +114,11 @@ which the engine keeps as an unknown field. The engine operations are `join` and
   ids are taken out of messages first, and no user or IP address is stored. The moderator reads them in `errors.html`.
   Entries go 90 days after they last happened; 500 different ones are kept at most.
 - This is the site's own code. The engine and the desktop app still contain no network code.
+
+## Connector faces
+
+web/faces.js reads and draws a face (no page needed, tested in web/test.mjs), web/faceview.js is its part of the
+Properties panel and the window to type one. A face is the connector's extra field `face`: `{rows, side, latch}`, where
+`rows` is what the person typed and `side` the one they looked at. WebData.cpp adds `sameFace`, the drawing of another
+connector with the same part number, and the connector and pin at each end of a picked wire. Built-in faces are only for
+arrangements seen on a maker's drawing; the comment above them names the drawings. Add no others without one.

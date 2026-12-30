@@ -1,5 +1,10 @@
 ## 2026-12-30
 
+- **See where each pin is on the plug.** Pick a connector and its face shows every cavity in its wire's color, from the
+  wire side or the mating side. Pick a wire and it is marked on both plugs. Tap a cavity to go to its wire. The Bench view
+  has it too, for the phone beside you. Deutsch DT and DTM, DTP 4-way and the 26 and 34-way Superseal ECU plugs are ready,
+  read off makers' drawings. For any other plug, type its rows as you see them, such as 1 2 3 above 6 5 4, or its rings
+  if it is round. A drawing does for every plug with that part number in the harness, and is saved in the file.
 - **Blocks:** parts of harnesses to put together, such as an engine, a gearbox or an ECU. Pick plugs in the Schematic view
   and choose Library > Save what I picked as a block, then add the block to any harness. Swap for what I picked takes one
   part out and puts another in, say a 6HP for an 8HP controller, and lists what each connection point could join to. Only

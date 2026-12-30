@@ -26,6 +26,9 @@
   .pin { display: grid; grid-template-columns: 3.2rem 1fr auto; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); align-items: center; }
   .pin b { font-size: 1.1rem; }
   .pin small { display: block; }
+  .pin b button { min-width: 44px; padding: 4px; font: inherit; }
+  .pin.here { background: color-mix(in srgb, var(--blue) 18%, transparent); }
+  .faces small { display: block; margin: 4px 0 10px; }
   .pin.done { opacity: .5; }
   .pin.remove .text { text-decoration: line-through; }
   .mark { display: flex; gap: 8px; align-items: center; }

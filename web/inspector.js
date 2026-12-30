@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The panel beside the drawing: what is selected, and its settings.
 import { plan, showPlan } from './twist.js';
+import { editFace, faceSection, wireFaces } from './faceview.js';
 import { el, icon, dot, wireBar, COLORS, paint, colorName, suggest, lengthText, fractionText } from './kit.js';
 
 const FREE_ENDS = { flyingLead: 'Flying lead', eyelet: 'Eyelet', ringTerminal: 'Ring terminal', bare: 'Bare end', cut: 'Cut in a wire' };
@@ -148,6 +149,7 @@ export function startInspector(box, engine, act) {
         sameLook ? el('div.hero-wire', {}, wireBar(first.baseColor, first.stripeColor)) : el('div.hero-wire.many', {}, items.slice(0, 7).map((w) => wireBar(w.baseColor, w.stripeColor))),
         el('div.result', {}, el('strong', { class: s.lengthKnown ? null : 'open' }, s.length.replace(' (override)', '')), one && first.lengthOverrideMm !== undefined ? el('span.soft', {}, ' set by hand') : null, s.lengthDetail ? el('details', {}, el('summary', {}, one && s.lengthKnown ? 'How it adds up' : 'Why'), el('p', {}, s.lengthDetail)) : null)),
         one ? section('Runs between', jump(s.endA), jump(s.endB)) : null,
+        one ? wireFaces([s.endA, s.endB], () => draw(true)) : null,
         section(null, one ? row('Name', input('name', { options: () => engine.choices({ what: 'circuits' }) })) : null, one ? row('Circuit', input('circuitId')) : null, row('Size', size),
           row('Type', select('wireTypeId', [['', 'None'], ...s.wireTypes.map((t) => [t.value, t.text])], { disabled: supplied }), one && s.diameter ? `${s.diameter} across${s.diameterNote ? `, ${s.diameterNote}` : ''}` : null)),
         data.cables.length ? section(data.cables.length === 1 ? 'Part of a cable' : 'Part of cables', data.cables.map(jump)) : one || supplied ? null : group(items),
@@ -170,6 +172,10 @@ export function startInspector(box, engine, act) {
       };
       return [head('connector', c.label || 'Unnamed connector', [c.partNumber, `${wired} of ${c.pins.length} pins wired`].filter(Boolean).join(', ')),
         section(null, row('Name', input('label')), row('Housing', input('partNumber', { placeholder: 'Part number', options: () => engine.choices({ what: 'housings' }) }), c.partNumber && !c.inLibrary ? 'Not in the parts library, so parts are not checked' : null)),
+        faceSection(c, { redraw: () => draw(true), edit: (item, face) => editFace(engine, item, face), pick: (pin) => {
+          const p = c.pins.find((x) => x.id === pin.id);
+          p.wires.length ? engine.change({ op: 'select', kind: 'wire', id: p.wires[0].id }) : act.editPins(c.id);
+        } }),
         el('section.pinlist', {}, el('div.label', {}, el('h3', {}, 'Pins'), el('button.small', { type: 'button', onclick: () => act.editPins(c.id) }, icon('grow'), 'Edit pins')),
           el('ol', {}, lines.map((p) => {
             const trouble = Object.values(p.warnings).join(' ');
