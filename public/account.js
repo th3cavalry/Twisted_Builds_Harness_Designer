@@ -17,7 +17,6 @@ async function startAccount(app) {
   const { setupReader } = await import('./readpage.js');
   const { fromWireViz, isWholeHarness, toHarness } = await import('./wirelist.js');
   const { officeTables } = await import('./office.js');
-  const modules = await import('./modules.js');
   const pinDialog = document.querySelector('#pinlist');
   const pinForm = document.querySelector('#pinlist-form');
   const found = document.querySelector('#found');
@@ -28,7 +27,7 @@ async function startAccount(app) {
       title: 'Factory harnesses', hint: 'Make, model, chassis, engine or words', empty: 'No factory harnesses match.',
       up: 'Matches my car', down: 'Found an error',
     },
-    modules: { title: 'Modules', hint: 'Maker, model or part number' },
+    blocks: { title: 'Blocks' },
     connectors: { title: 'Find a connector', hint: 'Part number, make, model, chassis, engine' },
   };
   let kind = 'shared'; // which public list is showing
@@ -329,34 +328,11 @@ async function startAccount(app) {
       query ? 'No connector in an approved factory harness matches.' : 'Searches the approved factory harnesses.');
   }
 
-  // An aftermarket module's plugs, from modules.js, in the harness open in the app.
-  function addModule(m) {
-    const error = app.tbhAddConnectors(modules.moduleJson(m));
-    if (error) throw new Error(error);
-  }
-  async function showModules() {
-    const rows = modules.findModules(words.value).map((m) => {
-      const item = row(
-        [`${m.maker} ${m.name}`, `${modules.KINDS[m.kind]}, ${modules.pinCount(m)} pins in ${m.connectors.length} plug${m.connectors.length === 1 ? '' : 's'}`, m.note]
-          .filter(Boolean).join('\n'),
-        button('Add to my design', async () => {
-          dialog.close();
-          addModule(m);
-        }),
-      );
-      const source = document.createElement('a');
-      source.href = m.source[1];
-      source.target = '_blank';
-      source.rel = 'noopener';
-      source.textContent = m.source[0];
-      item.append(source);
-      return item;
-    });
-    words.placeholder = kinds.modules.hint;
-    show(kinds.modules.title, true, rows, 'No module matches. Try fewer words.');
-  }
+  const { setupBlocks } = await import('./blocksview.js');
+  const blocks = setupBlocks({ api, app, ready, row, button, show, words, dialog, report, signedIn: () => signedIn, isModerator: () => admin,
+    searching: () => (kind = 'blocks') });
 
-  const showList = () => ({ connectors: showConnectors, modules: showModules }[kind] || showLibrary)();
+  const showList = () => ({ connectors: showConnectors, blocks: blocks.list }[kind] || showLibrary)();
   search.onsubmit = (event) => {
     event.preventDefault();
     report(showList)();
@@ -511,9 +487,11 @@ async function startAccount(app) {
     // Without the server (a plain static copy of the site) the bar stays empty.
     const reply = await fetch('/api/me').catch(() => null);
     if (!reply || !reply.ok) return;
-    const { user, providers = [], admin: moderator, waiting } = await reply.json();
+    const { user, providers = [], admin: moderator, waiting: waitingFactory = 0, waitingBlocks = 0 } = await reply.json();
     signedIn = user;
     admin = !!moderator;
+    const waiting = waitingFactory + waitingBlocks;
+    const queue = { factory: waitingFactory, blocks: waitingBlocks };
     // A button that opens a short list.
     const menu = (title, items) => {
       const box = document.createElement('details');
@@ -528,12 +506,13 @@ async function startAccount(app) {
       return box;
     };
     const browse = Object.keys(kinds).map((which) =>
-      button(kinds[which].title + (which === 'factory' && waiting ? ` (${waiting} waiting)` : ''), async () => {
+      button(kinds[which].title + (queue[which] ? ` (${queue[which]} waiting)` : ''), async () => {
         kind = which;
         words.value = '';
         await showList();
       }),
     );
+    browse.push(button('Save what I picked as a block', () => blocks.save()));
     const add = button('Import', async () => ready().then(() => importPins()));
     if (!user) {
       const links = providers.map((p) => {
@@ -568,14 +547,14 @@ async function startAccount(app) {
 
   if (new URLSearchParams(location.search).get('signin') === 'failed') alert('Sign-in did not work. Please try again.');
   await refresh();
-  // Links from the other pages: ?designs=<id>, ?factory=<id> or ?shared=<id> opens one, ?module=<id>
-  // starts a harness with that module, ?import starts an import.
+  // Links from the other pages: ?designs=<id>, ?factory=<id> or ?shared=<id> opens one, ?block=<id>
+  // starts a harness with that block (?module= is its older name), ?import starts an import.
   const query = new URLSearchParams(location.search);
   for (const list of ['designs', 'factory', 'shared'])
     if (query.get(list)) await download(`/api/${list}/${query.get(list)}`, query.get('name') || 'Harness').catch((e) => alert(e.message));
-  const chosen = modules.MODULES.find((m) => m.id === query.get('module'));
-  if (chosen) report(async () => ready().then(() => addModule(chosen)))();
+  const block = query.get('block') || query.get('module');
+  if (block) report(() => blocks.start(block))();
   if (query.has('import')) importPins();
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["account.js"] = "cead117";
+;if (globalThis.pageFiles) pageFiles.seen["account.js"] = "e997bfa";

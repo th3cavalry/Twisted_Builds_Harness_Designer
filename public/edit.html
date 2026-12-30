@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width">
 <title>Editor - Loomwerks</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
-<script data-version="cead117">
+<script data-version="e997bfa">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // For a minute after a publish the servers can mix old and new files. This notices and loads the page again.
 // web/stamp.py puts it inside each published page and marks every script with the version it belongs to.
@@ -74,7 +74,10 @@ addEventListener('load', () => {
   #reading td.doubt { background: light-dark(#ffd54f, #6b5200); white-space: nowrap; }
   #reading td.doubt input { width: calc(100% - 2.2rem); }
   dialog label :is(input[type=radio], input[type=checkbox]) { display: inline; width: auto; }
-  #share, #submit { width: min(480px, 94vw); }
+  #share, #submit, #save-block { width: min(480px, 94vw); }
+  #join-list label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 10px; align-items: center; padding: 6px 0; margin: 0; border-top: 1px solid var(--line); }
+  #join-list select { margin: 0; }
+  #save-block-about, #join-open { white-space: pre-line; max-height: 30vh; overflow: auto; }
 </style>
 </head>
 <body class="editor">
@@ -115,6 +118,35 @@ addEventListener('load', () => {
     <button>Add comment</button>
   </form>
   <form method="dialog"><button>Close</button></form>
+</dialog>
+<dialog id="save-block">
+  <h3>Save as a block</h3>
+  <p id="save-block-about"></p>
+  <form id="save-block-form" method="dialog">
+    <label>Name <input name="name" maxlength="100" required placeholder="ZF 6HP28, M57 plug"></label>
+    <label>Kind <select name="kind" required></select></label>
+    <label>Fits <input name="fits" maxlength="200" placeholder="BMW E70 X5 35d, 2009-2013"></label>
+    <label>Checked how?
+      <select name="status" required>
+        <option value="">Choose...</option>
+        <option value="untested">Untested</option>
+        <option value="measured">Measured on the car</option>
+        <option value="verified">Verified and running</option>
+      </select></label>
+    <label>Where the pins come from <input name="source" maxlength="300" placeholder="My own harness, or a link to the maker's page"></label>
+    <label>Note <textarea name="note" rows="3" maxlength="1000"></textarea></label>
+    <button value="send">Save</button> <button value="" formnovalidate>Cancel</button>
+  </form>
+</dialog>
+<dialog id="join">
+  <h3>Join</h3>
+  <p>Each line is a connection point on the block. Pick where it goes. Only CAN wires on a bus that clearly matches are filled in for you.</p>
+  <p><strong>This matches names, not messages or currents.</strong> Two modules on the same CAN wires may still not understand each other, and a fuse has to suit the wire and the module.</p>
+  <form method="dialog">
+    <div id="join-list"></div>
+    <p id="join-open"></p>
+    <button value="join">Join them</button> <button value="">Leave it all open</button>
+  </form>
 </dialog>
 <dialog id="share">
   <h3>Share publicly</h3>
@@ -265,7 +297,7 @@ addEventListener('load', () => {
 <script src="account.js"></script>
 <script>
   window.loadsMore = true;
-  const engineFile = 'engine-a405ac2effb8.wasm'; // web/stamp.py puts the published name here
+  const engineFile = 'engine-b78026dff882.wasm'; // web/stamp.py puts the published name here
   const status = document.querySelector('#status');
   // The app's own files are read first, so that they are in place when it starts.
   import('./keepfiles.js').then((keep) => keep.openKept()).then((restore) => qtLoad({ preRun: [restore], locateFile: (name) => (name.endsWith('.wasm') ? engineFile : name), qt: {

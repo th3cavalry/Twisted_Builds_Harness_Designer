@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { readDesign } from './tbh.js';
 import { harnessPicture } from './picture.js';
-import { KINDS, findModules, pinCount } from './modules.js';
+import { BLOCK_KINDS, BUILT_IN } from './blocks.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, text = '', className = '') => {
@@ -66,37 +66,56 @@ for (const box of document.querySelectorAll('[data-list]')) {
   };
 }
 
-function moduleCard(m) {
+function blockCard(b) {
   const item = make('li', '', 'module');
   const open = make('a', '', 'open');
-  open.href = `edit.html?module=${m.id}`;
-  open.append(make('strong', `${m.maker} ${m.name}`), make('small', `${KINDS[m.kind]}, ${pinCount(m)} pins`));
+  open.href = `edit.html?block=${b.id}`;
+  open.append(make('strong', b.name), make('small', [BLOCK_KINDS[b.kind], b.fits, `${b.pins} pins`].filter(Boolean).join(', ')));
+  if (!b.builtIn) open.append(make('small', `${b.state === 'approved' ? '' : 'Only you can see this. '}${checked[b.status]}, by ${b.author}`));
   const pins = make('details');
   pins.append(make('summary', 'Pins'));
-  for (const c of m.connectors) {
-    const table = make('table');
-    table.append(make('caption', [c.label, c.partNumber, c.description].filter(Boolean).join(', ')));
-    for (const p of c.pins) {
-      const row = make('tr');
-      row.append(make('th', p.label), make('td', [p.circuit, p.notes].filter(Boolean).join('. ')));
-      table.append(row);
+  const draw = (data) => {
+    for (const c of data.connectors) {
+      const table = make('table');
+      table.append(make('caption', [c.label, c.partNumber, c.description].filter(Boolean).join(', ')));
+      for (const p of c.pins) {
+        const row = make('tr');
+        row.append(make('th', p.label), make('td', [p.circuitText, p.notes].filter(Boolean).join('. ')));
+        table.append(row);
+      }
+      pins.append(table);
     }
-    pins.append(table);
-  }
-  const source = make('a', m.source[0]);
-  source.href = m.source[1];
+  };
+  pins.ontoggle = async () => {
+    pins.ontoggle = null;
+    draw(b.data || (await (await get(`/api/blocks/${b.id}`)).json()).data);
+  };
+  const more = make('div', '', 'more');
   const start = make('a', 'Start a harness with it');
   start.href = open.href;
-  const more = make('div', '', 'more');
-  more.append(start, source);
-  item.append(open, ...(m.note ? [make('small', m.note)] : []), more, pins);
+  more.append(start);
+  if (/^https:\/\//.test(b.source)) {
+    const source = make('a', b.sourceName || 'Source');
+    source.href = b.source;
+    more.append(source);
+  }
+  item.append(open, ...(b.note ? [make('small', b.note)] : []), more, pins);
   return item;
 }
-const showModules = () => fill('modules', findModules($('module-words').value, $('module-kind').value).map(moduleCard),
-  'Nothing matches. Try fewer words, or ask for the module with the link above.');
-$('module-kind').append(...Object.entries(KINDS).map(([kind, title]) => new Option(title, kind)));
-$('module-kind').onchange = $('module-words').oninput = showModules;
-showModules();
+let latest = 0;
+async function showBlocks() {
+  const mine = ++latest;
+  const [query, kind] = [$('block-words').value, $('block-kind').value];
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const built = BUILT_IN.filter((b) => (!kind || b.kind === kind)
+    && words.every((w) => `${b.name} ${BLOCK_KINDS[b.kind]} ${b.data.connectors.map((c) => c.partNumber).join(' ')}`.toLowerCase().includes(w)));
+  const { blocks } = await (await get(`/api/blocks?q=${encodeURIComponent(query)}&kind=${kind}`)).json().catch(() => ({ blocks: [] }));
+  if (mine === latest) fill('blocks', [...blocks.filter((b) => b.state !== 'pending' || b.mine), ...built].map(blockCard),
+    'Nothing matches. Try fewer words, or ask for it with the link above.');
+}
+$('block-kind').append(...Object.entries(BLOCK_KINDS).map(([kind, title]) => new Option(title, kind)));
+$('block-kind').onchange = $('block-words').oninput = () => showBlocks().catch(() => {});
+showBlocks().catch(() => fill('blocks', BUILT_IN.map(blockCard), ''));
 
 if (new URLSearchParams(location.search).get('signin') === 'failed') alert('Sign-in did not work. Please try again.');
 const { user, providers = [] } = await get('/api/me').then((r) => r.json()).catch(() => ({ user: null }));
@@ -127,4 +146,4 @@ if (user) {
 }
 for (const list of ['factory', 'shared']) browse(list).catch(() => fill(list, [], 'The library could not be loaded. Reload the page to try again.'));
 
-;if (globalThis.pageFiles) pageFiles.seen["home.js"] = "cead117";
+;if (globalThis.pageFiles) pageFiles.seen["home.js"] = "e997bfa";

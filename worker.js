@@ -6,6 +6,7 @@
 // Secrets: GOOGLE_CLIENT_ID/_SECRET, GITHUB_CLIENT_ID/_SECRET.
 
 import { ai, forgetReadings, reader } from './ai.js';
+import { blocks } from './blocks.js';
 import { promptFor, SCHEMA } from './prompt.js';
 import { readHarness } from './tbh.js';
 import { bodyOf, fail, isAdmin, json, now, octets, randomToken, readLimited, sha256, text } from './util.js';
@@ -596,17 +597,22 @@ async function handle(request, env) {
     /^\/api\/(shared|factory)(?:\/([0-9a-f-]{36})(?:\/(copy|report|remove|vote|comments|approve|decline))?)?$/,
   );
   if (item) return library(request, env, user, url, item[1], item[2], item[3]);
+  const block = path.match(/^\/api\/blocks(?:\/([0-9a-f-]{36})(?:\/(submit|approve|decline))?)?$/);
+  if (block) return blocks(request, env, user, url, block[1], block[2]);
   if (path === '/api/ai' || path.startsWith('/api/ai/')) return ai(request, env, user, path.slice('/api/ai'.length + 1));
   if (path === '/api/prompt' && request.method === 'GET') return json({ prompt: promptFor(), schema: SCHEMA });
   if (path === '/api/connectors' && request.method === 'GET')
     return json({ connectors: await findConnectors(env, text(url.searchParams.get('q'), 200)) });
   if (path === '/api/me' && request.method === 'GET') {
     const waiting =
-      isAdmin(env, user) && (await env.DB.prepare("SELECT COUNT(*) AS n FROM factory WHERE state = 'pending'").first());
+      isAdmin(env, user) && (await env.DB.prepare(
+        "SELECT (SELECT COUNT(*) FROM factory WHERE state = 'pending') AS n, (SELECT COUNT(*) FROM blocks WHERE state = 'pending') AS blocks",
+      ).first());
     return json({
       user: user ? { name: user.name, provider: user.provider } : null,
       admin: isAdmin(env, user),
       waiting: waiting ? waiting.n : 0,
+      waitingBlocks: waiting ? waiting.blocks : 0,
       providers: Object.keys(PROVIDERS).filter((p) => credentials(env, p)),
     });
   }
@@ -626,7 +632,7 @@ async function handle(request, env) {
     await forgetReadings(env, user);
     await env.DB.batch(
       ['DELETE FROM reports WHERE user_id = ?', 'DELETE FROM votes WHERE user_id = ?',
-        'DELETE FROM comments WHERE user_id = ?', 'DELETE FROM bench WHERE user_id = ?', 'DELETE FROM account_ages WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM users WHERE id = ?']
+        'DELETE FROM comments WHERE user_id = ?', 'DELETE FROM blocks WHERE user_id = ?', 'DELETE FROM bench WHERE user_id = ?', 'DELETE FROM account_ages WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM users WHERE id = ?']
         .map((sql) => env.DB.prepare(sql).bind(user.id)),
     );
     const reply = json({});

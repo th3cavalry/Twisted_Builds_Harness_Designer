@@ -124,4 +124,4 @@ $('add').onsubmit = guard(async () => {
 });
 guard(show)();
 
-;if (globalThis.pageFiles) pageFiles.seen["readers.js"] = "cead117";
+;if (globalThis.pageFiles) pageFiles.seen["readers.js"] = "e997bfa";
