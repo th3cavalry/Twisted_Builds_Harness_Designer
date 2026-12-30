@@ -295,4 +295,4 @@ export async function startShell(app) {
   setInterval(show, 400);
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["shell.js"] = "22167ec";
+;if (globalThis.pageFiles) pageFiles.seen["shell.js"] = "4b67c0a";

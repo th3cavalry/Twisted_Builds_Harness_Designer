@@ -4,8 +4,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>Editor - Harness Designer (web app)</title>
-<script data-version="22167ec">
+<title>Editor - Loomwerks</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
+<script data-version="4b67c0a">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // For a minute after a publish the servers can mix old and new files. This notices and loads the page again.
 // web/stamp.py puts it inside each published page and marks every script with the version it belongs to.
@@ -78,7 +79,7 @@ addEventListener('load', () => {
 </head>
 <body class="editor">
 <header id="top">
-  <a class="brand" href="./" aria-label="Home"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 7h6c4 0 4 10 8 10h6" stroke="#d62728"/><path d="M2 12h20" stroke="currentColor"/><path d="M2 17h6c4 0 4-10 8-10h6" stroke="#1f5fd6"/></svg></a>
+  <a class="brand" href="./" aria-label="Home"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 4.5c6 0 6 5.5 11.5 6.5" stroke="#d62728"/><path d="M2 12h11.5" stroke="#f2b61b"/><path d="M2 19.5c6 0 6-5.5 11.5-6.5" stroke="#1f5fd6"/><path d="M14.5 12h7" stroke="currentColor" style="stroke-width:8;stroke-linecap:butt"/></svg></a>
   <div id="project"><strong id="project-name">Untitled harness</strong><span id="project-state"></span></div>
   <nav id="menus" aria-label="Menus"></nav>
   <nav id="tabs" aria-label="Views"></nav>
@@ -261,7 +262,7 @@ addEventListener('load', () => {
 <script src="account.js"></script>
 <script>
   window.loadsMore = true;
-  const engineFile = 'engine-1dac8ac1cd6b.wasm'; // web/stamp.py puts the published name here
+  const engineFile = 'engine-d11a44c64ab6.wasm'; // web/stamp.py puts the published name here
   const status = document.querySelector('#status');
   // The app's own files are read first, so that they are in place when it starts.
   import('./keepfiles.js').then((keep) => keep.openKept()).then((restore) => qtLoad({ preRun: [restore], locateFile: (name) => (name.endsWith('.wasm') ? engineFile : name), qt: {

@@ -4,9 +4,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>Harness Designer (web app)</title>
+<title>Loomwerks: wiring harness design in your browser</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
 <meta name="description" content="Design wiring harnesses in your browser, find factory pinouts, and share your own.">
-<script data-version="22167ec">
+<script data-version="4b67c0a">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // For a minute after a publish the servers can mix old and new files. This notices and loads the page again.
 // web/stamp.py puts it inside each published page and marks every script with the version it belongs to.
@@ -48,7 +49,7 @@ addEventListener('load', () => {
 <body>
 <div class="page">
   <header class="bar">
-    <a class="brand" href="./"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M2 7h6c4 0 4 10 8 10h6" stroke="#d62728"/><path d="M2 12h20" stroke="currentColor"/><path d="M2 17h6c4 0 4-10 8-10h6" stroke="#1f5fd6"/></svg>Harness Designer</a>
+    <a class="brand" href="./"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M2 4.5c6 0 6 5.5 11.5 6.5" stroke="#d62728"/><path d="M2 12h11.5" stroke="#f2b61b"/><path d="M2 19.5c6 0 6-5.5 11.5-6.5" stroke="#1f5fd6"/><path d="M14.5 12h7" stroke="currentColor" style="stroke-width:8;stroke-linecap:butt"/></svg>Loomwerks</a>
     <nav><a href="#factory">Factory harnesses</a><a href="#shared">Shared projects</a><a href="bench.html">Bench view</a></nav>
     <div data-theme-menu></div>
     <div id="who"></div>
@@ -73,8 +74,8 @@ addEventListener('load', () => {
     <header><h2>Shared projects</h2><input type="search" data-list="shared" placeholder="Vehicle, engine or words" aria-label="Search shared projects"></header>
     <ul class="list" id="shared-list"></ul>
   </section>
-  <p class="credit">The harness designer is made by <a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer">Twisted Builds LLC</a>.
-    This is an unofficial web version with a shared library added. <a href="https://github.com/th3cavalry/Twisted_Builds_Harness_Designer/tree/web">Source</a>,
+  <p class="credit">Loomwerks is built on the engine of <a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer">Twisted Builds Harness Designer</a> by Twisted Builds LLC.
+    We are independent: they do not run or endorse this site. <a href="https://github.com/th3cavalry/Twisted_Builds_Harness_Designer/tree/web">Source</a>,
     <a href="LICENSE.txt">GPLv3</a>, <a href="changelog.html">changelog</a>.</p>
 </div>
 <script type="module" src="home.js"></script>

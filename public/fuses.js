@@ -77,4 +77,4 @@ export function checkCircuit(wires, fuse, loads) {
   return found;
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["fuses.js"] = "22167ec";
+;if (globalThis.pageFiles) pageFiles.seen["fuses.js"] = "4b67c0a";
