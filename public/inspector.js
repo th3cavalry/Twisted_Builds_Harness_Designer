@@ -335,4 +335,4 @@ export function startInspector(box, engine, act) {
   return { draw, data: () => data };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["inspector.js"] = "62894f6";
+;if (globalThis.pageFiles) pageFiles.seen["inspector.js"] = "cead117";
