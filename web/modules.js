@@ -117,6 +117,62 @@ const LIST = [
     ],
   },
   {
+    id: 'maxxecu-gen2-race', kind: 'ecu', maker: 'MaxxECU', name: 'GEN2 RACE',
+    note: 'MX3 and MX4 use a keying that only MaxxECU sells (kits 2418 and 2419).',
+    source: ['GEN2 pinout page', 'https://maxxecu.com/webhelp/wirings-maxxecu_gen2_pinout.html'],
+    plugs: [
+      { label: 'MX1', partNumber: '4-1437290-0', description: 'Superseal 1.0, 34-pin, kit 2416', names: '',
+        pins: 'Ignition 1|Ignition 2|Ignition 3|Ignition 4|GP out 1 (ground)|GP out 2 (ground)|'
+          + 'GP out 3 (ground)|GP out 4 (ground)|Engine ground, to the cylinder head|Digital/VR 1 signal +|'
+          + 'Digital/VR 1 signal -|Digital/VR 1 supply|Digital/VR 1 shield|'
+          + 'Sensor ground, not to engine ground|CAN low|CAN high|GP out 5 (ground)|Digital/VR 2 signal +|'
+          + 'Digital/VR 2 signal -|Digital/VR 2 supply|Digital/VR 2 shield|+5V supply|Digital/VR 3 signal +|'
+          + 'Digital/VR 4 signal +|+12V supply 1, main|AIN 1|AIN 2|AIN 3|AIN 4|AIN 5|Injector 1|Injector 2|'
+          + 'Injector 3|Injector 4' },
+      { label: 'MX2', partNumber: '4-1437290-1', description: 'Superseal 1.0, 34-pin, kit 2417', names: '',
+        pins: 'Ignition 5|Ignition 6|GP out 6 (ground)|AIN 6|AIN 7|AIN 8|GP out 13 (H-bridge 1)|'
+          + 'GP out 14 (H-bridge 1)|Engine ground, to the cylinder head|WBO2 1 VS|WBO2 1 COM/VREF|'
+          + 'GP out 7 / WBO2 1 heater -|AIN 9|AIN 10|AIN 11|AIN 12|AIN 13|WBO2 1 RCAL|WBO2 1 IP|'
+          + 'WBO2 1 heater +12V|WBO2 1 shield|AIN 14|AIN 15|+12V supply 3, ignition key|'
+          + '+12V supply 2, for 12V outputs over 10 A|Knock 1 shield|Knock 1 -|Knock 1 +|Knock 2 shield|'
+          + 'Knock 2 -|Knock 2 +|AIN 16|Injector 5|Injector 6' },
+      { label: 'MX3', partNumber: '', description: '34-pin, kit 2418', names: '',
+        pins: 'GP out 15 (H-bridge 2)|GP out 16 (H-bridge 2)|Ignition 7|Ignition 8|Ignition 9|Ignition 10|'
+          + 'Ignition 11|Ignition 12|Engine ground, to the cylinder head|WBO2 2 VS|WBO2 2 COM/VREF|'
+          + 'GP out 8 / WBO2 2 heater -|WBO2 2 shield|GP out 9 (12V)|GP out 10 (12V)|GP out 11 (12V)|'
+          + 'GP out 12 (12V)|WBO2 2 RCAL|WBO2 2 IP|WBO2 2 heater +12V|AIN 17|AIN 18|AIN 19|AIN 20|AIN 21|'
+          + 'AIN 22|AIN 23|AIN 24|Injector 7|Injector 8|Injector 9|Injector 10|Injector 11|Injector 12' },
+      { label: 'MX4', partNumber: '', description: '34-pin, kit 2419', names: '',
+        pins: 'Digital/VR 5 shield|Digital/VR 5 signal -|Digital/VR 5 signal +|Digital/VR 6 shield|'
+          + 'Digital/VR 6 signal -|Digital/VR 6 signal +|Digital/VR 7 shield|Digital/VR 7 signal -|'
+          + 'Digital/VR 7 signal +|EGT 1 +, yellow|EGT 2 +, yellow|EGT 3 +, yellow|EGT 4 +, yellow|'
+          + 'EGT 5 +, yellow|EGT 6 +, yellow|EGT 7 +, yellow|EGT 8 +, yellow|EGT 1 -, red|EGT 2 -, red|'
+          + 'EGT 3 -, red|EGT 4 -, red|EGT 5 -, red|EGT 6 -, red|EGT 7 -, red|EGT 8 -, red|'
+          + 'Digital/VR 8 shield|Digital/VR 8 signal -|Digital/VR 8 signal +|CAN 2 low|CAN 2 high|'
+          + 'Injector 13|Injector 14|Injector 15|Injector 16' },
+    ],
+  },
+  {
+    id: 'holley-terminator-x', kind: 'ecu', maker: 'Holley', name: 'Terminator X and X Max',
+    note: 'Main harness plugs only. The X Max also has plugs for the throttle and transmission, which this manual does not list.',
+    source: ['Terminator X manual', 'https://images.carid.com/holley/items/pdf/550-916-manual.pdf'],
+    plugs: [
+      { label: 'J1A', partNumber: '', description: '34-pin', names: 'A',
+        pins: 'Coil - input|Fuel pump relay out (+12V, 10 A max)|Input 2|Input 4|TPS input|Points output|'
+          + 'WB1 COMPR2|WB1 shield|WB heater -|Switched +12V input|Manifold air temp input|Input 1|Input 3|'
+          + 'Cam/crank ground|Gauge output|WB1 COMPR1|WB1 VS-/IP+|Sensor ground|Coolant temp input|'
+          + 'Oil pressure input|Knock sensor 2 input|Cam input / bypass out|MAP sensor input|CAN low|'
+          + 'WB1 VS+|Sensor +5V|Bypass out|EST/Spout output|Knock sensor 1 input|Crank speed input|'
+          + 'Fuel pressure input|CAN high|WB1 IP+|WB heater +' },
+      { label: 'J1B', partNumber: '', description: '26-pin', names: 'B',
+        pins: 'IAC A low|IAC A high|PWM 4 output|Injector F (cyl 6)|Injector G (cyl 7)|Injector H (cyl 8)|'
+          + 'Injector E (cyl 5)|IAC B low|IAC B high|PWM 3 output|PWM 2 output|PWM 1 output|'
+          + 'Injector D (cyl 4)|Ground|EST B (cyl 2)|EST D (cyl 4)|EST F (cyl 6)|EST H (cyl 8)|'
+          + 'Injector A (cyl 1)|EST 12V output|EST A (cyl 1)|EST C (cyl 3)|EST E (cyl 5)|EST G (cyl 7)|'
+          + 'Injector C (cyl 3)|Injector B (cyl 2)' },
+    ],
+  },
+  {
     id: 'turbolamik-tcu', kind: 'tcu', maker: 'TurboLamik', name: 'TCU for ZF 6HP and 8HP', short: 'TurboLamik',
     note: 'The solenoid outputs depend on the gearbox: see the maker\'s page. It does not say what pins 49, 80 and 85 do, or which TCU version the table is for.',
     source: ['TurboLamik manual', 'https://manual.turbolamik.eu/docs/wiring/pinout/'],
@@ -177,13 +233,22 @@ const LIST = [
   },
   {
     id: 'autosportlabs-esp32-can-x2', kind: 'can', maker: 'Autosport Labs', name: 'ESP32-CAN-X2',
-    note: 'For the first board. Rev C has one 6-pin plug instead. The maker warns that pigtail colors may not match.',
+    note: 'For the first board. Rev C has one 6-pin plug: see its own entry. The maker warns that pigtail colors may not match.',
     source: ['Autosport Labs wiki', 'https://wiki.autosportlabs.com/ESP32-CAN-X2'],
     plugs: [
       { label: 'X1', partNumber: '', description: '4-pin', names: '',
         pins: '+12V in|CAN 1 high|CAN 1 low|Ground' },
       { label: 'X2', partNumber: '', description: '4-pin', names: '',
         pins: '+12V in|CAN 2 high|CAN 2 low|Ground' },
+    ],
+  },
+  {
+    id: 'autosportlabs-esp32-can-x2-revc', kind: 'can', maker: 'Autosport Labs', name: 'ESP32-CAN-X2 Rev C',
+    note: 'The pin order is not the same as on the first board. The maker warns that pigtail colors may not match.',
+    source: ['Rev C wiki page', 'https://wiki.autosportlabs.com/ESP32-CAN-X2/RevC'],
+    plugs: [
+      { label: 'plug', partNumber: '', description: 'JST-PH, 6-pin', names: '',
+        pins: 'CAN 1 low|CAN 2 low|CAN 2 high|Ground|CAN 1 high|+12V in' },
     ],
   },
 ];

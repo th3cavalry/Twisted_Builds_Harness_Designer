@@ -179,8 +179,8 @@ assert.deepEqual(plan([]), null);
 const sizes = Object.fromEntries(MODULES.map((m) => [m.id, m.connectors.map((c) => c.pins.length)]));
 assert.deepEqual(sizes, {
   'ecumaster-emu-pro-16': [34, 26, 34, 26], 'ecumaster-emu-black': [39, 24], 'haltech-elite-1500': [34, 26],
-  'hptuners-core-ecu': [34, 26, 34, 26], 'turbolamik-tcu': [90], 'ecumaster-pmu-16': [39, 1], 'bussmann-15303-1': [20, 2],
-  'autosportlabs-esp32-can-x2': [4, 4],
+  'hptuners-core-ecu': [34, 26, 34, 26], 'maxxecu-gen2-race': [34, 34, 34, 34], 'holley-terminator-x': [34, 26], 'turbolamik-tcu': [90], 'ecumaster-pmu-16': [39, 1], 'bussmann-15303-1': [20, 2],
+  'autosportlabs-esp32-can-x2': [4, 4], 'autosportlabs-esp32-can-x2-revc': [6],
 });
 for (const m of MODULES) {
   assert.ok(KINDS[m.kind] && m.source[1].startsWith('https://'), m.id);
@@ -195,6 +195,14 @@ assert.equal(pinOf('turbolamik-tcu', 0, '67').circuit, 'CAN 2 high, engine ECU')
 assert.equal(pinOf('turbolamik-tcu', 0, '80').circuit, '');
 assert.equal(pinOf('hptuners-core-ecu', 3, 'D24').circuit, 'CAN A P');
 assert.deepEqual(pinOf('haltech-elite-1500', 1, '23'), { label: '23', circuit: 'CAN high', notes: "Maker's loom: white" });
+assert.equal(pinOf('maxxecu-gen2-race', 0, '16').circuit, 'CAN high');
+assert.equal(pinOf('maxxecu-gen2-race', 0, '25').circuit, '+12V supply 1, main');
+assert.equal(pinOf('maxxecu-gen2-race', 1, '32').circuit, 'AIN 16');
+assert.equal(pinOf('maxxecu-gen2-race', 2, '29').circuit, 'Injector 7');
+assert.equal(pinOf('maxxecu-gen2-race', 3, '30').circuit, 'CAN 2 high');
+assert.equal(pinOf('holley-terminator-x', 0, 'A32').circuit, 'CAN high');
+assert.equal(pinOf('holley-terminator-x', 1, 'B14').circuit, 'Ground');
+assert.equal(pinOf('autosportlabs-esp32-can-x2-revc', 0, '6').circuit, '+12V in');
 assert.deepEqual(findModules('ecumaster', 'power').map((m) => m.id), ['ecumaster-pmu-16']);
-assert.deepEqual(findModules('4-1437290-1').map((m) => m.id), ['ecumaster-emu-pro-16']);
+assert.deepEqual(findModules('4-1437290-1').map((m) => m.id), ['ecumaster-emu-pro-16', 'maxxecu-gen2-race']);
 console.log('all page tests passed');
