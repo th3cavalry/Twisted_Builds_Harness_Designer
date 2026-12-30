@@ -53,4 +53,4 @@ export const pinRows = (connectors, marks) => [
   ),
 ];
 
-;if (globalThis.pageFiles) pageFiles.seen["benchlist.js"] = "e997bfa";
+;if (globalThis.pageFiles) pageFiles.seen["benchlist.js"] = "8a8bfb6";

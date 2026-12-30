@@ -18,4 +18,4 @@ if (typeof exports === 'object' && typeof module === 'object')
 else if (typeof define === 'function' && define['amd'])
   define([], () => twisted_harness_designer_entry);
 
-;if (globalThis.pageFiles) pageFiles.seen["twisted-harness-designer.js"] = "e997bfa";
+;if (globalThis.pageFiles) pageFiles.seen["twisted-harness-designer.js"] = "8a8bfb6";

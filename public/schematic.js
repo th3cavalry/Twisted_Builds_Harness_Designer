@@ -1243,4 +1243,4 @@ export function startSchematic(box, engine, { changed }) {
   };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["schematic.js"] = "e997bfa";
+;if (globalThis.pageFiles) pageFiles.seen["schematic.js"] = "8a8bfb6";

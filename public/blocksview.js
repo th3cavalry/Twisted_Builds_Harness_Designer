@@ -78,7 +78,9 @@ export function setupBlocks(page) {
     const error = app.tbhAddConnectors(JSON.stringify(toInsert(block, copy)));
     if (error) throw new Error(error);
     if (many || swap) edit({ op: 'schematic.tidy' });
-    ask(block, matches(await design(), block, copy, loose));
+    const now = await design();
+    // Alone in a new harness, there is nothing to join it to.
+    if (now.connectors.some((c) => c.block?.copy !== copy)) ask(block, matches(now, block, copy, loose));
   }
 
   // Pins that carry the same thing under the same name are one question.
@@ -110,6 +112,8 @@ export function setupBlocks(page) {
     joining.querySelector('h3').textContent = `Join ${block.name}`;
     document.querySelector('#join-list').replaceChildren(...rows.map((r) => r.label));
     document.querySelector('#join-open').textContent = open.length ? `Nothing in this design carries these. Wire them yourself:\n${open.join('\n')}` : '';
+    joining.querySelector('button[value=join]').hidden = !rows.length;
+    joining.querySelector('button[value=""]').textContent = rows.length ? 'Leave it all open' : 'Close';
     joining.returnValue = '';
     joining.onclose = report(async () => {
       if (joining.returnValue !== 'join') return;
@@ -182,4 +186,4 @@ export function setupBlocks(page) {
   return { list, save, start };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["blocksview.js"] = "e997bfa";
+;if (globalThis.pageFiles) pageFiles.seen["blocksview.js"] = "8a8bfb6";

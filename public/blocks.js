@@ -167,4 +167,4 @@ export const joins = (chosen) => chosen.filter(([, i]) => i >= 0).map(([m, i]) =
   from: m.from, to: m.fits[i].end, name: m.port.name, base: m.fits[i].base || m.port.base, stripe: m.fits[i].base ? m.fits[i].stripe : m.port.stripe,
 }));
 
-;if (globalThis.pageFiles) pageFiles.seen["blocks.js"] = "e997bfa";
+;if (globalThis.pageFiles) pageFiles.seen["blocks.js"] = "8a8bfb6";

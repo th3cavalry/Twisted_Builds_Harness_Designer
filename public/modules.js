@@ -289,4 +289,4 @@ export const moduleJson = (m) => JSON.stringify({
   wires: [], splices: [], freeEnds: [],
 });
 
-;if (globalThis.pageFiles) pageFiles.seen["modules.js"] = "e997bfa";
+;if (globalThis.pageFiles) pageFiles.seen["modules.js"] = "8a8bfb6";

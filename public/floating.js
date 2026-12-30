@@ -94,4 +94,4 @@ export function popMenu(box, { size, back }) {
   return menu;
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["floating.js"] = "e997bfa";
+;if (globalThis.pageFiles) pageFiles.seen["floating.js"] = "8a8bfb6";
