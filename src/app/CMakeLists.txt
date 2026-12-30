@@ -67,7 +67,8 @@ qt_add_resources(tbh_app_lib "default_library"
     BASE "${PROJECT_SOURCE_DIR}/resources"
     FILES "${PROJECT_SOURCE_DIR}/resources/default-library/library.json"
           "${PROJECT_SOURCE_DIR}/resources/default-library/seeded-before-0.1.2.json"
-          "${PROJECT_SOURCE_DIR}/resources/icons/twisted-harness-designer.png")
+          "${PROJECT_SOURCE_DIR}/resources/icons/twisted-harness-designer.png"
+          "${PROJECT_SOURCE_DIR}/resources/icons/loomwerks.png")
 target_link_libraries(tbh_app_lib PUBLIC tbh_core Qt6::Widgets Qt6::PrintSupport)
 tbh_set_warnings(tbh_app_lib)
 

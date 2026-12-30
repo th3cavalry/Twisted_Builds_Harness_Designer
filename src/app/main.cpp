@@ -34,7 +34,9 @@ int main(int argc, char *argv[])
     // anything reads the settings.
     const tbh::app::portable::Setup portableSetup = tbh::app::portable::detect(tbh::app::portable::programFolder());
     tbh::app::portable::apply(portableSetup);
-#ifndef Q_OS_MACOS
+#ifdef Q_OS_WASM
+    QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/loomwerks.png")));
+#elif !defined(Q_OS_MACOS)
     // macOS takes the Dock icon from the bundle's .icns instead.
     QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/twisted-harness-designer.png")));
 #endif

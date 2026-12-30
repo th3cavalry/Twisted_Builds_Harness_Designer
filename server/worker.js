@@ -10,6 +10,7 @@ import { promptFor, SCHEMA } from './prompt.js';
 import { readHarness } from './tbh.js';
 import { bodyOf, fail, isAdmin, json, now, octets, randomToken, readLimited, sha256, text } from './util.js';
 
+const SOURCE = 'https://github.com/th3cavalry/Twisted_Builds_Harness_Designer/tree/loomwerks'; // the one place to change it
 const MAX_BYTES = 1_500_000; // under D1's row limit
 const MAX_DESIGNS = 100;
 const SESSION_SECONDS = 30 * 24 * 3600;
@@ -570,6 +571,12 @@ async function designs(request, env, user, url, id) {
 async function handle(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
+  if (url.hostname === 'project2.build') {
+    // The front page of the whole domain. Loomwerks itself lives at harness.project2.build.
+    if (path === '/' && env.ASSETS) return env.ASSETS.fetch(new Request(new URL('/project2', url), request));
+    if (!/^\/[\w./-]+\.(js|css|woff2|tbh|txt)$/.test(path)) return Response.redirect('https://project2.build/', 302);
+  }
+  if (path === '/source') return Response.redirect(SOURCE, 302);
 
   const auth = path.match(/^\/auth\/(google|github)(\/callback)?$/);
   if (auth && request.method === 'GET')

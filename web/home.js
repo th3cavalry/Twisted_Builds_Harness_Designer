@@ -85,7 +85,7 @@ if (user) {
     'Nothing here yet. Start a project, or import a wire list you already have.');
 } else {
   $('hero').hidden = false;
-  design('example.tbh').then((d) => $('hero-picture').append(harnessPicture(d))).catch(() => {});
+  design('example.tbh').then((d) => $('hero-picture').append(harnessPicture(d, { near: 0.8, lens: true }))).catch(() => {});
   $('who').append(...providers.map((p) => {
     const link = make('a', `Sign in with ${{ github: 'GitHub', google: 'Google' }[p]}`, 'button');
     link.href = `/auth/${p}`;

@@ -1,5 +1,6 @@
 ## 2026-12-30
 
+- **New home page pictures,** drawn like the Layout view. Move over the big harness to see the wires inside its braid.
 - **Our own Schematic view,** with mouse, trackpad and touch. Connectors show each pin's wire color, wires are drawn in
   their real colors with stripes, and CAN pairs and shields look like what they are. Drag from pin to pin to run a wire,
   pick its colors before you draw it, type names on the drawing, and drag a wire's middle to move its run.

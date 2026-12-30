@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Writes changelog.html from web/CHANGELOG.md and the app's own CHANGELOG.md.
+"""Writes changelog.html from web/CHANGELOG.md and docs/original/CHANGELOG.md.
 
 Usage: web/make-changelog.py OUTPUT   (needs the Python "markdown" package)
 """
@@ -50,7 +50,7 @@ PAGE = f'''<!doctype html>
 <h1>Twisted Builds Harness Designer</h1>
 <p>Written by Twisted Builds LLC, up to the version Loomwerks is built on. Some of it applies
 only to the desktop app. Newer versions: <a href="{UPSTREAM}/releases">their releases</a>.</p>
-{html(HERE.parent / 'CHANGELOG.md')}
+{html(HERE.parent / 'docs' / 'original' / 'CHANGELOG.md')}
 </section>
 </body>
 </html>

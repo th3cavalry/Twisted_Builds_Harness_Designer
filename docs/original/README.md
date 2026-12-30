@@ -11,7 +11,7 @@ lengths, bundle diameters and a bill of materials.
 **Privacy:** this application makes no network connections. No cloud, no accounts, no telemetry,
 no update checks. Your designs never leave your computer.
 
-Status: v0.1.3 released. See [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) for scope and
+Status: v0.1.3 released. See [docs/PROJECT_PLAN.md](../PROJECT_PLAN.md) for scope and
 roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## What's new in 0.1.3
@@ -305,7 +305,7 @@ ctest --preset release
 
 Qt Creator can open `CMakeLists.txt` directly and picks up the presets.
 
-How the installers are built is described in [packaging/README.md](packaging/README.md).
+How the installers are built is described in [packaging/README.md](../../packaging/README.md).
 
 ## Help, autosave and keyboard use
 
@@ -319,13 +319,13 @@ How the installers are built is described in [packaging/README.md](packaging/REA
 - **Keyboard:** in either editor, **]** / **[** move between items, arrow keys move the
   selection (**Shift** for bigger steps), **F2** renames, **Delete** deletes, **Esc** clears.
   Drawing wires and segments still needs a mouse.
-- **Languages:** the app is ready for translation; see [translations/README.md](translations/README.md).
+- **Languages:** the app is ready for translation; see [translations/README.md](../../translations/README.md).
 
 ## File format
 
 Harness files use the `.tbh` extension: a zip of human-readable JSON documents.
-See [docs/file-format.md](docs/file-format.md).
+See [docs/file-format.md](../file-format.md).
 
 ## License
 
-GNU General Public License v3.0 or later. See [LICENSE](LICENSE).
+GNU General Public License v3.0 or later. See [LICENSE](../../LICENSE).

@@ -1804,12 +1804,13 @@ void MainWindow::applyViewSettings(PdfExportOptions &options)
 QString MainWindow::aboutText()
 {
 #ifdef Q_OS_WASM
-    return tr("<h3>%1 %2</h3>"
-              "<p>Built on the engine of Twisted Builds Harness Designer by <b>Twisted Builds LLC</b>: "
+    return tr("<h3>%1</h3>"
+              "<p>Wiring harness design in your browser. Part of project2.build.</p>"
+              "<p>Built on the engine (version %2) of Twisted Builds Harness Designer by <b>Twisted Builds LLC</b>: "
               "github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer</p>"
               "<p>Loomwerks is independent. Twisted Builds does not run, support or endorse it, so "
               "please report problems to us, not to them.</p>"
-              "<p>Source: github.com/th3cavalry/Twisted_Builds_Harness_Designer (web branch)</p>"
+              "<p>Source: harness.project2.build/source</p>"
               "<p>Your designs stay in your browser unless you choose Save online, which stores a "
               "copy on our server.</p>"
               "<p>Licensed under the GNU General Public License v3 or later.</p>")

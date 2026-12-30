@@ -80,9 +80,10 @@ LICENSE as `yaml/LICENSE.txt` for WireViz files. Page tests: `node web/test.mjs`
 ## Taking in a new version of the original
   git fetch https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer.git main
   git push origin FETCH_HEAD:main          (keeps `main` an exact copy)
-  git switch web && git merge FETCH_HEAD
-Then rebuild, run all the tests and publish. The fork's front page is .github/README.md, which GitHub
-shows instead of README.md, so the original's README merges without conflicts.
+  git switch loomwerks && git merge FETCH_HEAD
+Then rebuild, run all the tests and publish. The original's README and changelog live in docs/original/ here, and git
+follows their changes there. Do not add a README.md or CHANGELOG.md at the top of the repository: the next merge would
+mix the two. Our front page is .github/README.md, which GitHub shows, and our changelog is web/CHANGELOG.md.
 
 web/keepfiles.js keeps the app's data folder in IndexedDB. web/bench.html is the phone page; it reads
 .tbh files itself (server/tbh.js) and never loads the app.

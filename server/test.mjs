@@ -267,4 +267,12 @@ for (const table of ['factory', 'comments', 'votes', 'factory_connectors', 'vers
   assert.equal((await ask('/engine-ffffffffffff.wasm')).status, 404);
   assert.equal((await ask('/engine-0123456789ab.wasm', 'POST')).status, 404);
 }
+// project2.build shows its own front page and the files that page needs, and nothing of Loomwerks.
+{
+  const ASSETS = { fetch: async (request) => new Response(new URL(request.url).pathname) };
+  const ask = (path) => worker.fetch(new Request(`https://project2.build${path}`), { ASSETS });
+  assert.equal(await (await ask('/')).text(), '/project2');
+  assert.equal(await (await ask('/fonts/barlow-latin-400-normal.woff2')).text(), '/fonts/barlow-latin-400-normal.woff2');
+  for (const path of ['/edit', '/api/me', '/auth/github']) assert.equal((await ask(path)).headers.get('Location'), 'https://project2.build/');
+}
 console.log('all server tests passed');
