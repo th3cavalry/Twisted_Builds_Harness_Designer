@@ -72,6 +72,14 @@ section.shelf { margin-top: 38px; }
 .list strong { display: block; margin-top: 9px; font-weight: 600; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
 .list small { display: block; color: var(--quiet); font-size: 14.5px; }
 .list .more { font-size: 14.5px; display: flex; gap: 14px; margin-top: 2px; }
+.about { margin: -4px 0 14px; color: var(--quiet); max-width: 75ch; }
+.shelf select { max-width: 40vw; }
+.module { background: var(--sheet); border-radius: 6px; padding: 4px 16px 14px; align-self: start; }
+.module .open:hover strong { color: var(--blue); }
+.module summary { cursor: pointer; margin-top: 8px; font-size: 14.5px; }
+.module table { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 14.5px; }
+.module caption { text-align: left; font-weight: 600; padding-bottom: 4px; }
+.module th { width: 3.2em; text-align: left; vertical-align: top; font-weight: 600; } .module th, .module td { padding: 3px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .empty { background: var(--sheet); border-radius: 6px; padding: 24px; margin: 0; color: var(--quiet); }
 .credit { margin-top: 56px; color: var(--quiet); font-size: 15px; max-width: 75ch; }
-@media (max-width: 640px) { .bar nav { display: none; } .bar > :last-child { margin-left: auto; } .hero .words { padding: 6px 20px 24px; } .hero .picture { height: 34vh; } }
+@media (max-width: 640px) { .bar nav { display: none; } .bar > :last-child { margin-left: auto; } .hero .words { padding: 6px 20px 24px; } .hero .picture { height: 34vh; } #modules header { flex-wrap: wrap; } #modules h2 { flex-basis: 100%; } #modules input { width: auto; flex: 1; min-width: 0; } }

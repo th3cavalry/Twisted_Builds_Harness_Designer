@@ -142,4 +142,4 @@ export function showBoard(layout, name, saved, keep, download) {
   draw();
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["boardview.js"] = "0db817a";
+;if (globalThis.pageFiles) pageFiles.seen["boardview.js"] = "62894f6";

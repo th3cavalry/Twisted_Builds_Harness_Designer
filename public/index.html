@@ -7,7 +7,7 @@
 <title>Loomwerks: wiring harness design in your browser</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
 <meta name="description" content="Design wiring harnesses in your browser, find factory pinouts, and share your own.">
-<script data-version="0db817a">
+<script data-version="62894f6">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // For a minute after a publish the servers can mix old and new files. This notices and loads the page again.
 // web/stamp.py puts it inside each published page and marks every script with the version it belongs to.
@@ -50,7 +50,7 @@ addEventListener('load', () => {
 <div class="page">
   <header class="bar">
     <a class="brand" href="./"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M2 4.5c6 0 6 5.5 11.5 6.5" stroke="#d62728"/><path d="M2 12h11.5" stroke="#f2b61b"/><path d="M2 19.5c6 0 6-5.5 11.5-6.5" stroke="#1f5fd6"/><path d="M14.5 12h7" stroke="currentColor" style="stroke-width:8;stroke-linecap:butt"/></svg>Loomwerks</a>
-    <nav><a href="#factory">Factory harnesses</a><a href="#shared">Shared projects</a><a href="bench.html">Bench view</a></nav>
+    <nav><a href="#factory">Factory harnesses</a><a href="#modules">Modules</a><a href="#shared">Shared projects</a><a href="bench.html">Bench view</a></nav>
     <div data-theme-menu></div>
     <div id="who"></div>
   </header>
@@ -69,6 +69,12 @@ addEventListener('load', () => {
   <section class="shelf" id="factory">
     <header><h2>Factory harnesses</h2><input type="search" data-list="factory" placeholder="Make, chassis or engine" aria-label="Search factory harnesses"></header>
     <ul class="list" id="factory-list"></ul>
+  </section>
+  <section class="shelf" id="modules">
+    <header><h2>Modules</h2><select id="module-kind" aria-label="Kind of module"><option value="">All kinds</option></select><input type="search" id="module-words" placeholder="Maker, model or part number" aria-label="Search modules"></header>
+    <p class="about">Aftermarket ECUs, transmission controllers, power distribution and CAN gateways, with pins from each maker's own pinout.
+      <a href="https://github.com/th3cavalry/loomwerks/issues/new?template=module.yml">Ask for one that is missing</a></p>
+    <ul class="list" id="modules-list"></ul>
   </section>
   <section class="shelf" id="shared">
     <header><h2>Shared projects</h2><input type="search" data-list="shared" placeholder="Vehicle, engine or words" aria-label="Search shared projects"></header>

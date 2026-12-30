@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { readDesign } from './tbh.js';
 import { harnessPicture } from './picture.js';
+import { KINDS, findModules, pinCount } from './modules.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, text = '', className = '') => {
@@ -65,6 +66,38 @@ for (const box of document.querySelectorAll('[data-list]')) {
   };
 }
 
+function moduleCard(m) {
+  const item = make('li', '', 'module');
+  const open = make('a', '', 'open');
+  open.href = `edit.html?module=${m.id}`;
+  open.append(make('strong', `${m.maker} ${m.name}`), make('small', `${KINDS[m.kind]}, ${pinCount(m)} pins`));
+  const pins = make('details');
+  pins.append(make('summary', 'Pins'));
+  for (const c of m.connectors) {
+    const table = make('table');
+    table.append(make('caption', [c.label, c.partNumber, c.description].filter(Boolean).join(', ')));
+    for (const p of c.pins) {
+      const row = make('tr');
+      row.append(make('th', p.label), make('td', [p.circuit, p.notes].filter(Boolean).join('. ')));
+      table.append(row);
+    }
+    pins.append(table);
+  }
+  const source = make('a', m.source[0]);
+  source.href = m.source[1];
+  const start = make('a', 'Start a harness with it');
+  start.href = open.href;
+  const more = make('div', '', 'more');
+  more.append(start, source);
+  item.append(open, ...(m.note ? [make('small', m.note)] : []), more, pins);
+  return item;
+}
+const showModules = () => fill('modules', findModules($('module-words').value, $('module-kind').value).map(moduleCard),
+  'Nothing matches. Try fewer words, or ask for the module with the link above.');
+$('module-kind').append(...Object.entries(KINDS).map(([kind, title]) => new Option(title, kind)));
+$('module-kind').onchange = $('module-words').oninput = showModules;
+showModules();
+
 if (new URLSearchParams(location.search).get('signin') === 'failed') alert('Sign-in did not work. Please try again.');
 const { user, providers = [] } = await get('/api/me').then((r) => r.json()).catch(() => ({ user: null }));
 if (user) {
@@ -94,4 +127,4 @@ if (user) {
 }
 for (const list of ['factory', 'shared']) browse(list).catch(() => fill(list, [], 'The library could not be loaded. Reload the page to try again.'));
 
-;if (globalThis.pageFiles) pageFiles.seen["home.js"] = "0db817a";
+;if (globalThis.pageFiles) pageFiles.seen["home.js"] = "62894f6";

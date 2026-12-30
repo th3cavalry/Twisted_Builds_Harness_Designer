@@ -77,4 +77,4 @@ export async function openKept() {
   };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["keepfiles.js"] = "0db817a";
+;if (globalThis.pageFiles) pageFiles.seen["keepfiles.js"] = "62894f6";

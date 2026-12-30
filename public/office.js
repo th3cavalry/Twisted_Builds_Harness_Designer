@@ -66,4 +66,4 @@ export async function officeTables(bytes) {
   }).filter(({ rows }) => rows.length);
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["office.js"] = "0db817a";
+;if (globalThis.pageFiles) pageFiles.seen["office.js"] = "62894f6";
