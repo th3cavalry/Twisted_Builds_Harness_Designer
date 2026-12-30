@@ -366,10 +366,10 @@ QJsonObject WebSchematic::data() const
         cables.append(o);
     }
     for (const Wire &w : h.wires) {
-        if (!seen(m_scene->wireItem(w.id)))
-            continue;
         QJsonObject o{{u"id"_s, w.id}, {u"base"_s, w.baseColor}, {u"stripe"_s, w.stripeColor}, {u"name"_s, w.name},
                       {u"circuit"_s, w.circuitId}, {u"gauge"_s, gaugeText(w.gauge)}, {u"style"_s, styleName(w.schematicRouteStyle)}};
+        if (!seen(m_scene->wireItem(w.id)))
+            o[u"away"] = true; // not drawn here, but a pin here may show its color
         if (w.factory)
             o[u"factory"] = true;
         if (shields.contains(w.id))
@@ -394,6 +394,7 @@ QJsonObject WebSchematic::data() const
     o[u"shapes"] = o.take(u"wires");
     o[u"bundles"] = o.take(u"cables");
     const QJsonObject rest{
+        {u"next"_s, QJsonObject{{u"base"_s, m_document->wireStyle().baseColor}, {u"stripe"_s, m_document->wireStyle().stripeColor}, {u"gauge"_s, gaugeText(m_document->wireStyle().gauge)}}},
         {u"units"_s, unitsSymbol(h.info.units)}, {u"sheets"_s, sheets}, {u"sheet"_s, m_scene->currentSheet()},
         {u"connectors"_s, connectors}, {u"splices"_s, splices}, {u"freeEnds"_s, freeEnds}, {u"wires"_s, wires},
         {u"cables"_s, cables}, {u"notes"_s, notes}, {u"elsewhere"_s, elsewhere}, {u"lit"_s, lit != nullptr},
@@ -705,6 +706,11 @@ QJsonObject WebSchematic::edit(const QJsonObject &change)
         }
         wire->setRunX(SchematicScene::snapped({change[u"x"].toDouble(), 0}).x());
         return {{u"wires"_s, wireShapes()}};
+    } else if (op == "next"_L1) { // the colors of the next wire drawn
+        WireStyle style = m_document->wireStyle();
+        style.baseColor = change[u"base"].toString(style.baseColor);
+        style.stripeColor = change[u"stripe"].toString(style.stripeColor);
+        m_document->setWireStyle(style);
     } else if (op == "straighten"_L1) { // back to the way a new wire runs
         if (m_model->placement(id))
             stack->push(new SetPlacementsCommand(m_model, {{id, std::nullopt}}, tr("Reset wire path")));

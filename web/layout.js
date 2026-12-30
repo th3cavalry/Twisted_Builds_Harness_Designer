@@ -2,6 +2,7 @@
 // The layout: the harness as it lies on the board. Drawn here, changed by the engine (WebLayout.cpp).
 import { el, icon, say, lengthText } from './kit.js';
 import * as art from './layoutdraw.js';
+import { popMenu, typer } from './floating.js';
 
 const GRID = 10;
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -541,40 +542,9 @@ export function startLayout(box, engine, { changed }) {
   };
 
   // ---- typing on the drawing ----
-  let typing = null;
-  function type({ at, value, unitText, label, area, done, next }) {
-    typing?.close(true);
-    const input = el(area ? 'textarea' : 'input', { 'aria-label': label, inputmode: unitText ? 'text' : null, rows: area ? 3 : null });
-    input.value = value;
-    const node = el(area ? 'div.typing.area' : 'div.typing', {}, unitText ? el('small', {}, label) : null, input, unitText ? el('span', {}, unitText) : null);
-    const put = () => {
-      const [x, y] = toScreen(at());
-      node.style.left = `${Math.max(80, Math.min(size[0] - 80, x))}px`;
-      node.style.top = `${Math.max(40, Math.min(size[1] - 60, y))}px`;
-    };
-    const close = async (keep, follow) => {
-      if (typing?.node !== node) return;
-      typing = null;
-      node.remove();
-      canvas.focus({ preventScroll: true });
-      if (keep && input.value.trim() !== value.trim()) await done(input.value);
-      if (follow) next?.();
-    };
-    input.onkeydown = (event) => {
-      event.stopPropagation();
-      if (event.key === 'Escape') close(false);
-      else if ((event.key === 'Enter' && !(area && event.shiftKey)) || (event.key === 'Tab' && next)) {
-        event.preventDefault();
-        close(true, event.key === 'Tab');
-      }
-    };
-    input.onblur = () => close(true);
-    typing = { node, close, put };
-    box.append(node);
-    put();
-    input.focus();
-    input.select();
-  }
+  const back = () => canvas.focus({ preventScroll: true });
+  const typing = typer(box, { place: toScreen, size: () => size, back });
+  const type = typing.type;
   function typeLength(id) {
     const g = segments.get(id);
     if (!g) return;
@@ -669,8 +639,8 @@ export function startLayout(box, engine, { changed }) {
   canvas.onpointerdown = (event) => {
     const p = spot(event);
     const touch = event.pointerType === 'touch';
-    typing?.close(true);
-    menu(null);
+    typing.close(true);
+    showMenu(null);
     canvas.focus({ preventScroll: true });
     canvas.setPointerCapture(event.pointerId);
     if (touch) {
@@ -714,7 +684,7 @@ export function startLayout(box, engine, { changed }) {
       if (act?.kind !== 'press' || act.moved) return;
       act = null;
       navigator.vibrate?.(8);
-      openMenu(p, hit);
+      openMenu(p, hit, true);
     }, 480);
   };
 
@@ -910,32 +880,9 @@ export function startLayout(box, engine, { changed }) {
   canvas.onmousedown = (event) => event.button === 1 && event.preventDefault();
 
   // ---- the right-click (or long press) menu ----
-  let list = null;
-  function menu(items, p) {
-    list?.remove();
-    list = null;
-    if (!items) return;
-    list = el('div.pop', { role: 'menu' }, items.filter(Boolean).map((i) => (i === '-' ? el('hr') : el('button', { type: 'button', role: 'menuitem', class: i.bad ? 'bad' : null, onclick: () => {
-      menu(null);
-      i.run();
-    } }, i.text))));
-    list.onkeydown = (event) => {
-      const all = [...list.querySelectorAll('button')];
-      const at = all.indexOf(document.activeElement);
-      if (event.key === 'Escape') {
-        menu(null);
-        canvas.focus();
-      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') all[(at + (event.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length].focus();
-      else return;
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    box.append(list);
-    list.style.left = `${Math.max(8, Math.min(p[0], size[0] - list.offsetWidth - 8))}px`;
-    list.style.top = `${Math.max(8, Math.min(p[1], size[1] - list.offsetHeight - 8))}px`;
-    list.querySelector('button').focus();
-  }
-  function openMenu(p, hit) {
+  const showMenu = popMenu(box, { size: () => size, back });
+  function openMenu(p, hit, held) {
+    const menu = (items, at) => showMenu(items, at, held);
     if (hit?.grip) hit = null;
     if (hit && !picked(hit.kind, hit.id)) select([hit]);
     const q = snap(toDrawing(p));
@@ -971,7 +918,6 @@ export function startLayout(box, engine, { changed }) {
     const p = n ? toScreen(n.at) : spot(event);
     openMenu(p, under(p));
   };
-  document.addEventListener('pointerdown', (event) => list && !list.contains(event.target) && menu(null), true);
 
   // ---- keys ----
   const selectAll = () => select([...scene.nodes.map((n) => ({ kind: 'nodes', id: n.id })), ...scene.segments.map((g) => ({ kind: 'segments', id: g.id })), ...scene.accessories.map((a) => ({ kind: 'accessories', id: a.id })), ...scene.notes.map((n) => ({ kind: 'notes', id: n.id }))]);
@@ -1165,7 +1111,7 @@ export function startLayout(box, engine, { changed }) {
     if (waiting) cancelAnimationFrame(waiting);
     waiting = 0;
     frame(performance.now()); // at once: a cleared canvas would flash
-    typing?.put();
+    typing.put();
   }).observe(box);
 
   return {
@@ -1180,8 +1126,8 @@ export function startLayout(box, engine, { changed }) {
       open = on;
       box.hidden = !on;
       if (!on) {
-        typing?.close(true);
-        menu(null);
+        typing.close(true);
+        showMenu(null);
         return;
       }
       size = [box.clientWidth, box.clientHeight];

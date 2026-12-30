@@ -17,6 +17,8 @@ export function makeEngine(app) {
     choices: (request) => read(() => app.tbhChoices(JSON.stringify(request))) || [],
     // True once done. Asks first where wires would be deleted.
     change: async (change) => !!(await engine.ask(change)),
+    // Without waiting or messages: for every step of a drag.
+    now: (change) => read(() => app.tbhEdit(JSON.stringify(change))),
     // The engine's answer, or null if it did not work.
     async ask(change) {
       const reply = read(() => app.tbhEdit(JSON.stringify(change)));
