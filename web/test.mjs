@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Run with: node web/test.mjs
+import { KINDS, MODULES, findModules } from './modules.js';
 import { plan } from './twist.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -174,4 +175,26 @@ assert.equal(mixed.core[0].wires[0].id, 'far');
 const pair = plan([...same(5), { id: 'h', od: 1.5, mm: 500, cable: { id: 'c' } }, { id: 'l', od: 1.5, mm: 500, cable: { id: 'c' } }]);
 assert.deepEqual([pair.core[0].wires.length, pair.core[0].od], [2, 3]);
 assert.deepEqual(plan([]), null);
+// Modules: plug sizes as the makers state them, no repeated pins or ids, and a source for each.
+const sizes = Object.fromEntries(MODULES.map((m) => [m.id, m.connectors.map((c) => c.pins.length)]));
+assert.deepEqual(sizes, {
+  'ecumaster-emu-pro-16': [34, 26, 34, 26], 'ecumaster-emu-black': [39, 24], 'haltech-elite-1500': [34, 26],
+  'hptuners-core-ecu': [34, 26, 34, 26], 'turbolamik-tcu': [90], 'ecumaster-pmu-16': [39, 1], 'bussmann-15303-1': [20, 2],
+  'autosportlabs-esp32-can-x2': [4, 4],
+});
+for (const m of MODULES) {
+  assert.ok(KINDS[m.kind] && m.source[1].startsWith('https://'), m.id);
+  for (const c of m.connectors) assert.equal(new Set(c.pins.map((p) => p.label)).size, c.pins.length, c.label);
+}
+// Spot checks against the makers' pages.
+const pinOf = (id, plug, label) => MODULES.find((m) => m.id === id).connectors[plug].pins.find((p) => p.label === label);
+assert.equal(pinOf('ecumaster-emu-pro-16', 3, 'D14').circuit, 'H-bridge 4A / Ignition 11');
+assert.equal(pinOf('ecumaster-emu-black', 0, '13').circuit, 'Battery +12V');
+assert.equal(pinOf('ecumaster-pmu-16', 0, '25').circuit, 'Ground');
+assert.equal(pinOf('turbolamik-tcu', 0, '67').circuit, 'CAN 2 high, engine ECU');
+assert.equal(pinOf('turbolamik-tcu', 0, '80').circuit, '');
+assert.equal(pinOf('hptuners-core-ecu', 3, 'D24').circuit, 'CAN A P');
+assert.deepEqual(pinOf('haltech-elite-1500', 1, '23'), { label: '23', circuit: 'CAN high', notes: "Maker's loom: white" });
+assert.deepEqual(findModules('ecumaster', 'power').map((m) => m.id), ['ecumaster-pmu-16']);
+assert.deepEqual(findModules('4-1437290-1').map((m) => m.id), ['ecumaster-emu-pro-16']);
 console.log('all page tests passed');

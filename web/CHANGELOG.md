@@ -1,5 +1,9 @@
 ## 2026-12-30
 
+- **Modules:** aftermarket ECUs, transmission controllers, power distribution and CAN gateways, ready to drop into a
+  harness with every pin named. Find them on the home page or under Library > Modules. The pins come from each maker's own
+  pinout, with a link to it. The first eight are from Ecumaster, Haltech, HP Tuners, TurboLamik, Eaton Bussmann and
+  Autosport Labs; there is a form to ask for others.
 - **Harnesses drawn from a pin table:** a wire's size can be left as Not known, and it then gets no made-up diameter or
   voltage drop. Before anything is laid out, one line says so in place of a warning per wire and connector.
 - **New home page pictures,** drawn like the Layout view. Move over the big harness to see the wires inside its braid.

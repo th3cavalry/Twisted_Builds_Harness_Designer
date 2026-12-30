@@ -1,0 +1,24 @@
+name: Ask for a module
+description: An aftermarket ECU, transmission controller, power module or CAN gateway to add to the Modules list.
+title: "Module: "
+labels: ["module"]
+body:
+  - type: input
+    id: module
+    attributes:
+      label: Maker and model
+      placeholder: Ecumaster PMU-24 DL
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Link to the maker's own pinout
+      description: We only add pins the maker publishes, so please link their page or manual, not a forum post or a scan.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Which version you have, plug part numbers, or pins you have checked yourself.
