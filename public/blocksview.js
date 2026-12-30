@@ -186,4 +186,4 @@ export function setupBlocks(page) {
   return { list, save, start };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["blocksview.js"] = "8a8bfb6";
+;if (globalThis.pageFiles) pageFiles.seen["blocksview.js"] = "c57afca";

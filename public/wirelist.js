@@ -244,4 +244,4 @@ export function fromWireViz(data) {
   return harness.finish(warnings);
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["wirelist.js"] = "8a8bfb6";
+;if (globalThis.pageFiles) pageFiles.seen["wirelist.js"] = "c57afca";
