@@ -94,4 +94,4 @@ if (user) {
 }
 for (const list of ['factory', 'shared']) browse(list).catch(() => fill(list, [], 'The library could not be loaded. Reload the page to try again.'));
 
-;if (globalThis.pageFiles) pageFiles.seen["home.js"] = "b8c522c";
+;if (globalThis.pageFiles) pageFiles.seen["home.js"] = "22167ec";

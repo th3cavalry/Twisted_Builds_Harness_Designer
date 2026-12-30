@@ -81,6 +81,10 @@ export async function startShell(app) {
   function drawMenus() {
     const now = state(true);
     if (!now) return;
+    if (document.body.classList.contains('waiting')) {
+      document.body.classList.remove('waiting');
+      place(); // the panel takes its room now
+    }
     menusDrawn = true;
     $('menus').replaceChildren(...now.menus.map((menu, i) => {
       const box = make('details');
@@ -282,6 +286,8 @@ export async function startShell(app) {
     if (!$('problem-list').contains(event.target) && !$('problems').contains(event.target)) $('problem-list').hidden = true;
     if (!$('screen').contains(event.target)) app.tbhDismiss();
   }, true);
+  // Until that window is closed it has all the room: the panel would cover part of it.
+  document.body.classList.add('waiting');
   drawMenus();
   follow();
   show();
@@ -289,4 +295,4 @@ export async function startShell(app) {
   setInterval(show, 400);
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["shell.js"] = "b8c522c";
+;if (globalThis.pageFiles) pageFiles.seen["shell.js"] = "22167ec";

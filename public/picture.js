@@ -86,4 +86,4 @@ export function harnessPicture(design) {
   return svg;
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["picture.js"] = "b8c522c";
+;if (globalThis.pageFiles) pageFiles.seen["picture.js"] = "22167ec";

@@ -14,7 +14,7 @@ button.small { min-height: 30px; padding: 0 10px; font-size: 14px; }
 button.danger { background: light-dark(#c22a2a, #c23a3a); color: #fff; }
 button.danger:hover { background: #a31f1f; }
 button:disabled { opacity: .4; cursor: default; }
-.app-window :is(#parts, #layout) { visibility: hidden; }
+.app-window :is(#parts, #layout) { visibility: hidden; } .waiting :is(#inspector, #properties, #tools) { display: none; }
 
 /* Top */
 #top { display: flex; align-items: center; gap: 6px; height: 54px; padding: 0 12px; background: var(--sheet); border-bottom: 1px solid var(--edge); position: relative; z-index: 6; }
