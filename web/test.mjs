@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Run with: node web/test.mjs
+import { BLOCK_KINDS, BUILT_IN, cutOut, joins, matches, signalOf, toInsert } from './blocks.js';
 import { KINDS, MODULES, findModules } from './modules.js';
 import { plan } from './twist.js';
 import assert from 'node:assert/strict';
@@ -205,4 +206,54 @@ assert.equal(pinOf('holley-terminator-x', 1, 'B14').circuit, 'Ground');
 assert.equal(pinOf('autosportlabs-esp32-can-x2-revc', 0, '6').circuit, '+12V in');
 assert.deepEqual(findModules('ecumaster', 'power').map((m) => m.id), ['ecumaster-pmu-16']);
 assert.deepEqual(findModules('4-1437290-1').map((m) => m.id), ['ecumaster-emu-pro-16', 'maxxecu-gen2-race']);
+// Blocks: what a name means.
+const means = (text) => { const v = signalOf(text); return v && [v.kind, v.level, v.bus].filter(Boolean).join(' '); };
+for (const [text, is] of Object.entries({
+  'PT-CAN high, selector': 'can high pt', 'CAN 2 low, engine ECU': 'can low pt', 'K-CAN low, cluster': 'can low k', 'CAN 1 high (PC)': 'can high 1',
+  'CAN A P': 'can high a', 'NOx after SCR, CAN high': 'can high nox', 'Wake-up, DDE': 'wake-up', 'Park/neutral': 'park or neutral', 'TCU ground': 'ground',
+  'Battery +12V, 15 A fuse': 'battery power', 'Ignition +12V': 'switched power', 'LIN, selector to transmission': 'LIN',
+  // Not something blocks share, or an input that is switched to ground.
+  'Injector 1': null, 'Sensor ground': null, 'A9 hand brake in, ground': null, 'A11 shift up, ground': null, 'Crankshaft ground, signal': null, '': null,
+})) assert.equal(means(text), is, text);
+
+// An engine and a gearbox on one bus. The gearbox goes out, another comes in, and only the bus is filled in.
+const P = (c, n) => ({ type: 'pin', connectorId: c, pinId: `${c}${n}` });
+const plug = (id, ...pins) => ({ id, label: id.toUpperCase(), pins: pins.map((circuitText, n) => ({ id: `${id}${n}`, label: String(n + 1), circuitText })) });
+const run = (id, name, endA, endB, baseColor = '') => ({ id, name, endA, endB, baseColor, stripeColor: '', routeSegmentIds: ['x'] });
+const S = (id) => ({ type: 'splice', spliceId: id });
+const car = {
+  connectors: [plug('dde', 'PT-CAN high', 'PT-CAN low', 'Injector 1'), plug('box', 'PT-CAN high', 'PT-CAN low', 'Transmission supply', 'LIN'), plug('sel', 'LIN'), plug('fuse', 'F13, 15 A'), plug('radio', 'K-CAN high')],
+  splices: [{ id: 'h', label: 'PT-CAN high' }, { id: 'l', label: 'PT-CAN low' }, { id: 'lin', label: 'LIN' }], freeEnds: [], cables: [{ id: 'c', wireIds: ['w5', 'w6'] }, { id: 'c2', wireIds: ['w1', 'w3'] }],
+  wires: [run('w1', 'PT-CAN high', P('dde', 0), S('h')), run('w2', 'PT-CAN low', P('dde', 1), S('l')), run('w3', 'PT-CAN high', P('box', 0), S('h'), 'BLK'), run('w4', 'PT-CAN low', S('l'), P('box', 1), 'YEL'),
+    run('w5', 'LIN', P('box', 3), S('lin')), run('w6', 'LIN', P('sel', 0), S('lin')), run('w7', 'Transmission supply, 15 A', P('fuse', 0), P('box', 2), 'RED')],
+};
+const out = cutOut(car, { connectors: ['box', 'sel'], splices: [], freeEnds: [] });
+assert.deepEqual(out.connectors.map((c) => c.id), ['box', 'sel']);
+assert.deepEqual([out.splices.map((x) => x.id), out.wires.map((x) => x.id), out.cables.map((x) => x.id)], [['lin'], ['w5', 'w6'], ['c']], 'the splice only they use comes along');
+assert.deepEqual(out.wires[0].routeSegmentIds, []);
+assert.deepEqual(out.ports.map((p) => [p.name, p.base]), [['PT-CAN high', 'BLK'], ['PT-CAN low', 'YEL'], ['Transmission supply, 15 A', 'RED']]);
+const lamik = BUILT_IN.find((b) => b.id === 'turbolamik-tcu');
+const put = toInsert(lamik, 'copy1');
+const gone = new Set(['box', 'sel']);
+const swapped = {
+  connectors: [...car.connectors.filter((c) => !gone.has(c.id)), ...put.connectors.map((c) => ({ ...c, id: 'new', pins: c.pins.map((p) => ({ ...p, id: `new-${p.label}` })) }))],
+  splices: car.splices.slice(0, 2), freeEnds: [], wires: car.wires.slice(0, 2),
+};
+const asked = matches(swapped, lamik, 'copy1', out.ports);
+const line = (name) => asked.find((m) => m.port.name === name);
+assert.equal(line('CAN 2 high, engine ECU').fits[0].label, 'Splice PT-CAN high');
+assert.equal(line('CAN 2 high, engine ECU').choice, 0);
+assert.ok(line('CAN 2 high, engine ECU').fits.every((f) => !f.label.startsWith('RADIO')), 'another bus is not offered');
+assert.equal(line('CAN 1 high, gear selector').choice, -1, 'the selector bus is not put on the engine bus by itself');
+assert.equal(line('Battery +12V, 15 A fuse').fits[0].label, 'FUSE pin 1, F13, 15 A', 'the feed that was left hanging comes first');
+assert.equal(line('Battery +12V, 15 A fuse').choice, -1, 'power is never filled in');
+assert.deepEqual(asked.filter((m) => m.choice >= 0).map((m) => m.port.name).sort(), ['CAN 2 high, engine ECU', 'CAN 2 low, engine ECU']);
+assert.deepEqual(joins(asked.map((m) => [m, m.choice])), [
+  { from: { pin: ['new', 'new-66'] }, to: { splice: 'l' }, name: 'CAN 2 low, engine ECU', base: 'YEL', stripe: '' },
+  { from: { pin: ['new', 'new-67'] }, to: { splice: 'h' }, name: 'CAN 2 high, engine ECU', base: 'BLK', stripe: '' },
+]);
+// Two powertrain buses that are not joined: no telling which.
+const twoBuses = { ...swapped, splices: [...swapped.splices, { id: 'h2', label: 'PT-CAN high' }], wires: [...swapped.wires, run('w9', 'PT-CAN high', P('fuse', 0), S('h2'))] };
+assert.equal(matches(twoBuses, lamik, 'copy1').find((m) => m.port.name === 'CAN 2 high, engine ECU').choice, -1);
+for (const b of BUILT_IN) assert.ok(BLOCK_KINDS[b.kind] && b.pins, b.id);
 console.log('all page tests passed');

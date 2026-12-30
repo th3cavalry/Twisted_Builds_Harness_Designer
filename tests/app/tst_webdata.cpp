@@ -312,6 +312,43 @@ private slots:
         QCOMPARE(model()->harness().wires.size(), size_t(2));
     }
 
+    void joinsEnds()
+    {
+        model()->reset(small());
+        const auto pin = [](const QString &c, const QString &p) { return QJsonObject{{u"pin"_s, QJsonArray{c, p}}}; };
+        const QJsonObject splice{{u"splice"_s, u"s1"_s}};
+        const int before = m_document->undoStack()->count();
+        const QJsonArray wires{QJsonObject{{u"from"_s, pin(u"a"_s, u"a2"_s)}, {u"to"_s, splice}, {u"name"_s, u"CAN high"_s}, {u"base"_s, u"BLU"_s}, {u"stripe"_s, u"RED"_s}},
+                               QJsonObject{{u"from"_s, pin(u"b"_s, u"b2"_s)}, {u"to"_s, splice}}};
+        QVERIFY(change({{u"op"_s, u"join"_s}, {u"wires"_s, wires}}).isEmpty());
+        QCOMPARE(model()->harness().wires.size(), size_t(3)); // small() has one
+        QCOMPARE(m_document->undoStack()->count(), before + 1); // one step for both
+        const Wire &made = model()->harness().wires[1];
+        QCOMPARE(made.name, u"CAN high"_s);
+        QCOMPARE(made.baseColor, u"BLU"_s);
+        QCOMPARE(made.gauge.value, 0.0); // not known
+        QVERIFY(made.endB == WireEnd(SpliceRef{u"s1"_s}));
+        change({{u"op"_s, u"undo"_s}});
+        QCOMPARE(model()->harness().wires.size(), size_t(1));
+        // An end that is gone, or a wire to itself, adds nothing.
+        for (const QJsonObject &to : {pin(u"a"_s, u"zz"_s), pin(u"a"_s, u"a2"_s), QJsonObject()}) {
+            const QJsonArray bad{wires[0], QJsonObject{{u"from"_s, pin(u"a"_s, u"a2"_s)}, {u"to"_s, to}}};
+            QVERIFY(change({{u"op"_s, u"join"_s}, {u"wires"_s, bad}}).contains(u"error"));
+            QCOMPARE(model()->harness().wires.size(), size_t(1));
+        }
+    }
+
+    void takesOut()
+    {
+        model()->reset(small());
+        change({{u"op"_s, u"takeOut"_s}, {u"connectors"_s, QJsonArray{u"a"_s}}});
+        QCOMPARE(model()->harness().connectors.size(), size_t(1));
+        QVERIFY(model()->harness().wires.empty()); // its one wire was on a
+        QCOMPARE(model()->harness().splices.size(), size_t(1));
+        change({{u"op"_s, u"undo"_s}});
+        QCOMPARE(model()->harness().wires.size(), size_t(1));
+    }
+
     void leavesUnknownsBlank()
     {
         // A harness drawn from a pin table: no size on the wire, nothing laid out.

@@ -15,7 +15,7 @@
 <div class="page">
   <header class="bar">
     <a class="brand" href="./"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M2 4.5c6 0 6 5.5 11.5 6.5" stroke="#d62728"/><path d="M2 12h11.5" stroke="#f2b61b"/><path d="M2 19.5c6 0 6-5.5 11.5-6.5" stroke="#1f5fd6"/><path d="M14.5 12h7" stroke="currentColor" style="stroke-width:8;stroke-linecap:butt"/></svg>Loomwerks</a>
-    <nav><a href="#factory">Factory harnesses</a><a href="#modules">Modules</a><a href="#shared">Shared projects</a><a href="bench.html">Bench view</a></nav>
+    <nav><a href="#factory">Factory harnesses</a><a href="#blocks">Blocks</a><a href="#shared">Shared projects</a><a href="bench.html">Bench view</a></nav>
     <div data-theme-menu></div>
     <div id="who"></div>
   </header>
@@ -35,11 +35,11 @@
     <header><h2>Factory harnesses</h2><input type="search" data-list="factory" placeholder="Make, chassis or engine" aria-label="Search factory harnesses"></header>
     <ul class="list" id="factory-list"></ul>
   </section>
-  <section class="shelf" id="modules">
-    <header><h2>Modules</h2><select id="module-kind" aria-label="Kind of module"><option value="">All kinds</option></select><input type="search" id="module-words" placeholder="Maker, model or part number" aria-label="Search modules"></header>
-    <p class="about">Aftermarket ECUs, transmission controllers, power distribution and CAN gateways, with pins from each maker's own pinout.
-      <a href="https://github.com/th3cavalry/loomwerks/issues/new?template=module.yml">Ask for one that is missing</a></p>
-    <ul class="list" id="modules-list"></ul>
+  <section class="shelf" id="blocks">
+    <header><h2>Blocks</h2><select id="block-kind" aria-label="Kind of block"><option value="">All kinds</option></select><input type="search" id="block-words" placeholder="Name, vehicle or part number" aria-label="Search blocks"></header>
+    <p class="about">Parts of harnesses to put together: engines, gearboxes, and aftermarket ECUs, controllers, power boxes and CAN gateways. Swap one gearbox for another and see what still has to be joined.
+      <a href="https://github.com/th3cavalry/loomwerks/issues/new?template=module.yml">Ask for a module that is missing</a></p>
+    <ul class="list" id="blocks-list"></ul>
   </section>
   <section class="shelf" id="shared">
     <header><h2>Shared projects</h2><input type="search" data-list="shared" placeholder="Vehicle, engine or words" aria-label="Search shared projects"></header>

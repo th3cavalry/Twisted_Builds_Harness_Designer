@@ -98,3 +98,8 @@ web/readpage.js is the screen, server/ai.js the waiting line and its limits, ser
 asked, reader/ the program for the machine that does the reading (reader/README.md). The built-in reader is
 closed until the moderator opens it at /readers. TURNSTILE_SITE_KEY and TURNSTILE_SECRET turn on the bot check.
 Tests: `node server/ai.test.mjs`, `python3 reader/test_reader.py`.
+
+Blocks (web/blocks.js, web/blocksview.js, server/blocks.js, table `blocks`): a block is the JSON lists of a .tbh file plus
+`ports`, the ends whose wires left when it was cut out. Items put in a harness carry `block: {id, name, revision, copy, item}`,
+which the engine keeps as an unknown field. The engine operations are `join` and `takeOut` (WebData.cpp). Built-in modules
+(web/modules.js) are blocks too. When publishing a change to server/schema.sql, run it on the live database first.

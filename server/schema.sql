@@ -171,3 +171,22 @@ CREATE TABLE IF NOT EXISTS ai_samples (
   created INTEGER NOT NULL,
   approved INTEGER NOT NULL DEFAULT 0
 );
+-- Reusable parts of harnesses: an engine, a gearbox, a power box. state: private, pending, approved or declined.
+CREATE TABLE IF NOT EXISTS blocks (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  fits TEXT NOT NULL,
+  note TEXT NOT NULL,
+  source TEXT NOT NULL,
+  status TEXT NOT NULL,
+  plugs INTEGER NOT NULL,
+  pins INTEGER NOT NULL,
+  data TEXT NOT NULL,         -- JSON: {connectors, wires, splices, freeEnds, ports}
+  revision INTEGER NOT NULL DEFAULT 1,
+  updated INTEGER NOT NULL,
+  state TEXT NOT NULL,
+  reply TEXT NOT NULL DEFAULT '' -- the moderator's, when declined
+);
+CREATE INDEX IF NOT EXISTS blocks_user ON blocks (user_id);

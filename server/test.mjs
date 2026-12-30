@@ -209,6 +209,41 @@ for (const broken of [new Uint8Array([0x50, 0x4b, 3, 4, 9]), tbh({ 'connectors.j
   assert.equal(await status(`/api/designs/${odd.id}/factory`, one, 'POST', oem), 400);
 }
 
+// Blocks: private until the moderator (two) approves them.
+const blockData = { connectors: [dde], wires: [], splices: [{ id: 's' }], freeEnds: [], ports: [{ name: 'CAN high', end: { type: 'pin', connectorId: 'c1', pinId: 'p1' } }] };
+const gearbox = { name: '6HP28', kind: 'trans', status: 'measured', fits: 'E70', note: '', source: 'mine', data: blockData };
+const blocksSeen = async (cookie, q = '') => (await (await call(`/api/blocks?q=${encodeURIComponent(q)}`, { cookie })).json()).blocks;
+assert.equal(await status('/api/blocks', undefined, 'POST', gearbox), 401);
+for (const wrong of [
+  { ...gearbox, name: ' ' }, { ...gearbox, kind: 'x' }, { ...gearbox, status: '' }, { ...gearbox, data: null }, { ...gearbox, data: { ...blockData, connectors: [] } },
+  { ...gearbox, data: { ...blockData, wires: [{ id: 'w', endA: { type: 'splice', spliceId: 's' }, endB: { type: 'splice', spliceId: 'gone' } }] } },
+  { ...gearbox, data: { ...blockData, connectors: [dde, dde] } }, { ...gearbox, data: { ...blockData, ports: [{ name: 'x', end: null }] } },
+]) assert.equal(await status('/api/blocks', one, 'POST', wrong), 400);
+assert.equal(await status('/api/blocks', one, 'POST', { ...gearbox, note: 'x'.repeat(1_100_000) }), 413);
+const { id: blockId } = await (await send('/api/blocks', one, 'POST', gearbox)).json();
+const blockPath = `/api/blocks/${blockId}`;
+assert.deepEqual([(await blocksSeen(one)).length, (await blocksSeen(two)).length, (await blocksSeen()).length], [1, 0, 0]);
+assert.deepEqual([(await blocksSeen(one))[0].plugs, (await blocksSeen(one))[0].pins, 'data' in (await blocksSeen(one))[0]], [1, 2, false]);
+assert.equal((await call(blockPath, { cookie: two })).status, 404, 'not even the moderator reads a private one');
+assert.equal(await status(`${blockPath}/submit`, two, 'POST'), 404);
+assert.equal(await status(`${blockPath}/submit`, one, 'POST'), 200);
+assert.equal(await status(`${blockPath}/submit`, one, 'POST'), 409);
+assert.equal((await (await call('/api/me', { cookie: two })).json()).waitingBlocks, 1);
+assert.equal((await blocksSeen()).length, 0, 'not listed before approval');
+assert.equal(await status(`${blockPath}/approve`, one, 'POST'), 403);
+await send(`${blockPath}/decline`, two, 'POST', { note: 'Which year?' });
+assert.deepEqual([(await blocksSeen(one))[0].state, (await blocksSeen(one))[0].reply], ['declined', 'Which year?']);
+await send(`${blockPath}/submit`, one, 'POST');
+assert.equal(await status(`${blockPath}/approve`, two, 'POST'), 200);
+assert.equal((await blocksSeen(undefined, '6hp trans e70')).length, 1);
+assert.equal((await blocksSeen(undefined, '8hp')).length, 0);
+assert.deepEqual((await (await call(blockPath)).json()).data, { ...blockData, cables: [] });
+assert.equal(await status(blockPath, undefined, 'DELETE'), 401);
+await send(blockPath, two, 'DELETE');
+assert.deepEqual([(await blocksSeen()).length, (await blocksSeen(one))[0].state], [0, 'private'], 'taken off the list, still its author\'s');
+assert.equal(await status(blockPath, one, 'DELETE'), 200);
+assert.equal((await blocksSeen(one)).length, 0);
+
 // Earlier saves: the last ten, for the owner only.
 const { id: kept } = await (await call('/api/designs?name=Kept', { method: 'PUT', cookie: one, body: zip })).json();
 const saves = [];

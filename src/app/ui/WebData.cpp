@@ -451,6 +451,53 @@ QJsonObject groupWires(Document *document, SelectionModel *selection, const QJso
     return {};
 }
 
+// An end given as {"pin": [connector, pin]}, {"splice": id} or {"freeEnd": id}, if it is there.
+std::optional<WireEnd> endOf(const HarnessModel *model, const QJsonObject &from)
+{
+    const QString pin = from[u"pin"][1].toString(), splice = from[u"splice"].toString(), freeEnd = from[u"freeEnd"].toString();
+    if (const Connector *c = model->find<Connector>(from[u"pin"][0].toString())) {
+        if (std::any_of(c->pins.begin(), c->pins.end(), [&](const Pin &p) { return p.id == pin; }))
+            return PinRef{c->id, pin};
+    } else if (model->find<Splice>(splice)) {
+        return SpliceRef{splice};
+    } else if (model->find<FreeEnd>(freeEnd)) {
+        return FreeEndRef{freeEnd};
+    }
+    return std::nullopt;
+}
+
+// Joins a block to what is around it, as one undo step:
+// {"wires": [{"from": end, "to": end, "name", "base", "stripe"}]}. The wires' size is not known.
+QJsonObject joinEnds(Document *document, SelectionModel *selection, const QJsonObject &change)
+{
+    HarnessModel *model = document->model();
+    std::vector<Wire> wires;
+    for (const QJsonValue &v : change[u"wires"].toArray()) {
+        const auto from = endOf(model, v[u"from"].toObject()), to = endOf(model, v[u"to"].toObject());
+        if (!from || !to || *from == *to)
+            return {{u"error"_s, Tr::tr("One of these ends is no longer there.")}};
+        Wire wire;
+        wire.id = newId();
+        wire.endA = *from;
+        wire.endB = *to;
+        wire.name = v[u"name"].toString();
+        wire.baseColor = v[u"base"].toString();
+        wire.stripeColor = v[u"stripe"].toString();
+        wire.gauge = {0, GaugeSystem::Mm2};
+        wires.push_back(wire);
+    }
+    if (wires.empty())
+        return {};
+    UndoBatch batch(document->undoStack(), Tr::tr("Join"));
+    Selection s;
+    for (Wire &wire : wires) {
+        s.wires.insert(wire.id);
+        batch.push(addWire(model, std::move(wire), {}, Tr::tr("Add wire")));
+    }
+    selection->setSelection(s);
+    return {};
+}
+
 // A size of 0 mm2 is one nobody knows yet, as on a harness drawn from a pin table (0 AWG is a real size).
 QString sizeText(const Gauge &gauge)
 {
@@ -1064,6 +1111,16 @@ QJsonObject edit(Document *document, SelectionModel *selection, const QJsonObjec
         document->undoStack()->redo();
     } else if (op == "makeCable"_L1) {
         return groupWires(document, selection, change);
+    } else if (op == "takeOut"_L1) { // from every sheet, with the wires on them
+        const auto ids = [&](const QString &list) {
+            QSet<QString> set;
+            for (const QJsonValue &v : change[list].toArray())
+                set.insert(v.toString());
+            return set;
+        };
+        document->undoStack()->push(removeItems(model, ids(u"connectors"_s), ids(u"splices"_s), ids(u"freeEnds"_s), {}, {}, {}).release());
+    } else if (op == "join"_L1) {
+        return joinEnds(document, selection, change);
     } else if (op == "ungroup"_L1) { // the wires stay
         document->undoStack()->push(removeItems(model, {}, {}, {}, {}, {}, {id}).release());
     } else if (op == "shield"_L1) {

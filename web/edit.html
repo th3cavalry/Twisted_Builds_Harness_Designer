@@ -39,7 +39,10 @@
   #reading td.doubt { background: light-dark(#ffd54f, #6b5200); white-space: nowrap; }
   #reading td.doubt input { width: calc(100% - 2.2rem); }
   dialog label :is(input[type=radio], input[type=checkbox]) { display: inline; width: auto; }
-  #share, #submit { width: min(480px, 94vw); }
+  #share, #submit, #save-block { width: min(480px, 94vw); }
+  #join-list label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 10px; align-items: center; padding: 6px 0; margin: 0; border-top: 1px solid var(--line); }
+  #join-list select { margin: 0; }
+  #save-block-about, #join-open { white-space: pre-line; max-height: 30vh; overflow: auto; }
 </style>
 </head>
 <body class="editor">
@@ -80,6 +83,35 @@
     <button>Add comment</button>
   </form>
   <form method="dialog"><button>Close</button></form>
+</dialog>
+<dialog id="save-block">
+  <h3>Save as a block</h3>
+  <p id="save-block-about"></p>
+  <form id="save-block-form" method="dialog">
+    <label>Name <input name="name" maxlength="100" required placeholder="ZF 6HP28, M57 plug"></label>
+    <label>Kind <select name="kind" required></select></label>
+    <label>Fits <input name="fits" maxlength="200" placeholder="BMW E70 X5 35d, 2009-2013"></label>
+    <label>Checked how?
+      <select name="status" required>
+        <option value="">Choose...</option>
+        <option value="untested">Untested</option>
+        <option value="measured">Measured on the car</option>
+        <option value="verified">Verified and running</option>
+      </select></label>
+    <label>Where the pins come from <input name="source" maxlength="300" placeholder="My own harness, or a link to the maker's page"></label>
+    <label>Note <textarea name="note" rows="3" maxlength="1000"></textarea></label>
+    <button value="send">Save</button> <button value="" formnovalidate>Cancel</button>
+  </form>
+</dialog>
+<dialog id="join">
+  <h3>Join</h3>
+  <p>Each line is a connection point on the block. Pick where it goes. Only CAN wires on a bus that clearly matches are filled in for you.</p>
+  <p><strong>This matches names, not messages or currents.</strong> Two modules on the same CAN wires may still not understand each other, and a fuse has to suit the wire and the module.</p>
+  <form method="dialog">
+    <div id="join-list"></div>
+    <p id="join-open"></p>
+    <button value="join">Join them</button> <button value="">Leave it all open</button>
+  </form>
 </dialog>
 <dialog id="share">
   <h3>Share publicly</h3>

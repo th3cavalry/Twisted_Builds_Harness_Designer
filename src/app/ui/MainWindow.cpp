@@ -1432,7 +1432,7 @@ QString MainWindow::webAddConnectors(const QByteArray &json)
     io::ZipEntries entries = io::serializeHarness(Harness{});
     const QJsonDocument given = QJsonDocument::fromJson(json);
     if (given.isObject()) {
-        for (const char *part : {"connectors", "wires", "splices", "freeEnds"})
+        for (const char *part : {"connectors", "wires", "splices", "freeEnds", "cables"})
             entries[QLatin1StringView(part) + QStringLiteral(".json")] =
                 QJsonDocument(given.object().value(QLatin1StringView(part)).toArray()).toJson();
     } else {
