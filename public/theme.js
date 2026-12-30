@@ -72,4 +72,4 @@
   }, true);
 })();
 
-;if (globalThis.pageFiles) pageFiles.seen["theme.js"] = "9f9007c";
+;if (globalThis.pageFiles) pageFiles.seen["theme.js"] = "b8c522c";

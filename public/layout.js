@@ -1206,4 +1206,4 @@ export function startLayout(box, engine, { changed }) {
   };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["layout.js"] = "9f9007c";
+;if (globalThis.pageFiles) pageFiles.seen["layout.js"] = "b8c522c";

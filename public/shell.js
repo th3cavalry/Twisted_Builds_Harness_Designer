@@ -76,8 +76,13 @@ export async function startShell(app) {
       return [b];
     });
   }
+  // Not while a window of the app is open, such as the one that offers unsaved work when it starts: show() tries again.
+  let menusDrawn = false;
   function drawMenus() {
-    $('menus').replaceChildren(...state(true).menus.map((menu, i) => {
+    const now = state(true);
+    if (!now) return;
+    menusDrawn = true;
+    $('menus').replaceChildren(...now.menus.map((menu, i) => {
       const box = make('details');
       box.className = 'menu';
       box.name = 'menu';
@@ -200,6 +205,10 @@ export async function startShell(app) {
   function show() {
     const now = state();
     if (!now) return;
+    if (!menusDrawn) {
+      drawMenus();
+      follow();
+    }
     // Their parts page has been replaced by ours.
     const bom = now.tabs.indexOf('BOM');
     if (now.tab === bom && bom > 0) {
@@ -280,4 +289,4 @@ export async function startShell(app) {
   setInterval(show, 400);
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["shell.js"] = "9f9007c";
+;if (globalThis.pageFiles) pageFiles.seen["shell.js"] = "b8c522c";

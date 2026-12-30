@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>Changelog - Harness Designer (web app)</title>
-<script data-version="9f9007c">
+<script data-version="b8c522c">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // For a minute after a publish the servers can mix old and new files. This notices and loads the page again.
 // web/stamp.py puts it inside each published page and marks every script with the version it belongs to.
@@ -61,6 +61,7 @@ addEventListener('load', () => {
 Twisted Builds LLC.</p>
 <h2>2026-12-29</h2>
 <ul>
+<li><strong>Opens faster:</strong> the app is a smaller download, and your browser keeps it between visits.</li>
 <li><strong>Our own Layout view,</strong> with mouse, trackpad and touch. Bundles are drawn with their real wire colors, braid, loom
   and heat shrink look like themselves, and picking a wire shows its path through the sleeving. Drag parts onto the
   board, pull out branches, and type lengths on the drawing. View &gt; Original layout view brings the original back.</li>
@@ -80,6 +81,7 @@ Twisted Builds LLC.</p>
   remembered in this browser.</li>
 <li><strong>Phones:</strong> the editor's tools move to the bottom and Properties opens over the drawing. The bench view is still
   the better page for a phone.</li>
+<li><strong>Fixed:</strong> when the editor offered to recover unsaved work, its menus and Save did not appear.</li>
 <li><strong>Fixed:</strong> a page opened while the site was being updated could come up half-finished; it now reloads itself.</li>
 <li><strong>Fixed:</strong> some PDFs were refused by Import, and saving did not work while a right-click menu was open.</li>
 <li><strong>Import a file</strong> (was Import pin list) reads Excel, Word and WireViz files and pictures as well. A table with
