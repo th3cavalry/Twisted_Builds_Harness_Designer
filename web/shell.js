@@ -25,6 +25,7 @@ const ICONS = {
 };
 Object.assign(ICONS, {
   Connector: ICONS['Add Connector'], Splice: ICONS['Add Splice'], 'Flying lead': ICONS['Add Flying Lead'], Eyelet: ICONS['Add Eyelet'], Ground: ICONS['Add Ground'],
+  'Tidy up': 'M4 5h6v5H4zM14 5h6v3h-6zM14 12h6v3h-6zM4 14h6v5H4zM10 7.5h4M10 16h2v-2.5h2',
   Outline: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M11 4h2M11 20h2M4 11v2M20 11v2', Find: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 20 20',
 });
 function icon(text) {
@@ -201,7 +202,7 @@ export async function startShell(app) {
     if (!list.length) $('problem-list').hidden = true;
     $('problem-list').replaceChildren(el('ul', {}, list.map((p) => el('li', {}, el('button', { type: 'button', class: p.error ? 'error' : null, onclick: () => {
       $('problem-list').hidden = true;
-      p.cable ? engine.change({ op: 'select', kind: 'cable', id: p.cable }) : app.tbhShowProblem(p.kind, p.id);
+      p.cable || p.pick ? engine.change({ op: 'select', ...(p.pick || { kind: 'cable', id: p.cable }) }) : app.tbhShowProblem(p.kind, p.id);
       show();
     } }, p.text)))));
   }
@@ -261,7 +262,7 @@ export async function startShell(app) {
       return b;
     }));
     place();
-    const tools = board ? boards[tab].tools.map((t) => ({ ...t, on: true, checked: t.line || t.id === 'fit' || t.id === 'find' ? undefined : t.id === board.mode, run: () => (board.focus(), board.setMode(t.id)) })) : now.tools;
+    const tools = board ? boards[tab].tools.map((t) => ({ ...t, on: true, checked: t.line || ['fit', 'find', 'tidy'].includes(t.id) ? undefined : t.id === board.mode, run: () => (board.focus(), board.setMode(t.id)) })) : now.tools;
     $('tools').replaceChildren(...tools.filter((t, i, all) => !t.line || (i && i < all.length - 1)).map((tool) => {
       if (tool.line) return make('hr');
       const b = make('button');

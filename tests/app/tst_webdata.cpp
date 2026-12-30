@@ -2,6 +2,7 @@
 // The data the web page's own screens show and change (ui/WebData.h).
 #include "Document.h"
 #include "SelectionModel.h"
+#include "ui/WebChecks.h"
 #include "ui/WebData.h"
 #include "ui/WebLayout.h"
 #include "ui/WebSchematic.h"
@@ -311,6 +312,65 @@ private slots:
         QCOMPARE(model()->harness().wires.size(), size_t(2));
     }
 
+    void worksOutVoltageDrop()
+    {
+        // 18 AWG: 0.127 * 92^(18/39) = 1.0237 mm across, 0.8231 mm2. 1 m at 10 A: 10 * 0.01724 / 0.8231 = 0.2095 V.
+        const Gauge awg18{18, GaugeSystem::Awg};
+        QVERIFY(std::abs(web::copperAreaMm2(awg18) - 0.8231) < 0.0005);
+        QVERIFY(std::abs(web::voltageDrop(awg18, 1000, 10) - 0.2095) < 0.0005);
+        QVERIFY(std::abs(web::voltageDrop({2.5, GaugeSystem::Mm2}, 5000, 20) - 0.6896) < 0.0005); // 20 * 0.01724 * 5 / 2.5
+        // 5 m at 20 A within 3% of 12 V (0.36 V) needs 20 * 0.01724 * 5 / 0.36 = 4.79 mm2: 10 AWG is 5.26, 12 AWG 3.31.
+        QCOMPARE(web::gaugeForDrop(awg18, 5000, 20, 12, 3)->value, 10.0);
+        QCOMPARE(web::gaugeForDrop({1, GaugeSystem::Mm2}, 5000, 20, 12, 3)->value, 6.0);
+
+        // w1 is 10 in (254 mm) of 18 AWG; at 40 A: 40 * 0.01724 * 0.254 / 0.8231 = 0.2128 V, 1.8% of 12 V.
+        pick(u"wire"_s, u"w1"_s);
+        QVERIFY(!web::selectionData(m_document, m_selection)[u"summary"].toObject().contains(u"drop"));
+        set(u"wire"_s, u"w1"_s, {{u"loadAmps"_s, 40}});
+        QJsonObject drop = web::selectionData(m_document, m_selection)[u"summary"][u"drop"].toObject();
+        QCOMPARE(drop[u"text"].toString(), u"Loses 0.21 V of 12 V on the way, 1.8%"_s);
+        QVERIFY(drop[u"ok"].toBool());
+        // At 5 V the same 0.2128 V is 4.3%: too much. 0.15 V allows 40 * 0.01724 * 0.254 / 0.15 = 1.17 mm2: 16 AWG is 1.31.
+        change({{u"op"_s, u"set"_s}, {u"kind"_s, u"harness"_s}, {u"set"_s, QJsonObject{{u"settings.systemVolts"_s, 5}}}});
+        drop = web::selectionData(m_document, m_selection)[u"summary"][u"drop"].toObject();
+        QVERIFY(!drop[u"ok"].toBool());
+        QCOMPARE(drop[u"better"][u"value"].toInt(), 16);
+        QCOMPARE(model()->harness().wires[0].extra[u"later"].toInt(), 1); // what others keep there stays
+    }
+
+    void findsMistakes()
+    {
+        const auto texts = [&] {
+            QStringList list;
+            for (const QJsonValue &p : web::ownProblems(model()->harness()))
+                list << p[u"text"].toString();
+            return list;
+        };
+        QCOMPARE(texts(), QStringList{u"S1 has no wires on it."_s});
+        Harness h = small();
+        h.splices.clear();
+        h.connectors[0].pins[0].circuitText = u"CAN H"_s;
+        h.connectors[0].pins[1].circuitText = u"CAN L"_s;
+        h.connectors[1].pins[0].circuitText = u"can l"_s;
+        h.connectors[1].pins[1].circuitText = u"CAN H"_s;
+        Wire second = h.wires[0];
+        second.id = u"w2"_s;
+        second.circuitId = u"C002"_s;
+        second.endA = PinRef{u"a"_s, u"a2"_s};
+        second.endB = PinRef{u"b"_s, u"b2"_s};
+        h.wires.push_back(second);
+        h.connectors[0].pins[2].label = u"1"_s;
+        model()->reset(h);
+        const QStringList found = texts();
+        QCOMPARE(found.size(), 2);
+        QVERIFY(found[0].contains(u"look swapped"_s));
+        QCOMPARE(found[1], u"A has more than one pin 1."_s);
+        // Named differently, but not as each other: a choice, not a mistake.
+        h.connectors[1].pins[1].circuitText = u"CAN bus high"_s;
+        model()->reset(h);
+        QCOMPARE(texts().size(), 1);
+    }
+
     void drawsAndEditsTheSchematic()
     {
         // With the original's view behind it, as in the app.
@@ -375,6 +435,15 @@ private slots:
         QVERIFY(model()->find<Connector>(added));
         edit(u"delete"_s, {{u"sure"_s, true}});
         QVERIFY(!model()->find<Connector>(added));
+
+        // Set out afresh: beside each other, w1 level from pin 1 to pin 1. One step.
+        const int count = m_document->undoStack()->count();
+        edit(u"tidy"_s, {});
+        QCOMPARE(m_document->undoStack()->count(), count + 1);
+        o = drawn();
+        QCOMPARE(o[u"at"][u"a"][1].toDouble(), o[u"at"][u"b"][1].toDouble());
+        QVERIFY(std::abs(o[u"at"][u"a"][0].toDouble() - o[u"at"][u"b"][0].toDouble()) >= 390); // 300 wide and 90 between
+        QVERIFY(o[u"at"][u"s1"][1].toDouble() > o[u"at"][u"a"][1].toDouble() + 46 + 3 * 20); // the loose splice below
 
         // Sheets.
         edit(u"addSheet"_s, {});

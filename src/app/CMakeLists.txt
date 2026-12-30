@@ -143,7 +143,7 @@ qt_add_translations(TARGETS tbh_app_lib
     PLURALS_TS_FILE "${PROJECT_SOURCE_DIR}/translations/twisted-harness-designer_en.ts")
 
 # On every platform, so the tests cover it.
-target_sources(tbh_app_lib PRIVATE ui/WebData.h ui/WebData.cpp ui/WebLayout.h ui/WebLayout.cpp ui/WebSchematic.h ui/WebSchematic.cpp)
+target_sources(tbh_app_lib PRIVATE ui/WebData.h ui/WebData.cpp ui/WebLayout.h ui/WebLayout.cpp ui/WebSchematic.h ui/WebSchematic.cpp ui/WebChecks.h ui/WebChecks.cpp)
 if(EMSCRIPTEN)
     target_sources(tbh_app_lib PRIVATE ui/WebBridge.h ui/WebBridge.cpp ui/WebShell.h ui/WebShell.cpp)
 endif()

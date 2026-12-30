@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/WebData.h"
+#include "ui/WebChecks.h"
 #include "ui/WebLayout.h"
 #include "ui/WebSchematic.h"
 
@@ -204,6 +205,8 @@ QJsonObject wiresSummary(Document *document, const std::vector<Wire> &wires)
         o[u"length"] = text.headline;
         o[u"lengthDetail"] = text.detail;
         o[u"lengthKnown"] = length.isKnown();
+        if (const QJsonObject drop = dropData(h, w, length.cutMm, length.isKnown()); !drop.isEmpty())
+            o[u"drop"] = drop;
         const calc::WireDiameter od = calc::wireOuterDiameter(library, w);
         const WireType *type = library.wireType(w.wireTypeId);
         o[u"diameter"] = formatLength(od.odMm, h.info.units);
@@ -249,7 +252,8 @@ QJsonObject segmentsSummary(Document *document, const std::vector<LayoutSegment>
     const Harness &h = document->model()->harness();
     const Library &library = document->model()->library();
     const Units units = h.info.units;
-    const auto usage = calc::wiresBySegment(h, calc::LayoutGraph(h));
+    const calc::LayoutGraph graph(h);
+    const auto usage = calc::wiresBySegment(h, graph);
     const double margin = h.settings.sleevingDiameterMarginPercent;
     QJsonObject o;
     double total = 0, largest = 0;
@@ -273,6 +277,18 @@ QJsonObject segmentsSummary(Document *document, const std::vector<LayoutSegment>
                     continue;
                 QJsonObject wire = wireColors(w);
                 wire[u"text"] = describeWire(h, w);
+                // For laying the bundle up in layers (web/twist.js).
+                wire[u"od"] = calc::wireOuterDiameter(library, w).odMm;
+                wire[u"mm"] = calc::wireLength(h, graph, w).baseMm;
+                QStringList ends{describeWireEnd(h, w.endA).section(u" : "_s, 0, 0), describeWireEnd(h, w.endB).section(u" : "_s, 0, 0)};
+                ends.sort();
+                wire[u"to"] = ends.join(u' ');
+                for (const Cable &c : h.cables) {
+                    if (std::find(c.wireIds.begin(), c.wireIds.end(), w.id) != c.wireIds.end()) {
+                        wire[u"cable"] = QJsonObject{{u"id"_s, c.id}, {u"shielded"_s, c.shielded()}};
+                        break;
+                    }
+                }
                 wires.append(wire);
             }
         }
@@ -446,6 +462,8 @@ QJsonArray problemsData(const Document *document, const HarnessModel *model)
         if (isCanPair(model, c) && c.extra[kCanEnds].toString().isEmpty())
             list.append(QJsonObject{{u"cable"_s, c.id}, {u"text"_s, Tr::tr("%1: say where the 120 ohm resistors at the two ends of the bus are.").arg(c.label.isEmpty() ? Tr::tr("CAN pair") : c.label)}, {u"error"_s, false}});
     }
+    for (const QJsonValue &p : ownProblems(model->harness()))
+        list.append(p);
     return list;
 }
 

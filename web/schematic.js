@@ -19,7 +19,7 @@ export const TOOLS = [
   { id: 'connector', text: 'Connector', keys: 'C' }, { id: 'splice', text: 'Splice', keys: 'S' }, { id: 'lead', text: 'Flying lead', keys: 'L' },
   { id: 'eyelet', text: 'Eyelet', keys: 'E' }, { id: 'ground', text: 'Ground', keys: 'G' }, { line: true },
   { id: 'note', text: 'Note', keys: 'N' }, { id: 'outline', text: 'Outline', keys: 'O', title: 'Draw a box around parts that belong together' }, { line: true },
-  { id: 'find', text: 'Find', keys: 'Ctrl+F' }, { id: 'fit', text: 'Zoom to fit', keys: 'F' },
+  { id: 'tidy', text: 'Tidy up', title: 'Set this sheet out afresh, with straight, short wires' }, { id: 'find', text: 'Find', keys: 'Ctrl+F' }, { id: 'fit', text: 'Zoom to fit', keys: 'F' },
 ];
 const HINTS = {
   wire: 'Tap a pin, then where its wire goes', connector: 'Tap where the connector goes', splice: 'Tap where the splice goes', lead: 'Tap where the loose end goes',
@@ -136,14 +136,14 @@ export function startSchematic(box, engine, { changed }) {
     const connectors = data.connectors.filter((n) => data.at[n.id]).map((n) => ({
       ...n, at: placeOf(n.id), chosen: picked('connectors', n.id) && !data.picked.pins.some((p) => p.startsWith(`${n.id}/`)), here: picked('connectors', n.id),
       hover: hover?.id === n.id ? hover : null, target: target?.id === n.id ? target.row : null, found: found?.get(n.id),
-      pins: new Set(data.picked.pins.filter((p) => p.startsWith(`${n.id}/`)).map((p) => p.slice(n.id.length + 1))),
+      pins: new Set([...data.picked.pins.filter((p) => p.startsWith(`${n.id}/`)).map((p) => p.slice(n.id.length + 1)), ...(wireFrom?.pin?.[0] === n.id ? [wireFrom.pin[1]] : [])]),
       wiresOf: (r) => r.wires.map((id) => wireById.get(id)).filter(Boolean),
     }));
     const ends = [...data.splices.map((n) => ({ ...n, type: 'splice', group: 'splices', reach: 20 })), ...data.freeEnds.map((n) => ({ ...n, type: 'freeEnd', group: 'freeEnds', reach: 26 }))].filter((n) => data.at[n.id]).map((n) => {
       const [x, y] = data.at[n.id].map(Math.round);
       const [left, right] = [tips.get(`${x - n.reach},${y}`), tips.get(`${x + n.reach},${y}`)];
       const middle = tips.get(`${x},${y}`);
-      return { ...n, at: placeOf(n.id), busy: { left: !!left, right: !!right }, wire: left || right || middle, faces: right && !left ? 1 : left || right ? -1 : undefined, chosen: picked(n.group, n.id), hover: hover?.id === n.id, target: target?.id === n.id };
+      return { ...n, at: placeOf(n.id), busy: { left: !!left, right: !!right }, wire: left || right || middle, faces: right && !left ? 1 : left || right ? -1 : undefined, chosen: picked(n.group, n.id) || [wireFrom?.splice, wireFrom?.freeEnd].includes(n.id), hover: hover?.id === n.id, target: target?.id === n.id };
     });
     const cables = data.cables.filter((b) => data.bundles[b.id]).map((b) => {
       const shape = data.bundles[b.id];
@@ -180,7 +180,7 @@ export function startSchematic(box, engine, { changed }) {
     build();
     again ||= moving;
     const solid = (item) => {
-      const target = item.dim && act?.kind !== 'wire' && !wireFrom ? 0.2 : 1; // all of it, to see where a wire can go
+      const target = item.dim && act?.kind !== 'wire' && mode !== 'wire' ? 0.2 : 1; // all of it, to see where a wire can go
       const was = shade.get(item.id) ?? target;
       const next = Math.abs(was - target) < 0.01 ? target : was + (target - was) * Math.max(ease, 0.2);
       shade.set(item.id, next);
@@ -429,6 +429,10 @@ export function startSchematic(box, engine, { changed }) {
   const setMode = (next) => {
     if (next === 'fit') return fit();
     if (next === 'find') return openFinder();
+    if (next === 'tidy') return void send('tidy').then(() => {
+      fit();
+      say('Undo brings the old places back.');
+    });
     if (next === 'outline' && chosen().some((x) => movable(x.kind))) return outlineChosen();
     mode = next;
     wireFrom = null;

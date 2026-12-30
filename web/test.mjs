@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Run with: node web/test.mjs
+import { plan } from './twist.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
@@ -156,4 +157,21 @@ h = fromWireViz({
 assert.deepEqual(h.wires.map((x) => [x.baseColor, x.stripeColor, x.gauge.value, x.lengthOverrideMm]), [['WHT', '', 0.25, 200], ['BRN', '', 0.25, 200], ['GRN', 'YEL', 0.25, 200]]);
 assert.equal(h.connectors[0].pins[0].circuitText, 'GND');
 assert.equal(h.freeEnds[0].label, 'F Ferrule');
+// Concentric twist: equal wires go 1 + 6 + 12 round, each layer adding two diameters.
+const same = (n, more = {}) => Array.from({ length: n }, (_, i) => ({ id: i, od: 2, mm: 100, to: 'X', ...more }));
+const lay = (wires) => {
+  const p = plan(wires);
+  return [p.core.length, ...p.layers.map((l) => l.items.length), p.fillers, Number(p.across.toFixed(2))];
+};
+assert.deepEqual(lay(same(7)), [1, 6, 0, 6]);
+assert.deepEqual(lay(same(19)), [1, 6, 12, 0, 10]);
+// Ten: 3 in the core are 4.31 across, 2 * asin(2 / 6.31) = 36.95 degrees a wire, so 9 go round: 7 wires and 2 fillers.
+// Or 2 (4 across): 2 * asin(2 / 6) = 38.94 degrees, 9 round: 8 and 1. That one.
+assert.deepEqual(lay(same(10)), [2, 8, 1, 8]);
+// The wire that runs furthest is the core; a pair stays together, two wires across.
+const mixed = plan([...same(6), { id: 'far', od: 2, mm: 900 }]);
+assert.equal(mixed.core[0].wires[0].id, 'far');
+const pair = plan([...same(5), { id: 'h', od: 1.5, mm: 500, cable: { id: 'c' } }, { id: 'l', od: 1.5, mm: 500, cable: { id: 'c' } }]);
+assert.deepEqual([pair.core[0].wires.length, pair.core[0].od], [2, 3]);
+assert.deepEqual(plan([]), null);
 console.log('all page tests passed');

@@ -12,6 +12,7 @@
 #include "model/Queries.h"
 #include "schematic/SchematicScene.h"
 #include "schematic/SchematicView.h"
+#include "schematic/WireLanes.h"
 #include "ui/ConnectorEdits.h"
 #include "ui/Format.h"
 #include "ui/NoteItem.h"
@@ -24,6 +25,7 @@
 #include <QUndoStack>
 
 #include <algorithm>
+#include <climits>
 #include <cmath>
 
 using namespace Qt::StringLiterals;
@@ -61,6 +63,7 @@ private:
     QJsonObject cut(const QString &id, const QJsonObject &change);
     QJsonObject remove(bool sure);
     QJsonObject sheets(const QString &op, const QJsonObject &change);
+    void arrange();
 
     Document *m_document;
     HarnessModel *m_model;
@@ -620,6 +623,282 @@ QJsonObject WebSchematic::remove(bool sure)
     return shared.isEmpty() && sharedWires.isEmpty() ? QJsonObject() : QJsonObject{{u"note"_s, tr("Taken off this sheet. Other sheets still show it.")}};
 }
 
+// Sets the sheet out afresh: the connector with the most wires in the middle, those it is wired to in
+// columns on both sides, each level with the pins it goes to. Connectors joined by a splice stay on one
+// side; splices and loose ends go in the gaps between the columns. Notes and outlines stay.
+void WebSchematic::arrange()
+{
+    struct Link
+    {
+        size_t to;
+        qreal own, other; // heights of the two ends from the tops of their items
+    };
+    struct Item
+    {
+        QString id;
+        QSizeF size;
+        QPointF corner; // from the item's position to its top left
+        bool box = false; // a connector
+        std::vector<Link> links;
+        std::vector<size_t> near; // connectors wired to it, straight or through a splice
+        std::optional<int> column; // left of the middle is negative
+        QPointF at; // new top left
+    };
+    const Harness &h = m_model->harness();
+    std::vector<Item> items;
+    QHash<QString, size_t> index;
+    QRectF before;
+    const auto put = [&](const QString &id, const PlacedItem *item, const QRectF &room, bool box) {
+        if (!item || !item->isVisible())
+            return;
+        index.insert(id, items.size());
+        items.push_back({id, room.size(), room.topLeft(), box, {}, {}, {}, {}});
+        before = before.united(room.translated(item->pos()));
+    };
+    for (const Connector &c : h.connectors) {
+        const ConnectorItem *item = m_scene->connectorItem(c.id);
+        put(c.id, item, item ? item->bodyRect() : QRectF(), true);
+    }
+    const QRectF small(-45, -32, 90, 64); // with its name
+    for (const Splice &s : h.splices)
+        put(s.id, m_scene->spliceItem(s.id), small, false);
+    for (const FreeEnd &f : h.freeEnds)
+        put(f.id, m_scene->freeEndItem(f.id), small, false);
+    if (items.size() < 2)
+        return;
+    const auto height = [&](const WireEnd &end, const Item &item) {
+        const auto *pin = std::get_if<PinRef>(&end);
+        if (!pin)
+            return -item.corner.y();
+        const ConnectorItem *box = m_scene->connectorItem(pin->connectorId);
+        const QRectF row = box->rowRect(box->rowOfPin(pin->pinId));
+        return row.isNull() ? ConnectorItem::kHeaderHeight / 2 : row.center().y();
+    };
+    QStringList wires;
+    std::map<QString, std::optional<SchematicPlacement>> changes;
+    for (const Wire &w : h.wires) {
+        const WireItem *item = m_scene->wireItem(w.id);
+        const auto a = index.constFind(wireEndItemId(w.endA)), b = index.constFind(wireEndItemId(w.endB));
+        if (!item || !item->isVisible() || item->isOffSheet() || a == index.cend() || b == index.cend())
+            continue;
+        wires << w.id;
+        if (m_model->placement(w.id) && wireSheets(h, w).sheets.size() == 1)
+            changes[w.id] = std::nullopt; // where its upright part was dragged to
+        if (*a == *b)
+            continue;
+        const qreal ya = height(w.endA, items[*a]), yb = height(w.endB, items[*b]);
+        items[*a].links.push_back({*b, ya, yb});
+        items[*b].links.push_back({*a, yb, ya});
+    }
+    // Which connectors a splice or loose end brings together, through others like it.
+    const auto boxesFrom = [&](size_t start) {
+        std::vector<size_t> found, todo{start};
+        std::vector<bool> seen(items.size());
+        seen[start] = true;
+        while (!todo.empty()) {
+            const size_t i = todo.back();
+            todo.pop_back();
+            for (const Link &link : items[i].links) {
+                if (seen[link.to])
+                    continue;
+                seen[link.to] = true;
+                (items[link.to].box ? found : todo).push_back(link.to);
+            }
+        }
+        return found;
+    };
+    for (size_t i = 0; i < items.size(); ++i) {
+        if (items[i].box)
+            items[i].near = boxesFrom(i);
+    }
+
+    constexpr qreal kGap = 34;
+    qreal top = 0;
+    std::vector<size_t> loose, order;
+    for (size_t i = 0; i < items.size(); ++i)
+        (items[i].box && !items[i].near.empty() ? order : loose).push_back(i);
+    std::stable_sort(order.begin(), order.end(), [&](size_t p, size_t q) { return items[p].links.size() > items[q].links.size(); });
+    for (size_t root : order) { // the busiest: the middle of each group wired together
+        if (items[root].column)
+            continue;
+        items[root].column = 0;
+        // Families: what hangs together without the middle. Each goes to one side, the tallest first.
+        std::vector<std::vector<size_t>> families;
+        std::vector<bool> seen(items.size());
+        seen[root] = true;
+        for (size_t start : items[root].near) {
+            if (seen[start])
+                continue;
+            std::vector<size_t> family, todo{start};
+            seen[start] = true;
+            while (!todo.empty()) {
+                const size_t i = todo.back();
+                todo.pop_back();
+                family.push_back(i);
+                for (size_t to : items[i].near) {
+                    if (!seen[to]) {
+                        seen[to] = true;
+                        todo.push_back(to);
+                    }
+                }
+            }
+            families.push_back(family);
+        }
+        const auto tallOf = [&](const std::vector<size_t> &family) {
+            qreal sum = 0;
+            for (size_t i : family) {
+                const auto &near = items[i].near;
+                if (std::find(near.begin(), near.end(), root) != near.end())
+                    sum += items[i].size.height() + kGap;
+            }
+            return sum;
+        };
+        std::stable_sort(families.begin(), families.end(), [&](const auto &p, const auto &q) { return tallOf(p) > tallOf(q); });
+        qreal tall[2] = {0, 0}; // left, right
+        std::vector<int> side(items.size());
+        for (const auto &family : families) {
+            const int right = tall[1] <= tall[0];
+            tall[right] += tallOf(family);
+            for (size_t i : family)
+                side[i] = right ? 1 : -1;
+        }
+        // Columns outward, each connector one further than the nearest it is wired to.
+        std::vector<size_t> group{root}, now{root};
+        QHash<int, std::vector<size_t>> columns;
+        while (!now.empty()) {
+            std::vector<size_t> next;
+            for (size_t i : now) {
+                for (size_t to : items[i].near) {
+                    if (items[to].column)
+                        continue;
+                    items[to].column = side[to] * (std::abs(*items[i].column) + 1);
+                    columns[*items[to].column].push_back(to);
+                    group.push_back(to);
+                    next.push_back(to);
+                }
+            }
+            now = std::move(next);
+        }
+        // Splices and loose ends of the group, each in the gap between what it joins.
+        const auto linkedColumns = [&](size_t i) {
+            std::pair<int, int> range{INT_MAX, INT_MIN};
+            for (size_t to : boxesFrom(i)) {
+                range.first = std::min(range.first, *items[to].column);
+                range.second = std::max(range.second, *items[to].column);
+            }
+            return range;
+        };
+        QHash<int, std::vector<size_t>> gaps; // n: between columns n and n + 1
+        for (size_t i : loose) {
+            if (items[i].box || items[i].links.empty())
+                continue;
+            const auto found = boxesFrom(i);
+            if (found.empty() || std::find(group.begin(), group.end(), found.front()) == group.end())
+                continue;
+            const auto [low, high] = linkedColumns(i);
+            const int gap = low == high ? (low < 0 ? low - 1 : low) : low + high >= 0 ? high - 1 : low;
+            gaps[gap].push_back(i);
+        }
+        // Between two columns: room for the upright parts of the wires, and for what sits there.
+        QHash<int, std::pair<qreal, qreal>> across{{0, {0, items[root].size.width()}}};
+        for (int way : {1, -1}) {
+            for (int column = way; columns.contains(column); column += way) {
+                std::vector<size_t> here = columns[column];
+                QHash<size_t, qreal> wanted;
+                int between = 0;
+                qreal wide = 0;
+                for (size_t i : here) {
+                    // Level with the pins it goes to nearer the middle, straight or through a splice.
+                    qreal sum = 0;
+                    int count = 0;
+                    const auto level = [&](const Item &other, qreal own, qreal theirs) {
+                        if (other.box && other.column && *other.column == column - way) {
+                            sum += other.at.y() + theirs - own;
+                            ++count;
+                        }
+                    };
+                    for (const Link &link : items[i].links) {
+                        level(items[link.to], link.own, link.other);
+                        if (!items[link.to].box) {
+                            for (const Link &further : items[link.to].links)
+                                level(items[further.to], link.own, further.other);
+                        }
+                    }
+                    wanted.insert(i, count ? sum / count : 0);
+                    between += std::max(count, 1);
+                    wide = std::max(wide, items[i].size.width());
+                }
+                std::stable_sort(here.begin(), here.end(), [&](size_t p, size_t q) {
+                    return wanted[p] + items[p].size.height() / 2 < wanted[q] + items[q].size.height() / 2;
+                });
+                qreal y = 0, off = 0;
+                for (size_t n = 0; n < here.size(); ++n) {
+                    y = n ? std::max(wanted[here[n]], y) : wanted[here[n]];
+                    items[here[n]].at.setY(y);
+                    off += wanted[here[n]] - y;
+                    y += items[here[n]].size.height() + kGap;
+                }
+                const qreal room = 90 + 10 * std::min(between, 26) + (gaps.contains(way > 0 ? column - 1 : column) ? 130 : 0);
+                const auto [left, right] = across[column - way];
+                const qreal x = way > 0 ? right + room : left - room - wide;
+                across[column] = {x, x + wide};
+                for (size_t i : here)
+                    items[i].at = QPointF(way > 0 ? x : x + wide - items[i].size.width(), items[i].at.y() + off / qreal(here.size()));
+            }
+        }
+        for (auto it = gaps.begin(); it != gaps.end(); ++it) {
+            const bool open = !across.contains(it.key()) || !across.contains(it.key() + 1);
+            const qreal middle = !open ? (across[it.key()].second + across[it.key() + 1].first) / 2
+                                 : across.contains(it.key()) ? across[it.key()].second + 130
+                                                             : across[it.key() + 1].first - 130;
+            QHash<size_t, qreal> wanted;
+            for (size_t i : it.value()) {
+                // Level with one of its wires on the side with fewer of them, so that one runs straight.
+                QHash<int, std::vector<qreal>> levels;
+                for (const Link &link : items[i].links) {
+                    if (items[link.to].box)
+                        levels[*items[link.to].column].push_back(items[link.to].at.y() + link.other);
+                }
+                std::vector<qreal> best;
+                for (const auto &found : levels) {
+                    if (best.empty() || found.size() < best.size())
+                        best = found;
+                }
+                std::sort(best.begin(), best.end());
+                wanted.insert(i, best.empty() ? 0 : best[best.size() / 2] + items[i].corner.y());
+            }
+            std::stable_sort(it->begin(), it->end(), [&](size_t p, size_t q) { return wanted[p] < wanted[q]; });
+            qreal y = -1e9;
+            for (size_t i : it.value()) {
+                y = std::max(y, wanted[i]);
+                items[i].at = QPointF(middle + items[i].corner.x(), y);
+                items[i].column = it.key();
+                y += 50;
+                group.push_back(i);
+            }
+        }
+        QRectF taken;
+        for (size_t i : group)
+            taken = taken.united(QRectF(items[i].at, items[i].size));
+        for (size_t i : group)
+            items[i].at += QPointF(-taken.left(), top - taken.top());
+        top += taken.height() + 90;
+    }
+    // What no connector is wired to, in a row below.
+    qreal x = 0;
+    for (size_t i : loose) {
+        if (items[i].column)
+            continue;
+        items[i].at = QPointF(x, top);
+        x += items[i].size.width() + 50;
+    }
+    for (const Item &item : items)
+        changes[item.id] = m_view->placementAt(item.id, SchematicScene::snapped(before.topLeft() + item.at - item.corner));
+    UndoBatch batch(m_document->undoStack(), tr("Tidy up"));
+    batch.push(std::make_unique<SetPlacementsCommand>(m_model, changes, QString()));
+    batch.push(newWireLanes(m_model, wires, QString()));
+}
+
 QJsonObject WebSchematic::sheets(const QString &op, const QJsonObject &change)
 {
     QUndoStack *stack = m_document->undoStack();
@@ -711,6 +990,8 @@ QJsonObject WebSchematic::edit(const QJsonObject &change)
         style.baseColor = change[u"base"].toString(style.baseColor);
         style.stripeColor = change[u"stripe"].toString(style.stripeColor);
         m_document->setWireStyle(style);
+    } else if (op == "tidy"_L1) {
+        arrange();
     } else if (op == "straighten"_L1) { // back to the way a new wire runs
         if (m_model->placement(id))
             stack->push(new SetPlacementsCommand(m_model, {{id, std::nullopt}}, tr("Reset wire path")));
