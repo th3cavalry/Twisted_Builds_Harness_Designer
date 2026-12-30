@@ -4,7 +4,11 @@
 #include <QAction>
 #include <QApplication>
 #include <QComboBox>
+#include <QBoxLayout>
 #include <QDialog>
+#include <QDialogButtonBox>
+#include <QScrollArea>
+#include <QScroller>
 #include <QDir>
 #include <QDockWidget>
 #include <QFontDatabase>
@@ -245,6 +249,39 @@ void startShell(QMainWindow *window, const QByteArray &font)
     }
 }
 
+static void makeScrollable(QDialog *dialog)
+{
+    // A window that cannot get small enough scrolls instead, with its buttons always in view.
+    auto *inside = qobject_cast<QBoxLayout *>(dialog->layout());
+    if (!inside || dialog->findChild<QScrollArea *>(QStringLiteral("phoneScroll")))
+        return;
+    const QMargins edge = inside->contentsMargins();
+    auto *buttons = dialog->findChild<QDialogButtonBox *>(Qt::FindDirectChildrenOnly);
+    if (buttons)
+        inside->removeWidget(buttons);
+    QWidget *focused = dialog->focusWidget();
+    auto *page = new QWidget;
+    page->setLayout(inside); // takes the widgets along
+    auto *scroll = new QScrollArea;
+    scroll->setObjectName(QStringLiteral("phoneScroll"));
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    scroll->setWidget(page);
+    auto *outside = new QVBoxLayout(dialog);
+    outside->setContentsMargins(0, 0, 0, 0);
+    outside->addWidget(scroll, 1);
+    if (buttons) {
+        auto *foot = new QHBoxLayout;
+        foot->setContentsMargins(edge);
+        foot->addWidget(buttons);
+        outside->addLayout(foot);
+    }
+    dialog->setMinimumSize(1, 1);
+    QScroller::grabGesture(scroll->viewport(), QScroller::TouchGesture);
+    if (focused)
+        focused->setFocus();
+}
+
 void keepDialogsOnScreen(QApplication *app)
 {
     // The app's windows are laid out for a computer; on a phone they would run off the screen.
@@ -259,10 +296,13 @@ void keepDialogsOnScreen(QApplication *app)
                 QTimer::singleShot(0, dialog, [dialog] {
                     const QMargins frame = dialog->windowHandle() ? dialog->windowHandle()->frameMargins() : QMargins();
                     const QRect room = dialog->screen()->geometry().marginsRemoved(frame + 4);
+                    const QSize least = dialog->minimumSizeHint().expandedTo(dialog->minimumSize());
+                    if (least.width() > room.width() || least.height() > room.height())
+                        makeScrollable(dialog);
                     const QRect now = dialog->geometry();
                     if (room.contains(now))
                         return;
-                    const QSize size = now.size().boundedTo(room.size()).expandedTo(dialog->minimumSizeHint());
+                    const QSize size = now.size().boundedTo(room.size()).expandedTo(dialog->minimumSizeHint().boundedTo(room.size()));
                     dialog->setGeometry(QRect(QPoint(std::max(room.left(), std::min(now.left(), room.right() + 1 - size.width())),
                                                      std::max(room.top(), std::min(now.top(), room.bottom() + 1 - size.height()))), size));
                 });

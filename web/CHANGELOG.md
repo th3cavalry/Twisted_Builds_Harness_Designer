@@ -12,6 +12,7 @@
 - **More checks** in the problem list: too much voltage drop, two wires that look swapped end to end, repeated pin
   numbers, splices with fewer than two wires and loose ends with none.
 - **Fixed:** windows such as Export and Preferences opened behind the Layout view.
+- **Fixed:** on a phone, larger windows such as Export, Preferences and Parts Library now scroll, with OK in view.
 - **Fixed:** the app's keyboard shortcuts now also work while a drawing has the keys.
 - **New name: Loomwerks,** with its own logo and address, harness.project2.build. It is still built on the engine of
   Twisted Builds Harness Designer, and harness files still open in either.
