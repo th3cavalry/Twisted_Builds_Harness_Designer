@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/WebData.h"
 #include "ui/WebLayout.h"
+#include "ui/WebSchematic.h"
 
 #include "Document.h"
 #include "Preferences.h"
@@ -467,19 +468,6 @@ QString categoryName(bom::PartCategory c)
 }
 
 QJsonObject failed(const QString &text) { return {{u"error"_s, text}}; }
-
-// Asks before wires go that the person did not pick themselves.
-QJsonObject askAbout(const Harness &h, const std::vector<QString> &wireIds)
-{
-    QStringList lines;
-    for (const Wire &w : h.wires) {
-        if (std::find(wireIds.begin(), wireIds.end(), w.id) != wireIds.end() && lines.size() < 12)
-            lines << describeWire(h, w);
-    }
-    if (int(wireIds.size()) > lines.size())
-        lines << Tr::tr("and %n more", nullptr, int(wireIds.size()) - int(lines.size()));
-    return {{u"ask"_s, Tr::tr("This deletes %n wire(s):", nullptr, int(wireIds.size())) + u'\n' + lines.join(u'\n')}};
-}
 
 // Sets or, with null, removes "key" or "outer.key".
 void setPath(QJsonObject &o, const QString &path, const QJsonValue &value)
@@ -961,6 +949,8 @@ QJsonObject edit(Document *document, SelectionModel *selection, const QJsonObjec
     const bool sure = change[u"sure"].toBool();
     if (op.startsWith("layout."_L1))
         return layoutEdit(document, selection, change);
+    if (op.startsWith("schematic."_L1))
+        return schematicEdit(document, selection, change);
     if (op == "set"_L1) {
         if (kind == "harness"_L1)
             return changeHarness(document, change);
@@ -1068,6 +1058,19 @@ QJsonObject edit(Document *document, SelectionModel *selection, const QJsonObjec
         return failed(Tr::tr("Unknown change \"%1\".").arg(op));
     }
     return {};
+}
+
+// Asks before wires go that the person did not pick themselves.
+QJsonObject askAbout(const Harness &h, const std::vector<QString> &wireIds)
+{
+    QStringList lines;
+    for (const Wire &w : h.wires) {
+        if (std::find(wireIds.begin(), wireIds.end(), w.id) != wireIds.end() && lines.size() < 12)
+            lines << describeWire(h, w);
+    }
+    if (int(wireIds.size()) > lines.size())
+        lines << Tr::tr("and %n more", nullptr, int(wireIds.size()) - int(lines.size()));
+    return {{u"ask"_s, Tr::tr("This deletes %n wire(s):", nullptr, int(wireIds.size())) + u'\n' + lines.join(u'\n')}};
 }
 
 } // namespace tbh::app::web

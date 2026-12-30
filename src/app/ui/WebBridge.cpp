@@ -8,6 +8,7 @@
 #include "SelectionModel.h"
 #include "WebData.h"
 #include "WebLayout.h"
+#include "WebSchematic.h"
 #include "WebShell.h"
 #include "bom/BomView.h"
 #include "theme/Theme.h"
@@ -36,6 +37,7 @@ std::string text(const QJsonDocument &json) { return json.toJson(QJsonDocument::
 // The page's own screens: see WebData.h.
 std::string selectionJson() { return text(QJsonDocument(selectionData(document(), selection()))); }
 std::string partsJson() { return text(QJsonDocument(partsData(document()))); }
+std::string schematicJson() { return text(QJsonDocument(schematicData(document(), selection()))); }
 std::string layoutJson() { return text(QJsonDocument(layoutData(document(), selection()))); }
 std::string choicesJson(const std::string &request) { return text(QJsonDocument(choices(document(), parsed(request)))); }
 std::string editJson(const std::string &change) { return text(QJsonDocument(edit(document(), selection(), parsed(change)))); }
@@ -156,6 +158,7 @@ EMSCRIPTEN_BINDINGS(tbh_web)
     emscripten::function("tbhDismiss", &tbh::app::web::dismiss);
     emscripten::function("tbhSelection", &tbh::app::web::selectionJson);
     emscripten::function("tbhParts", &tbh::app::web::partsJson);
+    emscripten::function("tbhSchematic", &tbh::app::web::schematicJson);
     emscripten::function("tbhLayout", &tbh::app::web::layoutJson);
     emscripten::function("tbhChoices", &tbh::app::web::choicesJson);
     emscripten::function("tbhEdit", &tbh::app::web::editJson);

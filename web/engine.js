@@ -11,6 +11,7 @@ export function makeEngine(app) {
   const engine = {
     app,
     selection: () => read(() => app.tbhSelection()),
+    schematic: () => read(() => app.tbhSchematic()),
     layout: () => read(() => app.tbhLayout()),
     parts: () => read(() => app.tbhParts()),
     choices: (request) => read(() => app.tbhChoices(JSON.stringify(request))) || [],

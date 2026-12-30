@@ -4,6 +4,8 @@
 #include "SelectionModel.h"
 #include "ui/WebData.h"
 #include "ui/WebLayout.h"
+#include "ui/WebSchematic.h"
+#include "schematic/SchematicView.h"
 
 #include <QStandardPaths>
 #include <QTest>
@@ -307,6 +309,86 @@ private slots:
         change({{u"op"_s, u"undo"_s}});
         QVERIFY(model()->harness().cables.empty()); // one step
         QCOMPARE(model()->harness().wires.size(), size_t(2));
+    }
+
+    void drawsAndEditsTheSchematic()
+    {
+        // With the original's view behind it, as in the app.
+        QWidget window;
+        delete m_document;
+        m_document = new Document(&window);
+        m_selection = new SelectionModel(m_document->model(), m_document);
+        auto *view = new SchematicView(m_document, m_selection, &window);
+        model()->reset(small());
+        const auto drawn = [&] { return web::schematicData(m_document, m_selection); };
+        const auto edit = [&](const QString &op, QJsonObject o) {
+            o[u"op"] = QString(u"schematic."_s + op);
+            return change(o);
+        };
+        QJsonObject o = drawn();
+        QCOMPARE(o[u"connectors"].toArray().size(), 2);
+        QCOMPARE(o[u"wires"].toArray().size(), 1);
+        QVERIFY(o[u"shapes"][u"w1"][u"path"].toArray().size() >= 6);
+        const QJsonObject c = o[u"connectors"][0].toObject();
+        const QString cid = c[u"id"].toString();
+        const QJsonArray start = o[u"at"][cid].toArray();
+
+        // A drag answers with where things are, and is one step once dropped.
+        edit(u"select"_s, {{u"connectors"_s, QJsonArray{cid}}});
+        const int steps = m_document->undoStack()->count();
+        const QJsonObject moved = edit(u"drag"_s, {{u"by"_s, QJsonArray{53, 0}}});
+        QCOMPARE(moved[u"at"][cid][0].toDouble(), std::round((start[0].toDouble() + 53) / 10) * 10); // on the grid
+        QVERIFY(moved[u"wires"][u"w1"][u"path"] != o[u"shapes"][u"w1"][u"path"]);
+        edit(u"drag"_s, {{u"by"_s, QJsonArray{100, 40}}});
+        QCOMPARE(m_document->undoStack()->count(), steps);
+        edit(u"drop"_s, {});
+        QCOMPARE(m_document->undoStack()->count(), steps + 1);
+        QCOMPARE(drawn()[u"at"][cid][1].toDouble(), start[1].toDouble() + 40);
+        edit(u"drag"_s, {{u"by"_s, QJsonArray{100, 0}}});
+        edit(u"undrag"_s, {});
+        QCOMPARE(m_document->undoStack()->count(), steps + 1); // given up: as it was
+        QCOMPARE(drawn()[u"at"][cid][0].toDouble(), start[0].toDouble() + 100);
+
+        // A new connector, and a wire from its pin to empty space.
+        const QString added = edit(u"add"_s, {{u"kind"_s, u"connector"_s}, {u"at"_s, QJsonArray{0, 1000}}, {u"pins"_s, 4}})[u"added"].toString();
+        QCOMPARE(model()->find<Connector>(added)->pins.size(), size_t(4));
+        const QString pin = model()->find<Connector>(added)->pins[1].id;
+        const QJsonObject from{{u"pin"_s, QJsonArray{added, pin}}};
+        const QJsonObject aimed = edit(u"aim"_s, {{u"from"_s, from}, {u"at"_s, QJsonArray{600, 1100}}});
+        QCOMPARE(aimed[u"paths"].toArray().size(), 1);
+        QVERIFY(!aimed.contains(u"onto"));
+        QCOMPARE(model()->harness().wires.size(), size_t(1)); // aiming changes nothing
+        edit(u"connect"_s, {{u"from"_s, from}, {u"at"_s, QJsonArray{600, 1100}}});
+        QCOMPARE(model()->harness().wires.size(), size_t(2));
+        const QString wire = model()->harness().wires.back().id;
+        QCOMPARE(m_selection->selection().wires, QSet<QString>{wire});
+
+        // Its loose end onto pin 4 of the same connector: row 3 is at 46 + 3.5 * 20 = 116.
+        const QJsonObject end{{u"wire"_s, wire}, {u"endB"_s, true}};
+        QCOMPARE(edit(u"aim"_s, {{u"from"_s, end}, {u"at"_s, QJsonArray{20, 1116}}})[u"onto"][u"row"].toInt(), 3);
+        edit(u"connect"_s, {{u"from"_s, end}, {u"at"_s, QJsonArray{20, 1116}}});
+        QCOMPARE(std::get<PinRef>(model()->find<Wire>(wire)->endB).pinId, model()->find<Connector>(added)->pins[3].id);
+
+        // Deleting the connector asks about the wire on it first.
+        edit(u"select"_s, {{u"connectors"_s, QJsonArray{added}}});
+        QVERIFY(edit(u"delete"_s, {}).contains(u"ask"));
+        QVERIFY(model()->find<Connector>(added));
+        edit(u"delete"_s, {{u"sure"_s, true}});
+        QVERIFY(!model()->find<Connector>(added));
+
+        // Sheets.
+        edit(u"addSheet"_s, {});
+        o = drawn();
+        QCOMPARE(o[u"sheets"].toArray().size(), 2);
+        QCOMPARE(o[u"sheet"].toString(), o[u"sheets"][1][u"id"].toString());
+        QCOMPARE(o[u"connectors"].toArray().size(), 0);
+        QVERIFY(o[u"elsewhere"].toArray().size() >= 2);
+        edit(u"existing"_s, {{u"id"_s, cid}});
+        QCOMPARE(drawn()[u"connectors"].toArray().size(), 1);
+        QCOMPARE(edit(u"find"_s, {{u"text"_s, model()->find<Connector>(cid)->label}})[u"found"].toArray().size(), 2); // on both
+        delete view;
+        delete m_document;
+        m_document = new Document(this); // for cleanup()
     }
 
     void cutListAndMarks()

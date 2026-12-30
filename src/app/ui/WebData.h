@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "model/Harness.h"
+
 #include <QJsonArray>
 #include <QJsonObject>
 
@@ -23,5 +25,8 @@ QJsonArray choices(Document *document, const QJsonObject &request);
 // Does one change as one undo step. Returns {} when done, {"error": text}, or {"ask": text}
 // when wires would be deleted: the page asks and sends the same change with "sure": true.
 QJsonObject edit(Document *document, SelectionModel *selection, const QJsonObject &change);
+
+// The question to ask before these wires are deleted along with something else: {"ask": text}.
+QJsonObject askAbout(const Harness &harness, const std::vector<QString> &wireIds);
 
 } // namespace tbh::app::web

@@ -17,6 +17,7 @@ namespace tbh::app {
 class Document;
 class SchematicScene;
 class SelectionModel;
+class WebSchematic;
 
 // Interactive schematic editor: pan/zoom, wire drawing, inline text editing, clipboard,
 // align/distribute. Every change goes through an undo command on the document.
@@ -147,6 +148,7 @@ protected:
     void clearSharedSelection() override;
 
 private:
+    friend class WebSchematic; // the web page's own schematic (ui/WebSchematic.cpp)
     // Puts both cut ends at one new point in the loom (or in place of a bend or fork), on
     // the undo stack's open macro.
     void placeCutInLoom(const QString &cutA, const QString &cutB, const calc::RoutePoint &at);

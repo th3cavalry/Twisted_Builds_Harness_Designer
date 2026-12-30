@@ -313,6 +313,9 @@ public:
     bool isOffSheet() const { return !m_tag.isEmpty(); }
     // Scene rect of the off-sheet tag (null when not off-sheet).
     QRectF tagRect() const { return m_tagRect; }
+    QString tag() const { return m_tag; }
+    // The line drawn, in scene coordinates.
+    const QPainterPath &path() const { return m_path; }
     // Where the wire meets its end items as drawn (end B is empty when off-sheet).
     const Anchor &anchorA() const { return m_a; }
     const Anchor &anchorB() const { return m_b; }
