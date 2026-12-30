@@ -12,7 +12,8 @@ App (qt-cmake from the install dir):
   -DCMAKE_EXE_LINKER_FLAGS="-fexceptions -sASYNCIFY -Oz -sASYNCIFY_STACK_SIZE=1048576"
 (With conda's Qt layout, also set QT_HOST_PATH_CMAKE_DIR and Qt6LinguistTools_DIR.)
 
-Then shrink the .wasm (Cloudflare static files are limited to 25 MiB):
+Then shrink the .wasm (it downloads faster). Cloudflare limits a static file to 25 MiB, so web/stamp.py publishes it
+compressed as engine-HASH.wasm.gz, and server/worker.js sends that as engine-HASH.wasm:
   wasm-opt -Oz --strip-debug --strip-producers --enable-bulk-memory --enable-sign-ext
     --enable-mutable-globals --enable-nontrapping-float-to-int in.wasm -o out.wasm
 

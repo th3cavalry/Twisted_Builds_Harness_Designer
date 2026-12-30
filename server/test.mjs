@@ -256,4 +256,15 @@ assert.equal((await call('/api/account', { method: 'DELETE', cookie: one })).sta
 assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM designs WHERE user_id = (SELECT id FROM users WHERE provider = \'google\')').get().n, 0);
 assert.equal((await call('/api/designs', { cookie: one })).status, 401);
 for (const table of ['factory', 'comments', 'votes', 'factory_connectors', 'versions', 'bench']) assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0, table);
+// The app is stored compressed and sent as it is.
+{
+  const ASSETS = { fetch: async (request) => new URL(request.url).pathname === '/engine-0123456789ab.wasm.gz' ? new Response('packed') : new Response('', { status: 404 }) };
+  const ask = (path, method = 'GET') => worker.fetch(new Request(site + path, { method }), { ASSETS });
+  const sent = await ask('/engine-0123456789ab.wasm');
+  assert.equal(sent.headers.get('Content-Encoding'), 'gzip');
+  assert.equal(sent.headers.get('Content-Type'), 'application/wasm');
+  assert.equal(await sent.text(), 'packed');
+  assert.equal((await ask('/engine-ffffffffffff.wasm')).status, 404);
+  assert.equal((await ask('/engine-0123456789ab.wasm', 'POST')).status, 404);
+}
 console.log('all server tests passed');

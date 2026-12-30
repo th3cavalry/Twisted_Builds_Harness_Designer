@@ -226,9 +226,10 @@
 <script src="account.js"></script>
 <script>
   window.loadsMore = true;
+  const engineFile = 'twisted-harness-designer.wasm'; // web/stamp.py puts the published name here
   const status = document.querySelector('#status');
   // The app's own files are read first, so that they are in place when it starts.
-  import('./keepfiles.js').then((keep) => keep.openKept()).then((restore) => qtLoad({ preRun: [restore], qt: {
+  import('./keepfiles.js').then((keep) => keep.openKept()).then((restore) => qtLoad({ preRun: [restore], locateFile: (name) => (name.endsWith('.wasm') ? engineFile : name), qt: {
     onLoaded: () => { status.style.display = 'none'; },
     onExit: () => { status.textContent = 'The app closed. Reload the page to start again.'; status.style.display = 'block'; },
     entryFunction: window.twisted_harness_designer_entry,
@@ -237,12 +238,13 @@
     if (!filesMatch()) return loadAgain();
     startAccount(app);
     try { sessionStorage.removeItem('loadTries'); } catch {}
-  })).catch(e => {
+  })).catch(async (e) => {
     console.error(e);
     status.textContent = 'The app could not start in this browser.';
     status.style.display = 'block';
     // A script that did not arrive, not a browser that cannot run the app.
-    if (/import|module script|fetch/i.test(e.message)) loadAgain();
+    const there = await fetch(engineFile, { method: 'HEAD' }).then((r) => r.ok, () => false);
+    if (!there || /import|module script|fetch/i.test(e?.message)) loadAgain();
   });
 </script>
 </body>

@@ -1,5 +1,6 @@
 ## 2026-12-29
 
+- **Opens faster:** the app is a smaller download, and your browser keeps it between visits.
 - **Our own Layout view,** with mouse, trackpad and touch. Bundles are drawn with their real wire colors, braid, loom
   and heat shrink look like themselves, and picking a wire shows its path through the sleeving. Drag parts onto the
   board, pull out branches, and type lengths on the drawing. View > Original layout view brings the original back.
