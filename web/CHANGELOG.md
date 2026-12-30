@@ -1,5 +1,24 @@
 ## 2026-12-30
 
+- **Say what each wire is for.** Pick a wire and type its function, or choose one: Injector 1, Ignition coil 1, TPS, IAC,
+  CAN high and many more. Its pins get the name too. Pick several wires and type Injector 1, and they count up in the order
+  of their pins. Enter on a picked wire does the same on the drawing.
+- **Name connectors as you add them,** from a list such as DDE plug 1, ABS or Steering servo, or your own words.
+- **A start screen** for a new harness: a template, a list to import, an ECU or module, or nothing. Six templates: a fan or
+  pump on a relay, a CAN bus, engine sensors, and injectors for 4, 6 or 8 cylinders. Wire sizes are left for you to choose.
+- **Simple view.** Settings that few harnesses need are left out until you press Show everything, at the bottom of the
+  properties panel. What is in use always shows.
+- **Build** replaces Parts. It lists what is still missing, and opens everything you build from: cutting, the full-size
+  board, wire labels, pins and plugs, a continuity test, an Excel file, and the PDF. The board and the rest now work on the
+  harness as it is open, without saving it first.
+- **Continuity test:** where to put the two probes for every wire, through splices, with ticks that are kept.
+- **Excel export:** wire list, pins, cut list and parts in one file. Change the wire list and import it again.
+- **Easier import:** drop a file on the window, get a blank sheet to fill in, see which rows need a look and why, and your
+  column choices are remembered for the next table like it.
+- **Eight more modules:** Haltech Elite 2500, Nexus R5 and PD16, Ecumaster EMU PRO 8, PMU-24 DL and ADU dash, AEM Infinity
+  506 and 508, and AMP EFI MS3Pro EVO+. Each is from its maker's own document. Superseal plugs show where their pins are.
+- **Fixed:** a CAN bus asked about its end resistors once for every branch. It asks once.
+- **Fixed:** an imported wire without a size said 0 AWG, which is a real size. It now says Not known.
 - **See where each pin is on the plug.** Pick a connector and its face shows every cavity in its wire's color, from the
   wire side or the mating side. Pick a wire and it is marked on both plugs. Tap a cavity to go to its wire. The Bench view
   has it too, for the phone beside you. Deutsch DT and DTM, DTP 4-way and the 26 and 34-way Superseal ECU plugs are ready,

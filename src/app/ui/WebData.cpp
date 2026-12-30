@@ -517,6 +517,51 @@ QJsonObject joinEnds(Document *document, SelectionModel *selection, const QJsonO
     return {};
 }
 
+// Says what wires are for, as one undo step: {"wires": [{"id", "name"}]}. Pins that carried the old name follow it along
+// the circuit, and the wires' own pins without a text get it. It does not fill in further along: a shared supply is not
+// "Injector 1" because one of its wires is.
+QJsonObject nameWires(Document *document, const QJsonObject &change)
+{
+    HarnessModel *model = document->model();
+    Harness after = model->harness();
+    for (const QJsonValue &v : change[u"wires"].toArray()) {
+        const QString id = v[u"id"].toString();
+        const QString name = v[u"name"].toString().trimmed();
+        const auto wire = std::find_if(after.wires.begin(), after.wires.end(), [&id](const Wire &w) { return w.id == id; });
+        if (wire == after.wires.end())
+            continue;
+        const QString old = wire->name;
+        wire->name = name;
+        renameCircuitText(after, {id}, old, name);
+        if (name.isEmpty())
+            continue;
+        for (const WireEnd *end : {&wire->endA, &wire->endB}) {
+            const auto *ref = std::get_if<PinRef>(end);
+            if (!ref)
+                continue;
+            for (Connector &c : after.connectors) {
+                for (Pin &pin : c.pins) {
+                    if (c.id == ref->connectorId && pin.id == ref->pinId && pin.circuitText.trimmed().isEmpty())
+                        pin.circuitText = name;
+                }
+            }
+        }
+    }
+    const QString text = Tr::tr("Name wire");
+    auto macro = std::make_unique<QUndoCommand>(text);
+    for (const Connector &c : after.connectors) {
+        if (*model->find<Connector>(c.id) != c)
+            new UpdateEntityCommand<Connector>(model, c, {}, macro.get());
+    }
+    for (const Wire &w : after.wires) {
+        if (*model->find<Wire>(w.id) != w)
+            new UpdateEntityCommand<Wire>(model, w, {}, macro.get());
+    }
+    if (macro->childCount() > 0)
+        document->undoStack()->push(macro.release());
+    return {};
+}
+
 // Brings a placed block up to a newer version, as one undo step:
 // {"connectors": [{"id", "block": {...}, "pins": [{"id", "circuitText", "notes"}]}], "splices": [{"id", "block"}], "freeEnds": [...]}
 // `block` says where the item came from (web/blocks.js). A pin's new text also goes to the wires that had the old one.
@@ -1105,6 +1150,21 @@ QJsonArray choices(Document *document, const QJsonObject &request)
         for (const PartChoice &p : pinPartChoices(library, c->partNumber, kind, size))
             add(p.partNumber, {p.part ? p.part->description : QString(), p.madeForHousing ? Tr::tr("made for this housing") : QString()},
                 p.madeForHousing, p.part && p.part->approximate);
+    } else if (what == "functions"_L1) {
+        // Every name in use on a wire or pin, for the page's own suggestions.
+        QSet<QString> seen;
+        const auto once = [&](const QString &text) {
+            if (!text.trimmed().isEmpty() && !seen.contains(text)) {
+                seen.insert(text);
+                add(text, {});
+            }
+        };
+        for (const Wire &w : h.wires)
+            once(w.name);
+        for (const Connector &c : h.connectors) {
+            for (const Pin &p : c.pins)
+                once(p.circuitText);
+        }
     } else if (what == "circuits"_L1) {
         for (const QString &text : preferences::circuitSuggestionsFor(h))
             add(text, {});
@@ -1158,6 +1218,8 @@ QJsonObject edit(Document *document, SelectionModel *selection, const QJsonObjec
             return changeItems<LayoutAccessory>(document, change, Tr::tr("Edit label or tie"));
         if (kind == "extra"_L1)
             return changeItems<BomExtra>(document, change, Tr::tr("Edit BOM item"));
+    } else if (op == "nameWires"_L1) {
+        return nameWires(document, change);
     } else if (op == "pins"_L1) {
         return changePins(document, change);
     } else if (op == "pinCount"_L1) {

@@ -394,6 +394,60 @@ private slots:
         QVERIFY(!drop.contains(u"ok"));
     }
 
+    void namesWires()
+    {
+        // A1 -- S1 -- B1 and S1 -- C1: naming A1's wire fills A1 only; B1 and C1 are other branches of a shared splice.
+        Harness h;
+        for (const QString &id : {u"A"_s, u"B"_s, u"C"_s, u"D"_s}) {
+            Connector c;
+            c.id = c.label = id;
+            Pin p;
+            p.id = p.label = u"1"_s;
+            c.pins.push_back(p);
+            h.connectors.push_back(c);
+        }
+        Splice s;
+        s.id = s.label = u"S1"_s;
+        h.splices.push_back(s);
+        for (const QString &id : {u"A"_s, u"B"_s, u"C"_s}) {
+            Wire w;
+            w.id = u"w"_s + id;
+            w.endA = PinRef{id, u"1"_s};
+            w.endB = SpliceRef{s.id};
+            h.wires.push_back(w);
+        }
+        Wire direct;
+        direct.id = u"wD"_s;
+        direct.endA = PinRef{u"D"_s, u"1"_s};
+        direct.endB = PinRef{u"D"_s, u"1"_s};
+        model()->reset(h);
+        const auto pin = [this](const QString &id) { return model()->find<Connector>(id)->pins.front().circuitText; };
+        const auto name = [this](const QString &id) { return model()->find<Wire>(id)->name; };
+        const auto call = [this](std::initializer_list<std::pair<QString, QString>> names) {
+            QJsonArray wires;
+            for (const auto &[id, text] : names)
+                wires.append(QJsonObject{{u"id"_s, id}, {u"name"_s, text}});
+            change({{u"op"_s, u"nameWires"_s}, {u"wires"_s, wires}});
+        };
+        call({{u"wA"_s, u"Injector 1"_s}});
+        QCOMPARE(name(u"wA"_s), u"Injector 1"_s);
+        QCOMPARE(pin(u"A"_s), u"Injector 1"_s);
+        QCOMPARE(pin(u"B"_s), QString());
+        QCOMPARE(name(u"wB"_s), QString());
+        // Another name: its pin follows. Several at once are one undo step.
+        call({{u"wA"_s, u"TPS"_s}, {u"wB"_s, u"MAP"_s}});
+        QCOMPARE(pin(u"A"_s), u"TPS"_s);
+        QCOMPARE(pin(u"B"_s), u"MAP"_s);
+        change({{u"op"_s, u"undo"_s}});
+        QCOMPARE(pin(u"A"_s), u"Injector 1"_s);
+        QCOMPARE(name(u"wB"_s), QString());
+        // A pin that says something else keeps it.
+        change({{u"op"_s, u"pins"_s}, {u"id"_s, u"C"_s}, {u"cells"_s, QJsonArray{QJsonObject{{u"row"_s, 0}, {u"field"_s, u"circuitText"_s}, {u"text"_s, u"Sensor 5V"_s}}}}});
+        call({{u"wC"_s, u"Feed"_s}});
+        QCOMPARE(name(u"wC"_s), u"Feed"_s);
+        QCOMPARE(pin(u"C"_s), u"Feed"_s); // it was the wire's own name too, filled in from the pin
+    }
+
     void asksOncePerCanBus()
     {
         // Three pairs meet at the splices H and L: one bus, one question. A fourth pair apart from them is another.

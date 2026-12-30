@@ -2,6 +2,7 @@
 // The panel beside the drawing: what is selected, and its settings.
 import { plan, showPlan } from './twist.js';
 import { deep, simpleSwitch } from './start.js';
+import { byPins, connectorChoices, functionChoices, nameAll } from './names.js';
 import { editFace, faceSection, wireFaces } from './faceview.js';
 import { el, icon, dot, wireBar, COLORS, paint, colorName, suggest, lengthText, fractionText } from './kit.js';
 
@@ -110,6 +111,36 @@ export function startInspector(box, engine, act) {
       el('div.label', {}, el('span', {}, 'Stripe'), el('span', {}, sameStripe ? colorName(stripe) || 'None' : 'Several')), pick('stripeColor', sameStripe ? stripe : '\u0000', true));
   }
 
+  const labels = () => (engine.schematic()?.connectors || []).map((x) => x.label);
+  // What wires are for. It is written on their pins too.
+  function functionBox(items) {
+    const same = items.every((w) => w.name === items[0].name);
+    const node = el('input', { 'data-key': 'function', placeholder: same ? 'Injector 1, TPS, IAC, Ground' : 'Several' });
+    node.value = same ? items[0].name || '' : '';
+    let before = node.value;
+    const commit = async () => {
+      const text = node.value.trim();
+      if (text === before.trim()) return;
+      before = node.value;
+      // In the order of their pins, not the order they were picked in.
+      const sorted = byPins(items, engine.schematic()?.connectors || []);
+      const names = nameAll(text, sorted.length);
+      if (!(await engine.change({ op: 'nameWires', wires: sorted.map((w, i) => ({ id: w.id, name: names[i] })) }))) draw(true);
+    };
+    node.onchange = commit;
+    node.onkeydown = (event) => {
+      if (event.key === 'Enter') node.blur();
+      if (event.key === 'Escape') {
+        node.value = before;
+        node.blur();
+        event.stopPropagation();
+      }
+    };
+    node.isBusy = () => node.value !== before;
+    suggest(node, () => functionChoices(engine.choices({ what: 'functions' }).map((c) => c.value), before), commit);
+    return node;
+  }
+
   // ---- one view for each kind of item ----
   const views = {
     harness([h]) {
@@ -146,12 +177,12 @@ export function startInspector(box, engine, act) {
         const [system, value] = size.value.split(' ');
         set('gauge', { system, value: Number(value) });
       };
-      return [head('wire', one ? first.name || 'Unnamed wire' : `${items.length} wires`, one ? first.circuitId : null,
+      return [head('wire', one ? first.name || 'What is this wire for?' : `${items.length} wires`, one ? first.circuitId : null,
         sameLook ? el('div.hero-wire', {}, wireBar(first.baseColor, first.stripeColor)) : el('div.hero-wire.many', {}, items.slice(0, 7).map((w) => wireBar(w.baseColor, w.stripeColor))),
         el('div.result', {}, el('strong', { class: s.lengthKnown ? null : 'open' }, s.length.replace(' (override)', '')), one && first.lengthOverrideMm !== undefined ? el('span.soft', {}, ' set by hand') : null, s.lengthDetail ? el('details', {}, el('summary', {}, one && s.lengthKnown ? 'How it adds up' : 'Why'), el('p', {}, s.lengthDetail)) : null)),
         one ? section('Runs between', jump(s.endA), jump(s.endB)) : null,
         one ? wireFaces([s.endA, s.endB], () => draw(true)) : null,
-        section(null, one ? row('Name', input('name', { options: () => engine.choices({ what: 'circuits' }) })) : null, one ? row('Circuit', input('circuitId')) : null, row('Size', size),
+        section(null, row('Function', functionBox(items), one ? null : 'A name with a number counts up, such as Injector 1 to 8'), one ? deep(row('Circuit ID', input('circuitId'))) : null, row('Size', size),
           row('Type', select('wireTypeId', [['', 'None'], ...s.wireTypes.map((t) => [t.value, t.text])], { disabled: supplied }), one && s.diameter ? `${s.diameter} across${s.diameterNote ? `, ${s.diameterNote}` : ''}` : null)),
         data.cables.length ? section(data.cables.length === 1 ? 'Part of a cable' : 'Part of cables', data.cables.map(jump)) : one || supplied ? null : group(items),
         colors(supplied),
@@ -172,7 +203,7 @@ export function startInspector(box, engine, act) {
         if (!(await engine.change({ op: 'pinCount', id: c.id, count: Number(pinCount.value) }))) draw(true);
       };
       return [head('connector', c.label || 'Unnamed connector', [c.partNumber, `${wired} of ${c.pins.length} pins wired`].filter(Boolean).join(', ')),
-        section(null, row('Name', input('label')), row('Housing', input('partNumber', { placeholder: 'Part number', options: () => engine.choices({ what: 'housings' }) }), c.partNumber && !c.inLibrary ? 'Not in the parts library, so parts are not checked' : null)),
+        section(null, row('Name', input('label', { placeholder: 'DDE plug 1, ABS, Steering servo', options: () => connectorChoices(labels(), c.label) })), row('Housing', input('partNumber', { placeholder: 'Part number', options: () => engine.choices({ what: 'housings' }) }), c.partNumber && !c.inLibrary ? 'Not in the parts library, so parts are not checked' : null)),
         faceSection(c, { redraw: () => draw(true), edit: (item, face) => editFace(engine, item, face), pick: (pin) => {
           const p = c.pins.find((x) => x.id === pin.id);
           p.wires.length ? engine.change({ op: 'select', kind: 'wire', id: p.wires[0].id }) : act.editPins(c.id);

@@ -2,9 +2,10 @@
 // The pin table: works like a spreadsheet. Arrows move, typing replaces, Enter and Tab go on, and blocks copy
 // and paste to and from Excel. One value typed over several cells fills them all.
 import { el, icon, dot, suggest } from './kit.js';
+import { functionChoices } from './names.js';
 
 const COLUMNS = [
-  ['label', 'Pin'], ['circuitText', 'Circuit'], ['wired', 'Wired to'], ['terminalPartNumber', 'Terminal'], ['sealPartNumber', 'Seal'],
+  ['label', 'Pin'], ['circuitText', 'Function'], ['wired', 'Wired to'], ['terminalPartNumber', 'Terminal'], ['sealPartNumber', 'Seal'],
   ['isCavityPlug', 'Plugged'], ['plugPartNumber', 'Plug'], ['notes', 'Notes'],
 ];
 
@@ -72,7 +73,7 @@ export function startPins(box, engine) {
     cell.replaceChildren(input);
     if (field === 'wired') suggest(input, () => engine.choices({ what: 'wired', id, row: r }), () => finish(true));
     else if (/PartNumber$/.test(field)) suggest(input, () => engine.choices({ what: 'pinParts', id, row: r, field }), () => finish(true));
-    else if (field === 'circuitText') suggest(input, () => engine.choices({ what: 'circuits' }), () => finish(true));
+    else if (field === 'circuitText') suggest(input, () => functionChoices(engine.choices({ what: 'functions' }).map((c) => c.value)), () => finish(true));
     input.onblur = () => finish(true);
     input.addEventListener('keydown', (event) => {
       event.stopPropagation();

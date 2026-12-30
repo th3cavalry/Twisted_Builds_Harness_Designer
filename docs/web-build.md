@@ -122,3 +122,13 @@ Properties panel and the window to type one. A face is the connector's extra fie
 `rows` is what the person typed and `side` the one they looked at. WebData.cpp adds `sameFace`, the drawing of another
 connector with the same part number, and the connector and pin at each end of a picked wire. Built-in faces are only for
 arrangements seen on a maker's drawing; the comment above them names the drawings. Add no others without one.
+
+## Starting, naming and building
+
+- web/start.js is the empty harness's screen and the simple view (body class `simple` hides `.deep`). Its buttons send a
+  `startwith` event that web/account.js answers. web/templates.js makes the templates with wirelist.js's `Harness`.
+- web/names.js has the functions and connector names on offer. The engine op `nameWires` names wires and their pins.
+- The Build page is web/parts.js. It hands the open harness to bench.html?now=TOKEN through IndexedDB (web/handoff.js).
+- web/workbook.js writes .xlsx files. The titles of its first sheet must stay ones that `guessColumns()` knows; web/test.mjs
+  checks that every template comes back the same.
+- To add a module, read the maker's drawing or table by eye. Text taken from a PDF drawing often pairs pins wrongly.

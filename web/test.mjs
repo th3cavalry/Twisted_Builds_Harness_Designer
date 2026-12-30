@@ -228,7 +228,7 @@ assert.equal(pinOf('holley-terminator-x', 0, 'A32').circuit, 'CAN high');
 assert.equal(pinOf('holley-terminator-x', 1, 'B14').circuit, 'Ground');
 assert.equal(pinOf('autosportlabs-esp32-can-x2-revc', 0, '6').circuit, '+12V in');
 assert.deepEqual(findModules('ecumaster', 'power').map((m) => m.id), ['ecumaster-pmu-16', 'ecumaster-pmu-24']);
-assert.deepEqual(findModules('4-1437290-1').map((m) => m.id), ['ecumaster-emu-pro-16', 'maxxecu-gen2-race']);
+assert.deepEqual(findModules('4-1437290-1').map((m) => m.id), ['ecumaster-emu-pro-16', 'maxxecu-gen2-race', 'ecumaster-emu-pro-8']);
 // Blocks: what a name means.
 const means = (text) => { const v = signalOf(text); return v && [v.kind, v.level, v.bus].filter(Boolean).join(' '); };
 for (const [text, is] of Object.entries({
@@ -425,6 +425,29 @@ for (const b of BUILT_IN) assert.ok(BLOCK_KINDS[b.kind] && b.pins, b.id);
   assert.match(await readText(file, 'xl/workbook.xml'), /name="A &amp; B"/);
   assert.match(await readText(file, 'xl/worksheets/sheet1.xml'), /<c r="A2" t="inlineStr"><is><t xml:space="preserve">=1\+1 &lt;b&gt;<\/t><\/is><\/c>.*<c r="A3"><v>5<\/v>/);
   assert.equal(new DataView(zip([['a', '123456789']]).buffer).getUint32(14, true), 0xcbf43926); // the CRC-32 check value
+}
+
+// Names: the next free number, counting up over several wires, and numbers that are not counters.
+{
+  const { byPins, nextFree, functionChoices, connectorChoices, nameAll } = await import('./names.js');
+  const on = (id, pin, far) => ({ id, endA: { type: 'pin', connectorId: far, pinId: 'x' }, endB: { type: 'pin', connectorId: 'ecu', pinId: pin } });
+  const plugs = [{ id: 'ecu', rows: [{ pin: 'a', row: 0 }, { pin: 'b', row: 1 }, { pin: 'c', row: 2 }] }, { id: 'i1', rows: [{ pin: 'x', row: 0 }] }, { id: 'i2', rows: [{ pin: 'x', row: 0 }] }];
+  assert.deepEqual(byPins([on('w3', 'c', 'i1'), on('w1', 'a', 'i2'), on('w2', 'b', 'i1')], plugs).map((w) => w.id), ['w1', 'w2', 'w3']);
+  assert.equal(nextFree('Injector #', ['Injector 1', 'injector 2', 'Injector 4']), 'Injector 3');
+  assert.equal(nextFree('INJ-#', ['INJ-1']), 'INJ-2');
+  assert.equal(nextFree('TPS', ['TPS']), 'TPS');
+  assert.deepEqual(nameAll('Injector 1', 3), ['Injector 1', 'Injector 2', 'Injector 3']);
+  assert.deepEqual(nameAll('Ground', 2), ['Ground', 'Ground']);
+  assert.deepEqual(nameAll('Battery +12', 2), ['Battery +12', 'Battery +12']);
+  assert.deepEqual(nameAll('Terminal 87', 2), ['Terminal 87', 'Terminal 87']);
+  assert.deepEqual(nameAll('Injector 5', 1), ['Injector 5']);
+  const some = functionChoices(['Injector 1', 'TPS', 'My switch']);
+  assert.equal(some[0].value, 'Injector 2');
+  assert.equal(some.filter((c) => c.value === 'TPS').length, 1);
+  assert.equal(some.at(-1).value, 'My switch');
+  assert.equal(new Set(functionChoices([]).map((c) => c.value)).size, functionChoices([]).length);
+  assert.ok(!connectorChoices(['ABS', 'DDE plug 1']).some((c) => c.value === 'ABS' || c.value === 'DDE plug 1'));
+  assert.ok(connectorChoices(['DDE plug 1']).some((c) => c.value === 'DDE plug 2'));
 }
 
 console.log('all page tests passed');
