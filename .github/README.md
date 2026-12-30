@@ -1,28 +1,29 @@
-# Harness Designer (web app)
+# Loomwerks
 
-Design wiring harnesses in your browser, share them, and fork other people's.
+Wiring harness design in your browser. Lay it out like it sits in the car, and get cut lengths and a parts list.
 
-**[Open the app](https://harness-designer-web.th3-cavalry.workers.dev)** &middot;
-[What's new](https://harness-designer-web.th3-cavalry.workers.dev/changelog.html)
+**[Open Loomwerks](https://harness.project2.build)** &middot; [What's new](https://harness.project2.build/changelog.html) &middot; part of [project2.build](https://project2.build)
 
-> **Built on [Twisted Builds Harness Designer](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer)
-> by [Twisted Builds LLC](https://github.com/twisted-builds-llc).** The harness designer itself, its
-> schematic and layout editors, wire and bundle calculations, bill of materials and printing, is their
-> work. This is an unofficial fork that runs it in a browser and adds a community library around it.
-> Twisted Builds LLC does not run or support it.
+> **Built on the engine of [Twisted Builds Harness Designer](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer)
+> by [Twisted Builds LLC](https://github.com/twisted-builds-llc).** The file format, the wire and bundle calculations, the
+> bill of materials, the printing and the schematic editor are their work. We build our own screens and a
+> community library on top. We are independent: Twisted Builds LLC does not run, support or endorse Loomwerks.
 
 ## Which one do you want?
 
-| | [Original desktop app](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/releases) | This web app |
+| | [Twisted Builds Harness Designer](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/releases) | Loomwerks |
 |---|---|---|
-| Made by | Twisted Builds LLC | The original, plus the additions below |
+| Made by | Twisted Builds LLC | Us, on their engine |
 | Runs on | Windows, macOS, Linux | A web browser, nothing to install |
-| Internet | Never used | Needed to load the app and for online features |
+| Internet | Never used | Needed to load it and for online features |
 | Your designs | Files on your computer | Files you download, or saved online if you sign in |
 | Harness files (`.tbh`) | Same format | Same format, opens in either |
 
-## What this fork adds
+## What is ours
 
+- **Layout view** with real wire colors and sleeving, for mouse, trackpad and touch.
+- **Properties, pin table, parts and cut list,** with a cutting mode for the bench.
+- **Cables in one press:** CAN pairs, shielded pairs and plain twisted cables.
 - **Save online:** optional sign-in, with designs private unless you share them.
 - **Shared designs:** publish a harness, or fork someone else's with credit to them.
 - **Factory harnesses:** reviewed templates of harnesses as the factory built them, with "Matches my
@@ -37,12 +38,12 @@ Pinouts here come from other users. Check them against your own car before you c
 ## How the two projects fit together
 
 - `main` is a copy of the original, with nothing of ours in it.
-- `web` is the original plus our additions. New versions of the original are merged into it.
+- `web` is Loomwerks: the original plus our work. New versions of the original are merged into it.
 - `site` holds the published files, generated from `web`.
 - Our additions live mostly in [`web/`](../web), [`server/`](../server) and `src/app/ui/Web*`, so the
-  original's code stays recognizable. [Their README](../README.md) is the manual for the designer.
+  original's code stays recognizable. [Their README](../README.md) describes the engine and the schematic editor.
 
-**Reporting a problem:** if it also happens in the desktop app, tell
+**Reporting a problem:** if it also happens in their desktop app, tell
 [Twisted Builds](https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/issues).
 If it only happens here, it is ours: please do not send it to them.
 
@@ -55,7 +56,7 @@ Tests: `node server/test.mjs`, `node web/test.mjs`, and the original's `ctest` s
 
 GPL-3.0-or-later, the same as the original; see [LICENSE](../LICENSE).
 
-- Harness Designer: Twisted Builds LLC and its contributors
-- Web version and additions: [th3cavalry](https://github.com/th3cavalry)
+- The engine, from Twisted Builds Harness Designer: Twisted Builds LLC and its contributors
+- Loomwerks: [th3cavalry](https://github.com/th3cavalry)
 - [Qt](https://www.qt.io) 6.8.3, [miniz](https://github.com/richgel999/miniz) and
   [PDF.js](https://github.com/mozilla/pdf.js), [js-yaml](https://github.com/nodeca/js-yaml)

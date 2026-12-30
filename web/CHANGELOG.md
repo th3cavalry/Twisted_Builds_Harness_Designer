@@ -1,3 +1,9 @@
+## 2026-12-30
+
+- **New name: Loomwerks,** with its own logo and address, harness.project2.build. It is still built on the engine of
+  Twisted Builds Harness Designer, and harness files still open in either.
+- **Phones:** the original's own windows, such as Recover Unsaved Work, now fit on a small screen.
+
 ## 2026-12-29
 
 - **Opens faster:** the app is a smaller download, and your browser keeps it between visits.

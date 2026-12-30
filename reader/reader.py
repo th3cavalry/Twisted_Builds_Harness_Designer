@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Reads the pages waiting on the Harness Designer web app with a vision model on this machine.
+"""Reads the pages waiting on Loomwerks with a vision model on this machine.
 
 It only makes outgoing requests: it asks the site for a page, shows it to the model, and sends the
 pins back. Needs Python 3.9+ and nothing else. Settings come from the environment (reader.env):
 
-  SITE           https://harness-designer-web.th3-cavalry.workers.dev
+  SITE           https://harness.project2.build
   READER_KEY     from the site's moderator page
   MODEL_URL      an OpenAI-compatible address (default http://127.0.0.1:11434/v1, Ollama)
   MODEL          the vision model, e.g. qwen3-vl:8b-instruct
@@ -28,7 +28,7 @@ import time
 import urllib.error
 import urllib.request
 
-SITE = os.environ.get('SITE', 'https://harness-designer-web.th3-cavalry.workers.dev').rstrip('/')
+SITE = os.environ.get('SITE', 'https://harness.project2.build').rstrip('/')
 KEY = os.environ.get('READER_KEY', '')
 MODEL_URL = os.environ.get('MODEL_URL', 'http://127.0.0.1:11434/v1').rstrip('/')
 MODEL = os.environ.get('MODEL', 'qwen3-vl:8b-instruct')

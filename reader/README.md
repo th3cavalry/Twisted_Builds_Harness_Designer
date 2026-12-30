@@ -1,6 +1,6 @@
 # The page reader
 
-Reads the pictures waiting on the Harness Designer web app with a vision model on your own machine. It only
+Reads the pictures waiting on Loomwerks with a vision model on your own machine. It only
 makes outgoing requests, so nothing on your router or firewall has to be opened. If the machine is off, pages
 wait for it.
 

@@ -5,6 +5,7 @@
 
 #include <QByteArray>
 
+class QApplication;
 class QMainWindow;
 
 namespace tbh::app::web {
@@ -13,6 +14,7 @@ namespace tbh::app::web {
 void startShell(QMainWindow *window, const QByteArray &font);
 // The plainer look itself, in the page's light or dark colors.
 void styleShell(QMainWindow *window, bool dark);
+void keepDialogsOnScreen(QApplication *app);
 // Makes the window fill the page again after the page gave it more or less room.
 void shellFit(QMainWindow *window);
 // JSON: {"menus": [{"text", "items": [...]}], "tools": [...], "tabs": [...], "tab", "problems", "status"}.

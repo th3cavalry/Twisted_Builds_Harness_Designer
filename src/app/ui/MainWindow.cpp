@@ -1805,14 +1805,13 @@ QString MainWindow::aboutText()
 {
 #ifdef Q_OS_WASM
     return tr("<h3>%1 %2</h3>"
-              "<p>Original software by <b>Twisted Builds LLC</b>: "
+              "<p>Built on the engine of Twisted Builds Harness Designer by <b>Twisted Builds LLC</b>: "
               "github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer</p>"
-              "<p>This is an unofficial web version that changes how the app is used: it runs in the "
-              "browser, and files are uploaded and downloaded. Please report web problems to its "
-              "maintainer, not to Twisted Builds.</p>"
-              "<p>Web version source: github.com/th3cavalry/Twisted_Builds_Harness_Designer (web branch)</p>"
+              "<p>Loomwerks is independent. Twisted Builds does not run, support or endorse it, so "
+              "please report problems to us, not to them.</p>"
+              "<p>Source: github.com/th3cavalry/Twisted_Builds_Harness_Designer (web branch)</p>"
               "<p>Your designs stay in your browser unless you choose Save online, which stores a "
-              "copy on the web version's server.</p>"
+              "copy on our server.</p>"
               "<p>Licensed under the GNU General Public License v3 or later.</p>")
         .arg(QApplication::applicationDisplayName(), QApplication::applicationVersion());
 #else

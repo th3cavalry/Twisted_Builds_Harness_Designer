@@ -4,6 +4,7 @@
 #include "ui/MainWindow.h"
 #ifdef Q_OS_WASM
 #include "ui/WebBridge.h"
+#include "ui/WebShell.h"
 #endif
 #include "ui/theme/Theme.h"
 
@@ -23,7 +24,8 @@ int main(int argc, char *argv[])
     QApplication::setOrganizationName(QStringLiteral("Twisted Builds"));
     QApplication::setApplicationName(QStringLiteral("Harness Designer"));
 #ifdef Q_OS_WASM
-    QApplication::setApplicationDisplayName(QStringLiteral("Twisted Builds Harness Designer (web app)"));
+    QApplication::setApplicationDisplayName(QStringLiteral("Loomwerks"));
+    tbh::app::web::keepDialogsOnScreen(&app);
 #else
     QApplication::setApplicationDisplayName(QStringLiteral("Twisted Builds Harness Designer"));
 #endif

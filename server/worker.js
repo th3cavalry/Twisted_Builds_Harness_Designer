@@ -103,7 +103,7 @@ async function callback(request, env, url, provider) {
   const token = tokenReply.ok ? (await tokenReply.json()).access_token : null;
   if (!token) return redirect('/?signin=failed');
   const userReply = await fetch(config.user, {
-    headers: { authorization: `Bearer ${token}`, accept: 'application/json', 'user-agent': 'harness-designer-web' },
+    headers: { authorization: `Bearer ${token}`, accept: 'application/json', 'user-agent': 'loomwerks' },
   });
   if (!userReply.ok) return redirect('/?signin=failed');
   const profile = await userReply.json();

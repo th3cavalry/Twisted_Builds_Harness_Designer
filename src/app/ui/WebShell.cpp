@@ -4,6 +4,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QComboBox>
+#include <QDialog>
 #include <QDir>
 #include <QDockWidget>
 #include <QFontDatabase>
@@ -23,6 +24,7 @@
 #include <QStatusBar>
 #include <QTabBar>
 #include <QTabWidget>
+#include <QTimer>
 #include <QToolBar>
 #include <QWindow>
 
@@ -241,6 +243,34 @@ void startShell(QMainWindow *window, const QByteArray &font)
         slim(properties);
         window->resizeDocks({properties}, {400}, Qt::Horizontal);
     }
+}
+
+void keepDialogsOnScreen(QApplication *app)
+{
+    // The app's windows are laid out for a computer; on a phone they would run off the screen.
+    class Fitter : public QObject
+    {
+    public:
+        using QObject::QObject;
+        bool eventFilter(QObject *object, QEvent *event) override
+        {
+            auto *dialog = event->type() == QEvent::Show ? qobject_cast<QDialog *>(object) : nullptr;
+            if (dialog && dialog->isWindow()) {
+                QTimer::singleShot(0, dialog, [dialog] {
+                    const QMargins frame = dialog->windowHandle() ? dialog->windowHandle()->frameMargins() : QMargins();
+                    const QRect room = dialog->screen()->geometry().marginsRemoved(frame + 4);
+                    const QRect now = dialog->geometry();
+                    if (room.contains(now))
+                        return;
+                    const QSize size = now.size().boundedTo(room.size()).expandedTo(dialog->minimumSizeHint());
+                    dialog->setGeometry(QRect(QPoint(std::max(room.left(), std::min(now.left(), room.right() + 1 - size.width())),
+                                                     std::max(room.top(), std::min(now.top(), room.bottom() + 1 - size.height()))), size));
+                });
+            }
+            return QObject::eventFilter(object, event);
+        }
+    };
+    app->installEventFilter(new Fitter(app));
 }
 
 void shellFit(QMainWindow *window)

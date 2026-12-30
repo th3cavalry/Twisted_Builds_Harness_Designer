@@ -22,6 +22,7 @@ RecoveryDialog::RecoveryDialog(QWidget *parent)
                                 "changes that were not saved. Open one to recover it, then save it."),
                              this);
     intro->setWordWrap(true);
+    m_list->setWordWrap(true);
     m_list->setAccessibleName(tr("Unsaved harnesses"));
 
     auto *buttons = new QDialogButtonBox(this);

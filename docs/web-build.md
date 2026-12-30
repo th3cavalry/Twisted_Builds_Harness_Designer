@@ -1,4 +1,4 @@
-# Web build notes (Harness Designer 0.1.3, commit 29a4e67)
+# Loomwerks web build notes (engine: Harness Designer 0.1.3, commit 29a4e67)
 Tools: Emscripten 3.1.58 and desktop Qt 6.8.3 (conda-forge), qtbase source tag v6.8.3.
 The browser changes are on the `web` branch (upload, download, startup).
 
