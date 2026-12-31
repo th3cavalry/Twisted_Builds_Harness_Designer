@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-**This repository is Loomwerks** (https://harness.project2.build), our web app built on the engine of Twisted Builds
+**This repository is Loomwerks** (https://loomwerks.project2.build), our web app built on the engine of Twisted Builds
 Harness Designer. Everything below this paragraph comes from the original and covers its engine and desktop app. For our
 part read `docs/web-build.md` and `.github/README.md`: our code is in `web/`, `server/` and `src/app/ui/Web*`, the branch
 is `loomwerks`, and `main` stays an exact copy of the original. The "no network code" rule is about the engine. The

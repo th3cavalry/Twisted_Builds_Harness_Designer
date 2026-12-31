@@ -1813,7 +1813,7 @@ QString MainWindow::aboutText()
               "github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer</p>"
               "<p>Loomwerks is independent. Twisted Builds does not run, support or endorse it, so "
               "please report problems to us, not to them.</p>"
-              "<p>Source: harness.project2.build/source</p>"
+              "<p>Source: loomwerks.project2.build/source</p>"
               "<p>Your designs stay in your browser unless you choose Save online, which stores a "
               "copy on our server.</p>"
               "<p>Licensed under the GNU General Public License v3 or later.</p>")

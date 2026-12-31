@@ -1,5 +1,5 @@
 name: Something is wrong
-description: A problem on harness.project2.build
+description: A problem on loomwerks.project2.build
 labels: [bug]
 body:
   - type: textarea
