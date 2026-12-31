@@ -2,7 +2,7 @@
 // Aftermarket modules, for the home page and Library > Modules. Every pin comes from the maker's own
 // published pinout, linked in `source`. To add one, copy an entry: `pins` lists the names in pin order,
 // split by |, with - for an empty pin and =COLOR for the maker's loom color. `superseal: true` on a plug whose maker says it
-// is a Superseal 1.0 shows where its pins are.
+// is a Superseal 1.0, or draws it as one, shows where its pins are. `like` does that with the picture of another part number.
 import { builtInFace, SUPERSEAL } from './faces.js';
 
 export const KINDS = { ecu: 'Engine ECUs', tcu: 'Transmission controllers', power: 'Power distribution', can: 'CAN gateways', dash: 'Dashes and displays' };
@@ -430,6 +430,279 @@ const LIST = [
           + 'Frequency / digital in D3|Frequency / digital in D1|Aux 1|Aux 2' },
     ],
   },
+  {
+    id: 'motec-m130', kind: 'ecu', maker: 'MoTeC', name: 'M130',
+    source: ['MoTeC M130 product page', 'https://www.motec.com.au/products/M130'],
+    plugs: [
+      { label: 'A', partNumber: '', description: 'Superseal 34-pin, keying 1, MoTeC 65044', names: 'A', superseal: true,
+        pins: 'Half bridge output 2|Sensor 5V A|Low side ignition 1|Low side ignition 2|Low side ignition 3|'
+          + 'Low side ignition 4|Low side ignition 5|Low side ignition 6|Sensor 5V B|Battery negative|'
+          + 'Battery negative|Low side ignition 7|Low side ignition 8|Analog voltage 1|Analog voltage 2|'
+          + 'Analog voltage 3|Analog voltage 4|Half bridge output 1|Peak hold injector 1|'
+          + 'Peak hold injector 2|Peak hold injector 3|Peak hold injector 4|Low side injector 1|'
+          + 'Low side injector 2|Analog voltage 5|Battery positive|Peak hold injector 5|'
+          + 'Peak hold injector 6|Peak hold injector 7|Peak hold injector 8|Half bridge output 3|'
+          + 'Half bridge output 4|Half bridge output 5|Half bridge output 6' },
+      { label: 'B', partNumber: '', description: 'Superseal 26-pin, keying 1, MoTeC 65045', names: 'B', superseal: true,
+        pins: 'Universal digital 1|Universal digital 2|Analog temperature 1|Analog temperature 2|'
+          + 'Analog temperature 3|Analog temperature 4|Knock 1|Universal digital 3|Universal digital 4|'
+          + 'Universal digital 5|Universal digital 6|Battery backup|Knock 2|Universal digital 7|Sensor 0V A|'
+          + 'Sensor 0V B|CAN 1 high|CAN 1 low|Sensor 6.3V|Analog voltage 6|Analog voltage 7|'
+          + 'Analog voltage 8|Ethernet transmit +|Ethernet transmit -|Ethernet receive +|Ethernet receive -' },
+    ],
+  },
+  {
+    id: 'motec-m150', kind: 'ecu', maker: 'MoTeC', name: 'M150',
+    note: 'Plugs C and D match A and B of the M130.',
+    source: ['M150 datasheet, 2015-05-01', 'https://cdn.shopify.com/s/files/1/0281/7343/4977/files/13150_m150_datasheet.pdf'],
+    plugs: [
+      { label: 'A', partNumber: '', description: 'Superseal 34-pin, keying 2, MoTeC 65067', names: 'A', superseal: true,
+        pins: 'Analog temperature 5|Analog temperature 6|Analog voltage 15|Analog voltage 16|'
+          + 'Analog voltage 17|Low side ignition 9|Low side ignition 10|Low side ignition 11|'
+          + 'Low side ignition 12|Sensor 5V C|Narrowband lambda 1|Narrowband lambda 2|Knock 3|Knock 4|'
+          + 'Digital 2|Digital 3|Digital 4|Sensor 5V C|Sensor 5V B|LIN|RS232 receive|RS232 transmit|'
+          + 'Digital 1|Battery negative|Battery negative|Sensor 0V C|Sensor 0V C|CAN 3 high|CAN 3 low|'
+          + 'CAN 2 high|CAN 2 low|Battery negative|Sensor 0V B|Sensor 0V A' },
+      { label: 'B', partNumber: '', description: 'Superseal 26-pin, keying 3, MoTeC 65068', names: 'B', superseal: true,
+        pins: 'Half bridge output 9|Half bridge output 10|Universal digital 8|Universal digital 9|'
+          + 'Universal digital 10|Universal digital 11|Universal digital 12|Low side injector 5|'
+          + 'Low side injector 3|Analog voltage 9|Analog voltage 10|Analog voltage 11|Battery positive|'
+          + 'Low side injector 6|Low side injector 4|Analog voltage 12|Analog voltage 13|Analog voltage 14|'
+          + 'Battery positive|Half bridge output 7|Half bridge output 8|Peak hold injector 9|'
+          + 'Peak hold injector 10|Peak hold injector 11|Peak hold injector 12|Sensor 5V A' },
+      { label: 'C', partNumber: '', description: 'Superseal 34-pin, keying 1, MoTeC 65044', names: 'C', superseal: true,
+        pins: 'Half bridge output 2|Sensor 5V A|Low side ignition 1|Low side ignition 2|Low side ignition 3|'
+          + 'Low side ignition 4|Low side ignition 5|Low side ignition 6|Sensor 5V B|Battery negative|'
+          + 'Battery negative|Low side ignition 7|Low side ignition 8|Analog voltage 1|Analog voltage 2|'
+          + 'Analog voltage 3|Analog voltage 4|Half bridge output 1|Peak hold injector 1|'
+          + 'Peak hold injector 2|Peak hold injector 3|Peak hold injector 4|Low side injector 1|'
+          + 'Low side injector 2|Analog voltage 5|Battery positive|Peak hold injector 5|'
+          + 'Peak hold injector 6|Peak hold injector 7|Peak hold injector 8|Half bridge output 3|'
+          + 'Half bridge output 4|Half bridge output 5|Half bridge output 6' },
+      { label: 'D', partNumber: '', description: 'Superseal 26-pin, keying 1, MoTeC 65045', names: 'D', superseal: true,
+        pins: 'Universal digital 1|Universal digital 2|Analog temperature 1|Analog temperature 2|'
+          + 'Analog temperature 3|Analog temperature 4|Knock 1|Universal digital 3|Universal digital 4|'
+          + 'Universal digital 5|Universal digital 6|Battery backup|Knock 2|Universal digital 7|Sensor 0V A|'
+          + 'Sensor 0V B|CAN 1 high|CAN 1 low|Sensor 6.3V|Analog voltage 6|Analog voltage 7|'
+          + 'Analog voltage 8|Ethernet transmit +|Ethernet transmit -|Ethernet receive +|Ethernet receive -' },
+    ],
+  },
+  {
+    id: 'link-g4x-furyx', kind: 'ecu', maker: 'Link', name: 'G4X FuryX',
+    note: 'Wire colors are those of Link\'s own loom.',
+    source: ['Link\'s G4X Fury wiring information', 'https://cdn.shopify.com/s/files/1/0811/8022/9941/files/Link-G4x-FuryWiringDiagram.pdf'],
+    plugs: [
+      { label: 'A', partNumber: '', description: 'Superseal 1.0, 34-pin, key A', names: 'A', superseal: true,
+        pins: 'Injector 4=BR/O|Injector 3=BR/R|Injector 2=BR|Injector 1=BR/B|+14V in=R|+8V out=R/W|'
+          + 'Shield / ground=G|Trigger 1=B|Trigger 2=R|Ignition 4=L/O|Ignition 3=L/R|Ignition 2=L/BR|'
+          + 'Ignition 1=L|Analog volt 4=W/B|Temperature 1=Y|Temperature 2=Y/BR|Analog volt 1=Y/L|Aux 4=O|'
+          + 'Aux 3=O/R|Aux 2=O/BR|Aux 1=O/B|Analog volt 2=W/BR|Digital 3=GY/R|Ground out=G|Ground=B|'
+          + 'Aux 8=O/V|Aux 7=O/L|Aux 6=O/G|Aux 5=O/Y|Digital 1=GY/B|Digital 2=GY/BR|+5V out=R/L|'
+          + 'Analog volt 3=Y/B|Ground=B' },
+      { label: 'B', partNumber: '', description: 'Superseal 1.0, 34-pin, key B', names: 'B', superseal: true,
+        pins: 'Injector 8=BR/V|Injector 7=BR/L|Injector 6=BR/G|Injector 5=BR/Y|E-throttle +14V in=R|'
+          + 'Temperature 3=Y/R|Temperature 4=Y/O|Knock 2=W|Knock 1=W|Lambda heater=L/V|Lambda MES=L/B|'
+          + 'Ignition 6=L/G|Ignition 5=L/Y|Lambda RE=L/W|Analog volt 6=W/R|Analog volt 7=W/O|'
+          + 'Shield / ground=G|Aux 9=V|Digital 6=GY/G|Digital 5=GY/Y|Digital 4=GY/O|Ground out=G|'
+          + 'Analog volt 8=W/Y|Analog volt 9=W/G|Ground=B|Aux 10=V/W|Digital 10 / CAN 2 high=GY/V|'
+          + 'Digital 9 / CAN 2 low=GY/W|Digital 8=GY|Digital 7=GY/L|Lambda IPE=W/L|Lambda APE=W|'
+          + 'Analog volt 5=Y/G|Ground=B' },
+    ],
+  },
+  {
+    id: 'link-g4x-xtremex', kind: 'ecu', maker: 'Link', name: 'G4X XtremeX',
+    note: 'Wire colors are those of Link\'s own loom.',
+    source: ['Link\'s G4X Xtreme wiring information', 'https://cdn.shopify.com/s/files/1/0811/8022/9941/files/XtremeXWiringPinout.pdf'],
+    plugs: [
+      { label: 'A', partNumber: '', description: 'Superseal 1.0, 34-pin, key A', names: 'A', superseal: true,
+        pins: 'Injector 4=BR/O|Injector 3=BR/R|Injector 2=BR|Injector 1=BR/B|+14V in=R|+8V out=R/W|'
+          + 'Shield / ground=G|Trigger 1=B|Trigger 2=R|Ignition 4=L/O|Ignition 3=L/R|Ignition 2=L/BR|'
+          + 'Ignition 1=L|Analog volt 4=W/B|Temperature 1=Y|Temperature 2=Y/BR|Analog volt 1=Y/L|Aux 4=O|'
+          + 'Aux 3=O/R|Aux 2=O/BR|Aux 1=O/B|Analog volt 2=W/BR|Digital 3=GY/R|Ground out=G|Ground=B|'
+          + 'Aux 8=O/V|Aux 7=O/L|Aux 6=O/G|Aux 5=O/Y|Digital 1=GY/B|Digital 2=GY/BR|+5V out=R/L|'
+          + 'Analog volt 3=Y/B|Ground=B' },
+      { label: 'B', partNumber: '', description: 'Superseal 1.0, 34-pin, key B', names: 'B', superseal: true,
+        pins: 'Injector 8=BR/V|Injector 7=BR/L|Injector 6=BR/G|Injector 5=BR/Y|E-throttle +14V in=R|'
+          + 'Temperature 3=Y/R|Temperature 4=Y/O|Knock 2=W|Knock 1=W|Ignition 8=L/V|Ignition 7=L/B|'
+          + 'Ignition 6=L/G|Ignition 5=L/Y|-|Analog volt 6=W/R|Analog volt 7=W/O|Shield / ground=G|Aux 9=V|'
+          + 'Digital 6=GY/G|Digital 5=GY/Y|Digital 4=GY/O|Ground out=G|Analog volt 8=W/Y|Analog volt 9=W/G|'
+          + 'Ground=B|Aux 10=V/W|Digital 10 / CAN 2 high=GY/V|Digital 9 / CAN 2 low=GY/W|Digital 8=GY|'
+          + 'Digital 7=GY/L|Analog volt 10=W/L|Analog volt 11=W|Analog volt 5=Y/G|Ground=B' },
+    ],
+  },
+  {
+    id: 'link-g4x-stormx', kind: 'ecu', maker: 'Link', name: 'G4X StormX',
+    note: 'Wire colors are those of Link\'s own loom.',
+    source: ['Link\'s G4X Storm wiring information', 'https://cdn.shopify.com/s/files/1/0811/8022/9941/files/StormXWiringPinout.pdf'],
+    plugs: [
+      { label: 'A', partNumber: '', description: 'Superseal 1.0, 34-pin, key A', names: 'A', superseal: true,
+        pins: 'Injector 4=BR/O|Injector 3=BR/R|Injector 2=BR|Injector 1=BR/B|+14V in=R|+8V out=R/W|'
+          + 'Shield / ground=G|Trigger 1=B|Trigger 2=R|Ignition 4=L/O|Ignition 3=L/R|Ignition 2=L/BR|'
+          + 'Ignition 1=L|Analog volt 4=W/B|Temperature 1=Y|Temperature 2=Y/BR|Analog volt 1=Y/L|Aux 4=O|'
+          + 'Aux 3=O/R|Aux 2=O/BR|Aux 1=O/B|Analog volt 2=W/BR|Digital 3=GY/R|Ground out=G|Ground=B|'
+          + 'Aux 8=O/V|Aux 7=O/L|Aux 6=O/G|Aux 5=O/Y|Digital 1=GY/B|Digital 2=GY/BR|+5V out=R/L|'
+          + 'Analog volt 3=Y/B|Ground=B' },
+      { label: 'B', partNumber: '', description: 'Superseal 1.0, 34-pin, key B', names: 'B', superseal: true,
+        pins: 'Injector 8=BR/V|Injector 7=BR/L|Injector 6=BR/G|Injector 5=BR/Y|-|Temperature 3=Y/R|-|'
+          + 'Knock 2=W|Knock 1=W|Ignition 8=L/V|Ignition 7=L/B|Ignition 6=L/G|Ignition 5=L/Y|-|'
+          + 'Analog volt 6=W/R|Analog volt 7=W/O|Shield / ground=G|-|Digital 6=GY/G|Digital 5=GY/Y|'
+          + 'Digital 4=GY/O|Ground out=G|Analog volt 8=W/Y|-|Ground=B|-|CAN 2 high=GY/V|CAN 2 low=GY/W|'
+          + 'Digital 8=GY|Digital 7=GY/L|-|-|Analog volt 5=Y/G|Ground=B' },
+    ],
+  },
+  {
+    id: 'link-g5-voodoo-pro', kind: 'ecu', maker: 'Link', name: 'G5 Voodoo Pro',
+    note: 'The first Voodoo Pro, not V2. Wire colors are those of Link\'s own loom.',
+    source: ['Quick start guide, version 1.0', 'https://cdn.shopify.com/s/files/1/0811/8022/9941/files/G5-Voodoo-Pro-WiringPinout.pdf'],
+    plugs: [
+      { label: 'A', partNumber: '', description: 'Superseal 1.0, 34-pin, key A', names: 'A', superseal: true,
+        pins: 'Injector 4=BR/O|Injector 3=BR/R|Injector 2=BR|Injector 1=BR/B|+14V in=R|Ignition switch=R/W|'
+          + 'Shield / sensor ground=G|Trigger 1=B|Trigger 2=R|Ignition 4=L/O|Ignition 3=L/R|Ignition 2=L/BR|'
+          + 'Ignition 1=L|Analog volt 4=W/B|Temperature 1=Y|Temperature 2=Y/BR|Analog volt 1=Y/L|Aux 4=O|'
+          + 'Aux 3=O/R|Aux 2=O/BR|Aux 1=O/B|Analog volt 2=W/BR|Digital 3=GY/R|Sensor ground=G|Ground=B|'
+          + 'Aux 8=O/V|Aux 7=O/L|Aux 6=O/G|Aux 5=O/Y|Digital 1=GY/B|Digital 2=GY/BR|+5V out=R/L|'
+          + 'Analog volt 3=Y/B|Ground=B' },
+      { label: 'B', partNumber: '', description: 'Superseal 1.0, 34-pin, key B', names: 'B', superseal: true,
+        pins: 'Injector 8=BR/V|Injector 7=BR/L|Injector 6=BR/G|Injector 5=BR/Y|E-throttle +14V in=R|'
+          + 'Temperature 3=Y/R|Temperature 4=Y/O|Knock 2=W|Knock 1=W|Ignition 8=L/V|Ignition 7=L/B|'
+          + 'Ignition 6=L/G|Ignition 5=L/Y|Analog volt 14=L/W|Analog volt 6=W/R|Analog volt 7=W/O|'
+          + 'Shield / ground=G|Aux 9 (H-bridge)=V|Digital 6=GY/G|Digital 5=GY/Y|Digital 4=GY/O|Ground out=G|'
+          + 'Analog volt 8=W/Y|Analog volt 9=W/G|Ground=B|Aux 10 (H-bridge)=V/W|Digital 10=GY/V|'
+          + 'Digital 9=GY/W|Digital 8=GY|Digital 7=GY/L|Analog volt 10=W/L|Analog volt 11=W|'
+          + 'Analog volt 5=Y/G|Ground=B' },
+      { label: 'E', partNumber: '', description: 'Superseal 1.0, 26-pin', names: 'E', superseal: true,
+        pins: 'Injector 12|Injector 11|Injector 10|Injector 9|CAN 2 high|CAN 2 low|Ground|'
+          + 'Injector 16 / Ignition 12|Injector 15 / Ignition 11|Injector 14 / Ignition 10|'
+          + 'Injector 13 / Ignition 9|Analog volt 12|Analog volt 13|Aux 11 (H-bridge)|'
+          + 'Aux 13 / Lambda 1 heater|Lambda 1 RE|Lambda 1 IPE|Lambda 1 APE|Lambda 1 MES|Aux 12 (H-bridge)|'
+          + 'Ground|Aux 14 / Lambda 2 heater|Lambda 2 RE|Lambda 2 IPE|Lambda 2 APE|Lambda 2 MES' },
+    ],
+  },
+  {
+    id: 'link-g5-voodoo-neo-4', kind: 'ecu', maker: 'Link', name: 'G5 Voodoo Neo 4',
+    note: 'Wire colors are those of Link\'s own loom. B5 has to be fed for the H-bridges to work, and A6 has to be switched power.',
+    source: ['Link knowledge base, G5 Voodoo Neo pinouts', 'https://kb.linkecu.com/ecu-kb/latest/g5-voodoo-neo-pinouts'],
+    plugs: [
+      { label: 'A', partNumber: '', description: 'Superseal 1.0, 34-pin, key A', names: 'A', superseal: true,
+        pins: 'Injector 4=BR/O|Injector 3=BR/R|Injector 2=BR|Injector 1=BR/B|+14V in=R|Ignition switch=R/W|'
+          + 'Shield ground=G|Trigger 1=B|Trigger 2=R|Ignition 4=L/O|Ignition 3=L/R|Ignition 2=L/BR|'
+          + 'Ignition 1=L|Analog / digital 1=W/B|Temperature 1=Y|Temperature 2=Y/BR|Analog volt 1=Y/L|'
+          + 'Aux 3 / H-bridge 1=O|Aux 7 / Digital 7=O/R|Aux 2=O/BR|Aux 1=O/B|Analog volt 2=W/BR|'
+          + 'Digital 3=GY/R|Sensor ground=G|Ground=B|Aux 4 / H-bridge 1=O/V|Aux 10 / Digital 10=O/L|'
+          + 'Aux 9 / Digital 9=O/G|Aux 8 / Digital 8=O/Y|Digital 1=GY/B|Digital 2=GY/BR|+5V out=R/L|'
+          + 'Analog volt 3=Y/B|Ground=B' },
+      { label: 'B', partNumber: '', description: 'Superseal 1.0, 34-pin, key B', names: 'B', superseal: true,
+        pins: 'Injector 8=BR/V|Injector 7=BR/L|Injector 6=BR/G|Injector 5=BR/Y|E-throttle +14V in=R|'
+          + 'Temperature 3=Y/R|Temperature 4=Y/O|Knock 2=W|Knock 1=W|Lambda heater=L/V|Lambda MES=L/B|'
+          + 'Ignition 6=L/G|Ignition 5=L/Y|Lambda RE=L/W|Analog / digital 3=W/R|Analog / digital 4=W/O|'
+          + 'Shield ground=G|Aux 5 / H-bridge 2=V|Digital 6=GY/G|Digital 5 / K-Line=GY/Y|Digital 4=GY/O|'
+          + 'Sensor ground=G|Analog / digital 5=W/Y|Analog / digital 6=W/G|Ground=B|Aux 6 / H-bridge 2=V/W|'
+          + 'CAN 2 high=GY/V|CAN 2 low=GY/W|Aux 12=GY|Aux 11=GY/L|Lambda IPE=W/L|Lambda APE=W|'
+          + 'Analog / digital 2=Y/G|Ground=B' },
+      { label: 'CAN 1', partNumber: 'SF610B/P4', description: 'WEiPU, 4-pin', names: '',
+        pins: 'Ground=B|CAN 1 low=G|CAN 1 high=W|+14V out, 3 A=R' },
+    ],
+  },
+  {
+    id: 'link-g5-voodoo-neo-6', kind: 'ecu', maker: 'Link', name: 'G5 Voodoo Neo 6',
+    note: 'Wire colors are those of Link\'s own loom. B5 has to be fed for the H-bridges to work, and A6 has to be switched power.',
+    source: ['Link knowledge base, G5 Voodoo Neo pinouts', 'https://kb.linkecu.com/ecu-kb/latest/g5-voodoo-neo-pinouts'],
+    plugs: [
+      { label: 'A', partNumber: '', description: 'Superseal 1.0, 34-pin, key A', names: 'A', superseal: true,
+        pins: 'Injector 4=BR/O|Injector 3=BR/R|Injector 2=BR|Injector 1=BR/B|+14V in=R|Ignition switch=R/W|'
+          + 'Shield ground=G|Trigger 1=B|Trigger 2=R|Ignition 4=L/O|Ignition 3=L/R|Ignition 2=L/BR|'
+          + 'Ignition 1=L|Analog / digital 1=W/B|Temperature 1=Y|Temperature 2=Y/BR|Analog volt 1=Y/L|'
+          + 'Aux 3 / H-bridge 1=O|Injector 9 / Digital 7=O/R|Aux 2=O/BR|Aux 1=O/B|Analog volt 2=W/BR|'
+          + 'Digital 3=GY/R|Sensor ground=G|Ground=B|Aux 4 / H-bridge 1=O/V|Injector 12 / Digital 10=O/L|'
+          + 'Injector 11 / Digital 9=O/G|Injector 10 / Digital 8=O/Y|Digital 1=GY/B|Digital 2=GY/BR|'
+          + '+5V out=R/L|Analog volt 3=Y/B|Ground=B' },
+      { label: 'B', partNumber: '', description: 'Superseal 1.0, 34-pin, key B', names: 'B', superseal: true,
+        pins: 'Injector 8=BR/V|Injector 7=BR/L|Injector 6=BR/G|Injector 5=BR/Y|E-throttle +14V in=R|'
+          + 'Temperature 3=Y/R|Temperature 4=Y/O|Knock 2=W|Knock 1=W|Lambda heater=L/V|Lambda MES=L/B|'
+          + 'Ignition 6=L/G|Ignition 5=L/Y|Lambda RE=L/W|Analog / digital 3=W/R|Analog / digital 4=W/O|'
+          + 'Shield ground=G|Aux 5 / H-bridge 2=V|Digital 6=GY/G|Digital 5 / K-Line=GY/Y|Digital 4=GY/O|'
+          + 'Sensor ground=G|Analog / digital 5=W/Y|Analog / digital 6=W/G|Ground=B|Aux 6 / H-bridge 2=V/W|'
+          + 'CAN 2 high=GY/V|CAN 2 low=GY/W|Ignition 8=GY|Ignition 7=GY/L|Lambda IPE=W/L|Lambda APE=W|'
+          + 'Analog / digital 2=Y/G|Ground=B' },
+      { label: 'CAN 1', partNumber: 'SF610B/P4', description: 'WEiPU, 4-pin', names: '',
+        pins: 'Ground=B|CAN 1 low=G|CAN 1 high=W|+14V out, 3 A=R' },
+    ],
+  },
+  {
+    id: 'fueltech-ft700', kind: 'ecu', maker: 'FuelTech', name: 'FT700 and FT700PLUS', short: 'FT700',
+    note: 'Wire colors are those of FuelTech\'s own harness. FuelTech wants the grounds run straight to the battery, and says not to use the shields as the ground of Hall sensors.',
+    source: ['FuelTech FT700 pinout', 'https://files.fueltech.com.br/manual/Ingles/Pinout_EN.pdf'],
+    plugs: [
+      { label: 'A', partNumber: '', description: '34-pin', names: 'A', superseal: true,
+        pins: 'Blue output 1=L|Blue output 2=L|Blue output 3=L|Blue output 4=L|Blue output 5=L|'
+          + 'Blue output 6=L|Blue output 7=L|Blue output 8=L|Blue output 9=L|Blue output 10=L|'
+          + 'Blue output 11=L|Blue output 12=L|Blue output 13=L|Blue output 14=L|Blue output 15=L|'
+          + 'Blue output 16=L|Power ground=B/W|Gray output 1=GY|Gray output 2=GY|Gray output 3=GY|'
+          + 'Gray output 4=GY|Gray output 5=GY|Gray output 6=GY|Gray output 7=GY|Gray output 8=GY|'
+          + 'Yellow output 1=Y|Yellow output 2=Y|Yellow output 3=Y|Yellow output 4=Y|Yellow output 5=Y|'
+          + 'Yellow output 6=Y|Yellow output 7=Y|Yellow output 8=Y|+12V from relay=R' },
+      { label: 'B', partNumber: '', description: '34-pin', names: 'B', superseal: true,
+        pins: 'RPM signal=R, shielded|RPM sensor reference (magnetic)=W, shielded|Cam sync signal=R, shielded|'
+          + 'Cam sync reference=W, shielded|White input 1=W|White input 2=W|White input 3=W|White input 4=W|'
+          + 'White input 5=W|Battery negative=B|CAN A low=Y/L|CAN A high=W/R|White input 6=W|'
+          + 'White input 7=W|White input 8=W|White input 9=W|White input 10=W|Power ground=B/W|'
+          + 'Power ground=B/W|CAN B high=W/R|White input 11=W|White input 12=W|White input 13=W|'
+          + 'White input 14=W|White input 15=W|+12V from relay=R|+5V out for sensors=G/R|CAN B low=Y/L|'
+          + 'Sensor ground=G/B|White input 16=W|White input 17=W|White input 18=W|White input 19=W|'
+          + 'White input 20=W' },
+      { label: 'C', partNumber: '', description: '26-pin, optional', names: 'C', superseal: true,
+        pins: '+12V from relay=R|+12V from relay=R|+12V from relay=R|Gray output 9=GY|Gray output 10=GY|'
+          + 'Gray output 11=GY|Gray output 12=GY|Yellow output 9=Y|Yellow output 10=Y|Yellow output 11=Y|'
+          + 'Yellow output 12=Y|Yellow output 13=Y|Yellow output 14=Y|Yellow output 15=Y|Yellow output 16=Y|'
+          + 'Yellow output 17=Y|Yellow output 18=Y|CAN C high=W/R|CAN C low=L/Y|Yellow output 19=Y|'
+          + 'Yellow output 20=Y|Yellow output 21 / O2 heater 1 supply=Y|'
+          + 'Yellow output 22 / O2 heater 2 supply=Y|Battery negative=B|Battery negative=B|'
+          + 'Battery negative=B' },
+      { label: 'D', partNumber: '', description: '26-pin, optional', names: 'D', superseal: true,
+        pins: 'Frequency 1 +=R, shielded|Frequency 1 -=W, shielded|Frequency 2 +=R, shielded|'
+          + 'Frequency 2 -=W, shielded|Frequency 3 +=R, shielded|Frequency 3 -=W, shielded|'
+          + 'Frequency 4 +=R, shielded|Frequency 4 -=W, shielded|High speed input 1=P|High speed input 2=P|'
+          + 'High speed input 3=P|High speed input 4=P|High speed input 5=P|High speed input 6=P|'
+          + 'High speed input 7=P|High speed input 8=P|O2 1 signal=BR|O2 1 ground=Y|O2 1 IP=R|'
+          + 'O2 1 calibration resistor=O|O2 1 heater negative=L|O2 2 signal=BR|O2 2 ground=Y|O2 2 IP=R|'
+          + 'O2 2 calibration resistor=O|O2 2 heater negative=L' },
+      { label: 'M', partNumber: '', description: '14-pin, optional', names: 'M',
+        pins: 'Ethernet +=O|CAN D high=W/R|Right microphone=B/W, shielded|Right speaker=B/W, shielded|'
+          + 'Microphone ground=B|Video 2 ground=B|Video 2=B/W, shielded|Ethernet -=G|CAN D low=Y/L|'
+          + 'Left microphone=B/W, shielded|Left speaker=B/W, shielded|Speaker ground=B|Video 1 ground=B|'
+          + 'Video 1=B/W, shielded' },
+    ],
+  },
+  {
+    id: 'microsquirt-v3', kind: 'ecu', maker: 'MegaSquirt', name: 'MicroSquirt V3',
+    note: 'The spark outputs are logic level: they need an igniter or coils with one built in. Wire colors are those of the harness in the manual.',
+    source: ['MicroSquirt hardware manual 3.4, 2016-01-19', 'https://cdn.shopify.com/s/files/1/0721/7853/2628/files/Microsquirt_Hardware-3.4.pdf'],
+    plugs: [
+      { label: '35-pin', partNumber: '', description: 'AMPSEAL 35-pin', names: '', like: '776164-1',
+        pins: '+12V in=R|CAN high=L/Y|CAN low=L/R|VR2 + (cam)|Spare analog 2 (MAF)=P/B|Flex fuel=V/W|'
+          + 'Idle valve=G|Fuel pump relay=V|Injector bank 1=G|Injector bank 2=L|Spark B (logic)=W/R|'
+          + 'Spark A (logic)=W|RS232 RX|RS232 TX|Bootloader=V/B|Spare relay output (ALED)=Y/B|'
+          + 'Spare relay output (WLED)=Y/W|Sensor ground, not installed|Serial ground|Sensor ground=W/B|'
+          + 'VR2 - (cam)|Power ground=B|Power ground=B|MAP=G/R|Coolant temperature=Y|'
+          + 'Intake air temperature=O|TPS=L|+5V for TPS=GY|Spare analog=O/G|Opto + (coil negative)=GY/R|'
+          + 'Opto - (coil negative)=GY/B|VR1 + (crank)|VR1 - (crank)|O2 sensor=P|Tachometer=G/Y' },
+    ],
+  },
+  {
+    id: 'speeduino-v04', kind: 'ecu', maker: 'Speeduino', name: 'v0.4 board', short: 'Speeduino v0.4',
+    note: 'The 12 V supply goes to its own terminal on the board. Boards before 0.4.4b have a proto area on pins 14 to 18. The ignition outputs are logic level, not for driving a coil directly.',
+    source: ['Speeduino wiki, V0.4 board', 'https://github.com/speeduino/wiki.js/blob/master/boards/V04.md'],
+    plugs: [
+      { label: 'IDC40', partNumber: '', description: '40-pin IDC, main connector', names: '',
+        pins: 'Injector 1|Injector 2|Injector 3|Injector 3|Injector 4|Injector 4|Ignition 1|Ignition 4|Ground|'
+          + 'Ground|MAP|Ground|+5V|Flex fuel (0.4.4b and later)|Fan (0.4.4b and later)|'
+          + 'Fuel pump (0.4.4b and later)|Tachometer (0.4.4b and later)|Clutch (0.4.4b and later)|'
+          + 'Coolant temperature|Intake air temperature|O2 sensor|TPS|Ground|Cam / VR2 +|Crank / VR1 +|'
+          + 'VR2 - (not for Hall sensors)|VR1 - (not for Hall sensors)|+5V|Idle stepper 2B|Idle stepper 2A|'
+          + 'Idle stepper 1A|Idle stepper 1B|Ignition 3|Ignition 2|Boost|Idle 2 (3-wire valves)|PWM idle|'
+          + 'VVT|Injector 2|Injector 1' },
+    ],
+  },
 ];
 
 // The same places with the module's own pin names: A1, not 1.
@@ -437,8 +710,8 @@ const withFace = (face, letter) => face && { face: { source: 'Haltech\'s wire-si
 
 export const MODULES = LIST.map(({ plugs, ...m }) => ({
   note: '', ...m,
-  connectors: plugs.map(({ names, pins, label, superseal, ...c }) => ({
-    ...c, ...withFace(superseal ? SUPERSEAL[pins.split('|').length] : names && builtInFace(c.partNumber), names), label: `${m.short || m.name} ${label}`,
+  connectors: plugs.map(({ names, pins, label, superseal, like, ...c }) => ({
+    ...c, ...withFace(superseal ? SUPERSEAL[pins.split('|').length] : (names || like) && builtInFace(like || c.partNumber), names), label: `${m.short || m.name} ${label}`,
     pins: pins.split('|').map((text, i) => {
       const [circuit, wire = ''] = text.split(/=(?=[A-Z/]+(?:, shielded)?$)/);
       return {

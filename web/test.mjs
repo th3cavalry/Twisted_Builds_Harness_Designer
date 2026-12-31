@@ -184,6 +184,9 @@ assert.deepEqual(sizes, {
   'autosportlabs-esp32-can-x2': [4, 4], 'autosportlabs-esp32-can-x2-revc': [6],
   'ecumaster-emu-pro-8': [34, 26, 34], 'haltech-elite-2500': [34, 26], 'haltech-nexus-r5': [34, 26, 34, 26, 4], 'haltech-pd16': [34, 4], 'aem-infinity-506-508': [80],
   'ampefi-ms3pro-evo-plus': [35, 35, 23], 'ecumaster-pmu-24': [39, 1], 'ecumaster-adu': [35],
+  'motec-m130': [34, 26], 'motec-m150': [34, 26, 34, 26], 'link-g4x-furyx': [34, 34], 'link-g4x-xtremex': [34, 34], 'link-g4x-stormx': [34, 34],
+  'link-g5-voodoo-pro': [34, 34, 26], 'link-g5-voodoo-neo-4': [34, 34, 4], 'link-g5-voodoo-neo-6': [34, 34, 4], 'fueltech-ft700': [34, 34, 26, 26, 14],
+  'microsquirt-v3': [35], 'speeduino-v04': [40],
 });
 for (const m of MODULES) {
   assert.ok(KINDS[m.kind] && m.source[1].startsWith('https://'), m.id);
@@ -199,7 +202,7 @@ for (const m of MODULES) {
     drawn++;
     assert.deepEqual(faceTrouble(face.rows, c.pins.map((p) => p.label)), { missing: [], unknown: [], twice: [] }, c.label);
   }
-  assert.equal(drawn, 20); // EMU PRO 16: 4, PRO 8: 3, Elite 1500 and 2500: 4, MaxxECU: 2, Nexus R5: 5, PD16: 2
+  assert.equal(drawn, 44); // every Superseal 1.0 plug of the MoTeC, Link and FuelTech modules, the MicroSquirt's AMPSEAL, and 20 of the older ones
 }
 // On paper: from the wire side, one drawing for every plug of a part number, and only with a place for every pin.
 {
@@ -320,6 +323,27 @@ assert.deepEqual(brought.change.connectors[0], { id: 'n1', block: { ...mark(1), 
 assert.deepEqual([brought.change.connectors[1].block.item, brought.change.connectors.length, brought.change.splices], [2, 2, [{ id: 'n3', block: { ...mark(0), revision: 2 } }]]);
 assert.deepEqual(brought.kept, ['BOX-2 pin 3: you have "My own name", the module now says "Reverse light".']);
 for (const b of BUILT_IN) assert.ok(KINDS_OF_MODULE[b.kind] && b.data.connectors.length, b.id);
+// Every place on a module's plug picture is one of its pins, and every pin has its place.
+for (const m of MODULES) for (const c of m.connectors.filter((x) => x.face)) {
+  assert.deepEqual(c.face.rows.trim().split(/\s+/).sort(), c.pins.map((x) => x.label).sort(), c.label);
+}
+{ // As printed by the makers.
+  const pin = (id, plug, label) => MODULES.find((m) => m.id === id).connectors.find((c) => c.label.endsWith(` ${plug}`)).pins.find((x) => x.label === label);
+  assert.equal(pin('motec-m130', 'A', 'A26').circuit, 'Battery positive');
+  assert.equal(pin('motec-m130', 'B', 'B17').circuit, 'CAN 1 high');
+  assert.equal(pin('motec-m150', 'A', 'A30').circuit, 'CAN 2 high');
+  assert.equal(pin('motec-m150', 'D', 'D26').circuit, 'Ethernet receive -');
+  assert.deepEqual([pin('link-g4x-furyx', 'B', 'B27').circuit, pin('link-g4x-furyx', 'B', 'B27').notes], ['Digital 10 / CAN 2 high', "Maker's loom: gray/violet"]);
+  assert.equal(pin('link-g4x-stormx', 'B', 'B5').notes, 'Not listed by the maker');
+  assert.equal(pin('link-g4x-stormx', 'B', 'B33').circuit, 'Analog volt 5');
+  assert.equal(pin('link-g5-voodoo-pro', 'E', 'E22').circuit, 'Aux 14 / Lambda 2 heater');
+  assert.equal(pin('link-g5-voodoo-neo-6', 'A', 'A29').circuit, 'Injector 10 / Digital 8');
+  assert.equal(pin('link-g5-voodoo-neo-4', 'B', 'B30').circuit, 'Aux 11');
+  assert.deepEqual([pin('fueltech-ft700', 'A', 'A34').circuit, pin('fueltech-ft700', 'B', 'B29').circuit, pin('fueltech-ft700', 'D', 'D26').circuit], ['+12V from relay', 'Sensor ground', 'O2 2 heater negative']);
+  assert.equal(pin('fueltech-ft700', 'B', 'B1').notes, "Maker's loom: red, shielded");
+  assert.equal(pin('microsquirt-v3', '35-pin', '28').circuit, '+5V for TPS');
+  assert.equal(pin('speeduino-v04', 'IDC40', '25').circuit, 'Crank / VR1 +');
+}
 // Connector faces.
 {
   const { parseFace, seenFrom, faceTrouble, plainRows, builtInFace, faceOf } = await import('./faces.js');
