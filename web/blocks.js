@@ -80,6 +80,18 @@ export function cutOut(design, picked) {
   };
 }
 
+// Adds the places where a module can join others: pins that carry something shared and have no wire. Those that `before`, an
+// earlier version, had and that are still open are kept, whatever they are called.
+export function withPorts(data, before) {
+  const key = (e) => JSON.stringify(endOf(e));
+  const wired = new Set(data.wires.flatMap((w) => [key(w.endA), key(w.endB)]));
+  const pins = data.connectors.flatMap((c) => c.pins.map((p) => ({ name: p.circuitText || '', end: { type: 'pin', connectorId: c.id, pinId: p.id } })));
+  const there = new Set(pins.map((p) => key(p.end)));
+  const have = new Set(data.ports.map((p) => key(p.end)));
+  const add = (list) => list.filter((p) => !have.has(key(p.end)) && have.add(key(p.end)));
+  return { ...data, ports: [...data.ports, ...add((before?.ports || []).filter((p) => there.has(key(p.end)))), ...add(pins.filter((p) => signalOf(p.name) && !wired.has(key(p.end)))).map((p) => ({ ...p, base: '', stripe: '' }))] };
+}
+
 // The modules that come with the site: every pin that carries something shared is a port.
 export const moduleBlock = (m) => {
   const data = JSON.parse(moduleJson(m));

@@ -1,5 +1,13 @@
 ## 2026-12-30
 
+- **Modules, kept like repositories.** An engine, a gearbox, an ECU or a whole harness is now a module with an owner, its own page and a history. They take the
+  place of blocks, factory harnesses and shared projects, with one search over all of them. In the editor: Library > Save as a module.
+- **You choose:** any name, a description, public or private, and stock or modified. Nothing is chosen for you. Public modules appear at once.
+- **Fork** any public module. Your fork says who made the original and how many changes behind it is, shows what changed, and updates when you say so. Change its wiring and
+  it is marked Modified; put it back and it is what the original was. Names and notes do not count.
+- **Suggest a fix:** send what you corrected in your fork to the owner of the original. They see the difference and take it or not.
+- **project2.build** keeps the modules of aftermarket ECUs, gearbox controllers, power boxes, dashes and CAN gateways.
+- **Find a connector** looks through every public module.
 - **New address: loomwerks.project2.build.** Links to the old one, harness.project2.build, still work. You sign in once more at
   the new address. If you left something unsaved in this browser, open harness.project2.build/edit?former to get to it.
 - **Fixed:** the original editor showed for a moment before ours when the editor opened.

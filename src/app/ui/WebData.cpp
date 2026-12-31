@@ -569,7 +569,7 @@ QJsonObject updateBlock(Document *document, const QJsonObject &change)
 {
     HarnessModel *model = document->model();
     constexpr auto kBlock = "block"_L1;
-    UndoBatch batch(document->undoStack(), Tr::tr("Update block"));
+    UndoBatch batch(document->undoStack(), Tr::tr("Update module"));
     for (const QJsonValue &v : change[u"connectors"].toArray()) {
         const Connector *there = model->find<Connector>(v[u"id"].toString());
         if (!there)
@@ -584,7 +584,7 @@ QJsonObject updateBlock(Document *document, const QJsonObject &change)
             pin->circuitText = p[u"circuitText"].toString(pin->circuitText);
             pin->notes = p[u"notes"].toString(pin->notes);
         }
-        if (auto command = updateConnector(model, c, Tr::tr("Update block")))
+        if (auto command = updateConnector(model, c, Tr::tr("Update module")))
             batch.push(std::move(command));
     }
     for (const QJsonValue &v : change[u"splices"].toArray()) {

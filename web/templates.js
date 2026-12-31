@@ -64,7 +64,7 @@ function injectors(count, ways) {
 function sensors() {
   const h = new Harness();
   const [five, zero, tps, map, clt, iat] = plug(h, 'ECU', [[1, 'Sensor +5V'], [2, 'Sensor ground'], [3, 'Throttle position'], [4, 'MAP'], [5, 'Coolant temperature'], [6, 'Air temperature']],
-    { description: 'Stand-in: swap it for your ECU from Library > Blocks', notes: 'Pin numbers here are ours, not your ECU\'s.' });
+    { description: 'Stand-in: swap it for your ECU from Library > Modules', notes: 'Pin numbers here are ours, not your ECU\'s.' });
   wire(h, five, h.loose('Splice +5V'), 'Sensor +5V', 'ORN');
   wire(h, zero, h.loose('Splice sensor ground'), 'Sensor ground', 'BLK', 'WHT');
   for (const [name, signal, text, color, three] of [['Throttle sensor', tps, 'Throttle position', 'WHT', true], ['MAP sensor', map, 'MAP', 'GRN', true], ['Coolant sensor', clt, 'Coolant temperature', 'YEL'], ['Air temp sensor', iat, 'Air temperature', 'TAN']]) {

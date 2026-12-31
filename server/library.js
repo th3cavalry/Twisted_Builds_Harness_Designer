@@ -3,7 +3,7 @@
 // modified, and anyone can fork a public one, keep up with the original and suggest a fix to it.
 // Bindings: DB (D1), tables modules, module_versions, module_files, module_connectors, suggestions, stock.
 
-import { BUILT_IN, KINDS_OF_MODULE, changed, signalOf } from './blocks.js';
+import { BUILT_IN, KINDS_OF_MODULE, changed, withPorts } from './blocks.js';
 import { barred, noteTakedown } from './notices.js';
 import { readEntry, readHarness } from './tbh.js';
 import { bodyOf, fail, isAdmin, json, now, octets, readLimited, sha256, text } from './util.js';
@@ -45,12 +45,9 @@ export async function partsOf(bytes) {
   const lists = {};
   for (const l of ['connectors', 'wires', 'splices', 'freeEnds', 'cables']) lists[l] = (await readEntry(bytes, `${l}.json`)) || [];
   if (Object.values(lists).some((l) => !Array.isArray(l))) return null;
-  const wired = new Set(lists.wires.flatMap((w) => [w.endA, w.endB]).map((e) => `${e?.connectorId} ${e?.pinId}`));
-  lists.ports = lists.connectors.flatMap((c) => (Array.isArray(c?.pins) ? c.pins : [])
-    .filter((p) => signalOf(p?.circuitText || '') && !wired.has(`${c.id} ${p.id}`))
-    .map((p) => ({ name: p.circuitText, end: { type: 'pin', connectorId: c.id, pinId: p.id }, base: '', stripe: '' })));
+  if (!checkedParts({ ...lists, ports: [] })) return null;
   lists.wires = lists.wires.map((w) => ({ ...w, routeSegmentIds: [] }));
-  return checkedParts(lists);
+  return checkedParts(withPorts({ ...lists, ports: [] }));
 }
 
 // What a request brings, checked: a form with `about` (JSON) and, for a whole harness, `file` (.tbh).

@@ -18,7 +18,7 @@ export function startScreen(add) {
     el('h2', {}, 'Start a harness'),
     el('div.choices', {}, choice('Use a template', 'A relay, a CAN bus, sensors or injectors', 'harness', () => show(true)),
       choice('Import a list', 'Pins or wires from Excel, a PDF or a picture', 'file', () => ask('import')),
-      choice('Start with an ECU or module', 'With every pin named by its maker', 'connector', () => ask('blocks')),
+      choice('Start with an ECU or module', 'With every pin named by its maker', 'connector', () => ask('modules')),
       choice('Start from nothing', 'Add a connector, then drag from pin to pin', 'plus', add)),
     el('button.quiet', { type: 'button', onclick: () => ask('example') }, 'Look around a finished harness'),
   ]));

@@ -31,10 +31,10 @@ Draw a wiring harness in your browser, lay it out like it sits in the car, and g
 
 **Share**
 
-- **Factory harnesses:** reviewed templates you can start from, with votes and comments down to the pin.
+- **Modules,** kept like repositories: engines, gearboxes, ECUs, power boxes and whole harnesses. Each is public or private, and marked stock or modified. Fork one, see when the original changes, and suggest a fix.
 - **Find a connector** by part number, make, model, chassis or engine.
 - **Import** from Excel, Word, CSV, PDF, pictures and WireViz.
-- **Sign-in is optional.** Your designs stay in your browser unless you save them online, and stay private unless you share them.
+- **Sign-in is optional.** Your designs stay in your browser unless you save them online, and stay private unless you make a public module.
 
 Pinouts come from other users, and the electrical figures are guides. Check them against your own car before you cut or power anything.
 

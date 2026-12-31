@@ -64,18 +64,25 @@ change goes through the original's own undo commands, and fields have the names 
 sends a `tbhchange` event when anything may have changed. Rare settings still open the original panel ("more" links).
 After taking in a new version of the original, look for new fields in its panels and add them here.
 
-## Shared designs
-Online designs are private. Share (in My designs) makes one public: anyone can search, open it, and,
-when signed in, copy it (the copy keeps the author's credit) or report it. Database tables are in
-server/schema.sql; run it again on an existing database, it only adds what is missing. To moderate,
-set the Worker variable ADMIN_USER to your `users.id`: you then see report counts and can remove a
-design from the library. Server tests: `node server/test.mjs`.
+## Modules
+Projects saved online (`designs`) are private. What others can see is a module (server/library.js, tables `modules`, `module_versions`,
+`module_files`, `module_connectors`, `suggestions`, `stock`): the JSON lists of a .tbh file plus `ports`, the ends whose wires left when it
+was cut out, and the .tbh file itself when it is a whole harness.
 
-Factory harnesses are frozen copies in the `factory` table, listed after ADMIN_USER approves them. An
-approved resubmission replaces the old version, keeps its comments and clears its votes.
-
-`factory_connectors` lists each template's connectors, written when it is submitted. Templates
-submitted before that table existed are not in the search until they are submitted again.
+- **Public or private, stock or modified:** the owner has to choose both; nothing is filled in. Public ones are listed at once.
+- **Forks** keep `fork_of`, the original's name and author, and `fork_revision`, the version they last matched. Behind = the original's
+  revision minus that. Version 0 of a fork is the original's data at that version, so it can be compared after the original is gone.
+  A fork's stock or modified is worked out by `changed()` in web/blocks.js: plugs, pins, what a pin does, part numbers, wires, colors and
+  sizes count; names, notes, capitals, spaces and the drawing do not.
+- **Suggest a fix** points at a version of a fork. It can only be taken while the original is at the version it was made for.
+- **project2.build** (`users.id` = `project2`) owns the modules in web/modules.js. `stockUp()` puts them in the database and adds a version when
+  one is corrected, a few with each request after publishing. Nobody can sign in as it; the moderator answers its suggestions.
+- **In the editor** (web/modulesview.js) and in harness files a module is called a block, its older name: items carry `block: {id, name,
+  revision, copy, item}`, which the engine keeps as an unknown field. Engine operations: `join`, `takeOut`, `updateBlock` (WebData.cpp).
+  web/modulekit.js is shared with the home page and web/module.html.
+- `server/blocks.js` is a link to web/blocks.js. The published Worker needs copies of blocks.js, modules.js and faces.js beside it.
+- To moderate, set the Worker variable ADMIN_USER to your `users.id`: you see reports, and can make a module private or take it down.
+- server/schema.sql only adds what is missing. Run it on the live database before publishing a change to it. Tests: `node server/test.mjs`.
 
 Import pin list needs `pdf/pdf.min.mjs`, `pdf/pdf.worker.min.mjs` (legacy/build of the npm package
 pdfjs-dist 6.5.438, Apache-2.0) and that package's LICENSE as `pdf/LICENSE.txt` in the published
@@ -99,16 +106,8 @@ asked, reader/ the program for the machine that does the reading (reader/README.
 closed until the moderator opens it at /readers. TURNSTILE_SITE_KEY and TURNSTILE_SECRET turn on the bot check.
 Tests: `node server/ai.test.mjs`, `python3 reader/test_reader.py`.
 
-Blocks (web/blocks.js, web/blocksview.js, server/blocks.js, table `blocks`): a block is the JSON lists of a .tbh file plus
-`ports`, the ends whose wires left when it was cut out. Items put in a harness carry `block: {id, name, revision, copy, item}`,
-which the engine keeps as an unknown field. The engine operations are `join` and `takeOut` (WebData.cpp). Built-in modules
-(web/modules.js) are blocks too. When publishing a change to server/schema.sql, run it on the live database first.
+## Reports and errors
 
-## Block versions, reports and errors
-
-- A block keeps its old versions in `block_versions`, so the editor can compare the one someone has with the newest
-  (`compare`, `inWords`, `bring` in `web/blocks.js`; engine op `updateBlock`). A new version of an approved block waits in
-  `blocks.next` until the moderator approves it. Wires, plugs and renumbered pins are listed for the person, not changed.
 - `web/report.js` puts "Report a problem" in every `[data-report]` element. Its email address is the `EMAIL` constant.
 - `server/errors.js` counts errors from pages (`POST /api/errors`) and from the Worker. Quoted text, email addresses and
   ids are taken out of messages first, and no user or IP address is stored. The moderator reads them in `errors.html`.
@@ -119,11 +118,9 @@ which the engine keeps as an unknown field. The engine operations are `join` and
 
 - `web/terms.html` holds the terms, the copyright steps and the privacy facts. **Change it whenever what the site keeps
   changes.** `web/report.js` links it from every `[data-report]` element.
-- `server/notices.js`: sharing, a factory submission and a block for everyone need `facts: 'yes'`; a text of 240 characters
-  or more needs `own: 'yes'`, and one over 1000 is refused. Saving over a shared design is not checked again.
-- "Take down: copyright" (moderator only) removes the item and adds a row to `takedowns`. The author sees the reason in My
-  projects. The same item cannot be shared again, and an account with three rows cannot share. `errors.html` lists them and
-  can take one back. Rows stay when the account is deleted.
+- "Take down: copyright" (moderator only, on a module's page) makes it private and adds a row to `takedowns`. Its owner sees the reason. The
+  same module cannot be public again, and an account with three rows cannot make anything public. Its forks are not touched.
+  `errors.html` lists the notices and can take one back. Rows stay when the account is deleted.
 - The operator has to register an agent for notices at dmca.copyright.gov and renew it every three years, then put the
   agent's name, address, telephone and email in `web/terms.html`. Not done yet.
 - `factoryCode` on a connector is an extra field of ours, which the engine keeps.

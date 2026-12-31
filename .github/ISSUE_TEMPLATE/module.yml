@@ -1,5 +1,5 @@
 name: Ask for a module
-description: An aftermarket ECU, transmission controller, power module or CAN gateway to add to the Modules list.
+description: An aftermarket ECU, transmission controller, power module or CAN gateway for project2.build to add to the modules.
 title: "Module: "
 labels: ["module"]
 body:

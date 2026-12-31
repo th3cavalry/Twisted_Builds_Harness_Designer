@@ -8,11 +8,6 @@ async function startAccount(app) {
   const title = document.querySelector('#title');
   const search = document.querySelector('#search');
   const words = document.querySelector('#words');
-  const sharing = document.querySelector('#share');
-  const details = document.querySelector('#details');
-  const submitting = document.querySelector('#submit');
-  const factoryDetails = document.querySelector('#factory-details');
-  const commenting = document.querySelector('#comment');
   const lists = await import('./pinlist.js');
   const { setupReader } = await import('./readpage.js');
   const { fromWireViz, isWholeHarness, toHarness } = await import('./wirelist.js');
@@ -23,16 +18,11 @@ async function startAccount(app) {
   const preview = document.querySelector('#preview');
   const nextOdd = document.querySelector('#next-odd');
   const kinds = {
-    shared: { title: 'Shared designs', hint: 'Vehicle, engine or words', empty: 'No shared designs match.', up: 'Upvote', down: 'Downvote' },
-    factory: {
-      title: 'Factory harnesses', hint: 'Make, model, chassis, engine or words', empty: 'No factory harnesses match.',
-      up: 'Matches my car', down: 'Found an error',
-    },
-    blocks: { title: 'Blocks' },
-    connectors: { title: 'Find a connector', hint: 'Part number, make, model, chassis, engine' },
+    modules: { title: 'Modules' },
+    connectors: { title: 'Find a connector', hint: 'Part number, name, vehicle or module' },
   };
-  let kind = 'shared'; // which public list is showing
-  const checked = { verified: 'Verified and running', measured: 'Measured on the car', untested: 'Untested' };
+  let kind = 'modules'; // which list is showing
+  const checked = { maker: "From the maker's own pinout", verified: 'Verified and running', measured: 'Measured on the car', untested: 'Untested' };
   let signedIn = null;
   let admin = false;
 
@@ -40,22 +30,9 @@ async function startAccount(app) {
     const reply = await fetch(path, options);
     if (!reply.ok) {
       const body = await reply.json().catch(() => ({}));
-      throw Object.assign(new Error(body.error || `The server answered ${reply.status}.`), { long: body.long, more: body.more });
+      throw new Error(body.error || `The server answered ${reply.status}.`);
     }
     return reply;
-  }
-  // Sends something others will see. The server names texts that are as long as a paragraph; the person says whose they are.
-  async function publish(path, method, body) {
-    const send = (more) => api(path, { method, body: JSON.stringify({ ...body, ...more }) });
-    try {
-      return await send();
-    } catch (e) {
-      if (!e.long) throw e;
-      const list = [...e.long, ...(e.more ? [`and ${e.more} more`] : [])].join('\n');
-      if (!confirm(`${e.message}\n\n${list}\n\nDid you write these yourself? Press OK only if you did. Otherwise cancel, and shorten them to the facts.`))
-        throw new Error('Nothing was shared.');
-      return send({ own: 'yes' });
-    }
   }
   const report = (action) => () => action().catch((e) => alert(e.message));
   function button(text, action) {
@@ -83,9 +60,6 @@ async function startAccount(app) {
     if (!name) return;
     // File names cannot hold these, and the app turns the name into one when it opens it.
     if (/[\\/]/.test(name)) throw new Error('A name cannot contain / or \\.');
-    const { designs } = await (await api('/api/designs')).json();
-    if (designs.some((d) => d.name === name && d.shared) && !confirm(`"${name}" is public. Replace what others see?`))
-      return;
     await api(`/api/designs?name=${encodeURIComponent(name)}`, { method: 'PUT', body: copy.data });
     app.tbhMarkSaved(name, copy.revision);
     alert(`Saved "${name}" online.`);
@@ -96,6 +70,9 @@ async function startAccount(app) {
     dialog.close();
     await ready();
     app.tbhOpen(name, data);
+    // It may ask about unsaved changes first, for as long as the person takes. True once this harness is the open one.
+    do await new Promise((done) => setTimeout(done, 250)); while (app.tbhReady() !== true);
+    return app.tbhName() === name;
   }
 
   function row(text, ...buttons) {
@@ -109,33 +86,10 @@ async function startAccount(app) {
   function show(heading, searching, rows, empty) {
     title.textContent = heading;
     search.hidden = !searching;
-    commenting.hidden = true;
     list.replaceChildren(...rows);
     if (!rows.length) list.textContent = empty;
     if (!dialog.open) dialog.showModal();
   }
-
-  // Fills in `form`, shows its dialog and sends the answers if the person goes ahead.
-  function ask(box, form, values, send) {
-    form.reset();
-    for (const field of form.elements) if (field.name && field.type !== 'checkbox') field.value = values[field.name] || '';
-    box.returnValue = '';
-    box.onclose = report(async () => {
-      if (box.returnValue !== 'send') return;
-      await send(Object.fromEntries(new FormData(form)));
-      await showDesigns();
-    });
-    box.showModal();
-  }
-
-  const askToShare = (design) =>
-    ask(sharing, details, design, (body) => publish(`/api/designs/${design.id}/share`, 'PUT', body));
-
-  const askToSubmit = (design, before) =>
-    ask(submitting, factoryDetails, before || {}, async (body) => {
-      await publish(`/api/designs/${design.id}/factory`, 'POST', body);
-      alert('Sent. It is listed under Factory harnesses once the moderator approves it.');
-    });
 
   // Pins, checklist and wire labels on a light page, for a phone.
   const bench = (list, id, name) => window.open(`bench.html?${list}=${id}&name=${encodeURIComponent(name)}`, '_blank', 'noopener');
@@ -154,157 +108,23 @@ async function startAccount(app) {
 
   async function showDesigns() {
     const { designs } = await (await api('/api/designs')).json();
-    const states = {
-      pending: 'Factory template: waiting for approval',
-      approved: 'Factory template: approved',
-      declined: 'Factory template: not approved',
-    };
-    const rows = designs.map((d) => {
-      const factory = d.factory && JSON.parse(d.factory);
-      const lines = [`${d.name} (${d.shared ? 'public' : 'private'}, ${new Date(d.updated * 1000).toLocaleDateString()})`];
-      if (d.takedown) lines.push(`Taken down after a copyright notice: ${d.takedown}. See the Terms page if that is wrong.`);
-      if (factory) lines.push(states[factory.state] + (factory.note ? `. Moderator: ${factory.note}` : ''));
-      return row(
-        lines.join('\n'),
+    const rows = designs.map((d) =>
+      row(
+        `${d.name} (${new Date(d.updated * 1000).toLocaleDateString()})`,
         button('Open', () => download(`/api/designs/${d.id}`, d.name)),
         button('Bench view', async () => bench('designs', d.id, d.name)),
         button('History', () => showHistory(d)),
-        button(d.shared ? 'Edit sharing' : 'Share', async () => askToShare(d)),
-        ...(d.shared
-          ? [button('Make private', async () => {
-              await api(`/api/designs/${d.id}/share`, { method: 'DELETE' });
-              await showDesigns();
-            })]
-          : []),
-        button(factory ? 'Resubmit as factory' : 'Submit as factory', async () => askToSubmit(d, factory)),
+        button('Make a module of it', async () => {
+          if (await download(`/api/designs/${d.id}`, d.name)) await modules.save(true);
+        }),
         button('Delete', async () => {
           if (!confirm(`Delete "${d.name}" from your online designs?`)) return;
           await api(`/api/designs/${d.id}`, { method: 'DELETE' });
           await showDesigns();
         }),
-      );
-    });
-    show('My projects', false, rows, 'Nothing saved online yet.');
-  }
-
-  const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body || {}) });
-
-  async function showComments(item) {
-    const { comments, reports } = await (await api(`/api/${kind}/${item.id}/comments`)).json();
-    const rows = [
-      ...reports.map((reason) => row(`Report: ${reason}`)),
-      ...comments.map((c) =>
-        row(
-          `${c.author}, ${new Date(c.created * 1000).toLocaleDateString()}${c.place ? `, about ${c.place}` : ''}\n${c.text}`,
-          ...(c.removable
-            ? [button('Delete', async () => {
-                if (!confirm('Delete this comment?')) return;
-                await api(`/api/comments/${c.id}`, { method: 'DELETE' });
-                await showComments(item);
-              })]
-            : []),
-        ),
       ),
-    ];
-    show(`Comments: ${item.name}`, false, rows, signedIn ? 'No comments yet.' : 'No comments yet. Sign in to add one.');
-    list.prepend(button('Back', showLibrary));
-    commenting.hidden = !signedIn;
-    commenting.onsubmit = (event) => {
-      event.preventDefault();
-      report(async () => {
-        await post(`/api/${kind}/${item.id}/comments`, Object.fromEntries(new FormData(commenting)));
-        commenting.reset();
-        await showComments(item);
-      })();
-    };
-  }
-
-  const takedownReason = (name) => prompt(`Take down "${name}" and count it against its author? Use this for a copyright notice that holds up. Who sent it, and about what? The author sees this.`)?.trim();
-
-  async function showLibrary() {
-    const { designs } = await (await api(`/api/${kind}?q=${encodeURIComponent(words.value)}`)).json();
-    const labels = kinds[kind];
-    const rows = designs.map((d) => {
-      const path = `/api/${kind}/${d.id}`;
-      const pending = d.state === 'pending';
-      const act = (text, action, question) =>
-        button(text, async () => {
-          if (question && !confirm(question)) return;
-          await post(`${path}/${action}`);
-          await refresh();
-          await showLibrary();
-        });
-      const vote = (text, count, value) => {
-        const b = button(`${text} (${count})`, async () => {
-          await post(`${path}/vote`, { value: d.vote === value ? 0 : value });
-          await showLibrary();
-        });
-        b.disabled = !signedIn || !!d.mine;
-        b.setAttribute('aria-pressed', d.vote === value);
-        return b;
-      };
-      const lines = [
-        pending ? 'WAITING FOR APPROVAL' : '',
-        d.revision > 1 ? `${d.name} (revision ${d.revision})` : d.name,
-        [d.vehicle, d.engine].filter(Boolean).join(', '),
-        `${checked[d.status]} (author's word), by ${d.author}`,
-        d.based_on ? `Based on "${d.based_on}" by ${d.based_on_author}` : '',
-        d.description,
-        d.reports ? `Reports: ${d.reports} (see Comments)` : '',
-      ];
-      const actions = [
-        button('Open', () => download(path, d.name)),
-        button('Bench view', async () => bench(kind, d.id, d.name)),
-      ];
-      if (pending) {
-        actions.push(
-          act('Approve', 'approve', `Approve "${d.name}" and list it for everyone?`),
-          button('Decline', async () => {
-            const note = prompt('What should the author change?');
-            if (note === null) return;
-            await post(`${path}/decline`, { note });
-            await refresh();
-            await showLibrary();
-          }),
-        );
-        return row(lines.filter(Boolean).join('\n'), ...actions);
-      }
-      actions.push(
-        vote(labels.up, d.up, 1),
-        vote(labels.down, d.down, -1),
-        button(`Comments (${d.comments})`, () => showComments(d)),
-      );
-      if (signedIn) {
-        actions.push(
-          button('Fork to my projects', async () => {
-            const { name } = await (await post(`${path}/copy`)).json();
-            alert(`Copied to My projects as "${name}".`);
-          }),
-        );
-        if (!d.mine) {
-          actions.push(
-            button('Report', async () => {
-              const reason = prompt(`Tell the moderator what is wrong with "${d.name}":`);
-              if (!reason) return;
-              await post(`${path}/report`, { reason });
-              alert('Reported. Thank you.');
-            }),
-          );
-        }
-      }
-      if (admin || (d.mine && kind === 'factory'))
-        actions.push(act('Remove from list', 'remove', `Remove "${d.name}" from ${labels.title}?`));
-      if (admin && !d.mine)
-        actions.push(button('Take down: copyright', async () => {
-          const copyright = takedownReason(d.name);
-          if (!copyright) return;
-          await post(`${path}/remove`, { copyright });
-          await showLibrary();
-        }));
-      return row(lines.filter(Boolean).join('\n'), ...actions);
-    });
-    words.placeholder = labels.hint;
-    show(labels.title, true, rows, labels.empty);
+    );
+    show('My projects', false, rows, 'Nothing saved online yet.');
   }
 
   // Puts a connector (as lists.connectorJson() takes it) in the harness open in the app.
@@ -322,8 +142,8 @@ async function startAccount(app) {
       const lines = [
         [c.label, c.code, c.part_number, c.manufacturer].filter(Boolean).join(', '),
         c.description,
-        [c.vehicle, c.engine].filter(Boolean).join(', '),
-        `From "${c.harness}" by ${c.author}. ${checked[c.status]} (author's word)`,
+        c.fits,
+        `From "${c.name}" by ${c.author}, ${c.origin}. ${checked[c.status]}`,
       ];
       const item = row(
         lines.filter(Boolean).join('\n'),
@@ -334,7 +154,7 @@ async function startAccount(app) {
             description: c.description, gender: c.gender, pins: c.pins,
           });
         }),
-        button('Open whole harness', () => download(`/api/factory/${c.template}`, c.harness)),
+        button('See the module', async () => window.open(`module.html?id=${c.module}`, '_blank', 'noopener')),
       );
       const more = document.createElement('details');
       const summary = document.createElement('summary');
@@ -349,14 +169,13 @@ async function startAccount(app) {
     });
     words.placeholder = kinds.connectors.hint;
     show(kinds.connectors.title, true, rows,
-      query ? 'No connector in an approved factory harness matches.' : 'Searches the approved factory harnesses.');
+      query ? 'No connector in a public module matches.' : 'Searches the plugs of every public module.');
   }
 
-  const { setupBlocks } = await import('./blocksview.js');
-  const blocks = setupBlocks({ api, publish, takedownReason, app, ready, row, button, show, words, dialog, report, signedIn: () => signedIn, isModerator: () => admin,
-    searching: () => (kind = 'blocks') });
+  const { setupModules } = await import('./modulesview.js');
+  const modules = setupModules({ api, app, ready, download, row, button, show, words, dialog, report, signedIn: () => signedIn, searching: () => (kind = 'modules') });
 
-  const showList = () => ({ connectors: showConnectors, blocks: blocks.list }[kind] || showLibrary)();
+  const showList = () => ({ connectors: showConnectors, modules: modules.list })[kind]();
   search.onsubmit = (event) => {
     event.preventDefault();
     report(showList)();
@@ -557,13 +376,13 @@ async function startAccount(app) {
     const reply = await fetch('/api/me').catch(() => null);
     if (!reply || !reply.ok) return;
     const me = await reply.json();
-    const { user, providers = [], admin: moderator, waiting: waitingFactory = 0, waitingBlocks = 0, problems = 0 } = me;
+    const { user, providers = [], admin: moderator, reports = 0, suggestions = 0, problems = 0 } = me;
     // Not waited for: a harness that is open stays in view. Signing out instead draws the bar again.
     import('./agree.js').then(({ agreed }) => agreed(me)).then((yes) => yes || refresh());
     signedIn = user;
     admin = !!moderator;
-    const waiting = waitingFactory + waitingBlocks;
-    const queue = { factory: waitingFactory, blocks: waitingBlocks };
+    const waiting = reports + suggestions; // modules with a report (for the moderator) or a suggested fix
+    const queue = { modules: waiting };
     // A button that opens a short list.
     const menu = (title, items) => {
       const box = document.createElement('details');
@@ -578,13 +397,13 @@ async function startAccount(app) {
       return box;
     };
     const browse = Object.keys(kinds).map((which) =>
-      button(kinds[which].title + (queue[which] ? ` (${queue[which]} waiting)` : ''), async () => {
+      button(kinds[which].title + (queue[which] ? ` (${queue[which]} to look at)` : ''), async () => {
         kind = which;
         words.value = '';
         await showList();
       }),
     );
-    browse.push(button('Save what I picked as a block', () => blocks.save()));
+    browse.push(button('Save as a module', () => modules.save()));
     const add = button('Import', async () => ready().then(() => importPins()));
     if (!user) {
       const links = providers.map((p) => {
@@ -609,7 +428,7 @@ async function startAccount(app) {
           await refresh();
         }),
         button('Delete account', async () => {
-          if (!confirm('Delete your account, every design saved online, your factory templates, votes and comments? This cannot be undone.')) return;
+          if (!confirm('Delete your account, every project and module of yours, and your votes and comments? Forks that others made stay theirs. This cannot be undone.')) return;
           await api('/api/account', { method: 'DELETE' });
           await refresh();
         }),
@@ -622,10 +441,10 @@ async function startAccount(app) {
   addEventListener('startwith', ({ detail }) => report(async () => {
     await ready();
     if (detail === 'import') return importPins();
-    if (detail === 'blocks') {
-      kind = 'blocks';
+    if (detail === 'modules') {
+      kind = 'modules';
       words.value = '';
-      return blocks.list();
+      return modules.list();
     }
     if (detail === 'example') return download('example.tbh', 'Example harness');
     const { TEMPLATES } = await import('./templates.js');
@@ -646,15 +465,12 @@ async function startAccount(app) {
 
   if (new URLSearchParams(location.search).get('signin') === 'failed') alert('Sign-in did not work. Please try again.');
   await refresh();
-  // Links from the other pages: ?designs=<id>, ?factory=<id> or ?shared=<id> opens one, ?block=<id>
-  // starts a harness with that block (?module= is its older name), ?import starts an import.
+  // Links from the other pages: ?designs=<id> opens a project, ?module=<id> starts with that module, ?import an import.
   const query = new URLSearchParams(location.search);
   // The app may be offering to recover unsaved work. That comes first, however long it takes to answer.
-  if (['designs', 'factory', 'shared', 'block', 'module', 'import'].some((k) => query.has(k)))
+  if (['designs', 'module', 'import'].some((k) => query.has(k)))
     while (app.tbhReady() !== true) await new Promise((done) => setTimeout(done, 200));
-  for (const list of ['designs', 'factory', 'shared'])
-    if (query.get(list)) await download(`/api/${list}/${query.get(list)}`, query.get('name') || 'Harness').catch((e) => alert(e.message));
-  const block = query.get('block') || query.get('module');
-  if (block) report(() => blocks.start(block))();
+  if (query.get('designs')) await download(`/api/designs/${query.get('designs')}`, query.get('name') || 'Harness').catch((e) => alert(e.message));
+  if (query.get('module')) report(() => modules.start(query.get('module')))();
   if (query.has('import')) importPins();
 }
