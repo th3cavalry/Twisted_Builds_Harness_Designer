@@ -278,7 +278,7 @@ async function handle(request, env) {
   if (now) return now;
   if (url.hostname === 'project2.build') {
     // The front page of the whole domain. Loomwerks itself lives at HOME.
-    if (path === '/' && env.ASSETS) return env.ASSETS.fetch(new Request(new URL('/project2', url), request));
+    if (path === '/' && env.ASSETS) return page(env, new Request(new URL('/project2', url), request));
     if (!/^\/[\w./-]+\.(js|css|woff2|tbh|txt)$/.test(path)) return Response.redirect('https://project2.build/', 302);
   }
   if (path === '/source') return Response.redirect(SOURCE, 302);
@@ -288,7 +288,7 @@ async function handle(request, env) {
     return auth[2] ? callback(request, env, url, auth[1]) : login(env, url, auth[1]);
 
   if (/^\/engine-[0-9a-f]{12}(\.wasm|-\d+\.part)$/.test(path)) return engine(request, env);
-  if (!path.startsWith('/api/')) return env.ASSETS ? env.ASSETS.fetch(request) : fail(404, 'Not found.');
+  if (!path.startsWith('/api/')) return env.ASSETS ? page(env, request) : fail(404, 'Not found.');
 
   // The machine that reads pages signs in with its own key, not a cookie.
   if (path.startsWith('/api/reader/')) return reader(request, env, path.slice('/api/reader/'.length));
@@ -377,6 +377,15 @@ async function engine(request, env) {
   return new Response(kept.body, { encodeBody: 'manual', headers: {
     'Content-Type': request.url.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream', 'Content-Encoding': 'gzip', 'Cache-Control': 'public, max-age=31536000, immutable',
     'X-Content-Type-Options': 'nosniff' } });
+}
+
+// A page as it was published. Without no-transform Cloudflare adds its visitor counter (Web Analytics), and web/terms.html says
+// that there is none.
+async function page(env, request) {
+  const found = await env.ASSETS.fetch(request);
+  const sent = new Response(found.body, found);
+  sent.headers.set('Cache-Control', 'public, max-age=0, must-revalidate, no-transform');
+  return sent;
 }
 
 // A fault of ours is written down (server/errors.js) and answered plainly, instead of with Cloudflare's error page.
