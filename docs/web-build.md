@@ -185,3 +185,11 @@ web/suppliers.js has the search addresses (checked by hand on 2026-12-31). They 
 - The built-in page reader (server/ai.js, reader/) is closed and not mentioned anywhere people look. Before it opens, say in web/terms.html what happens to a picture
   (sent to the site, read on the operator's machine, erased when read or after three days, pins kept a week, a count of pages for two days), and that it can have limits but no price.
 - The spreadsheet: web/sheet.js says what cells mean, web/grid.js is the grid. engine.table() is tableData() in WebData.cpp, and the op "table" changes many things as one undo step.
+
+## Linked files and JSON
+
+- `web/linked.js`: File > Open and keep linked. Uses the browser's File System Access (Chrome and Edge on a computer; hidden elsewhere). The link belongs to one harness: the engine counts
+  `harnessReset` (`tbhHarnesses()`), and a link made for another count is dropped, so Save cannot write one harness into another's file. Before writing, the file's
+  SHA-256 is compared with what was last read or written; if it differs the person chooses. It is also looked at every 4 seconds and when the page gets the focus.
+  Handles of the last files are in IndexedDB `loomwerks-linked`. The desktop app needs no change: it opens and saves the same file.
+- `web/json.js`: export and import, documented in `docs/json.md`.

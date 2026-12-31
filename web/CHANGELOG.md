@@ -3,6 +3,13 @@
 - **Spreadsheet view:** every project is also a spreadsheet, on the tab beside Layout. One row for each wire: type, paste from Excel, fill down, sort and search. New plugs, pins,
   splices and grounds are made as you name them, and the drawing follows at once. On a wide screen, "Drawing beside it" shows both. Pins and Plugs have sheets of
   their own, and one Undo takes back a whole paste.
+- **One file for the desktop app and Loomwerks:** in Chrome or Edge on a computer, File > Open and keep linked opens a .tbh file and Save writes back to that same file. Keep it in a
+  synced folder such as Dropbox or OneDrive and it follows you. If another program or computer saved it in the meantime, you are told, and you choose which to keep;
+  nothing is overwritten without asking. Files you used are listed on the start screen. In other browsers, open and download files as before.
+- **JSON export:** the whole harness and a plain wire list as one JSON file, on the Build page and under File, for your own scripts and tools. Import reads it back.
+- **Shorter pages:** modules and factory connectors are listed once you search or pick a kind, eight at a time, instead of all of them at once.
+- **Import** also opens .tbh files.
+- **Fixed:** pasting with Ctrl+V into the pin table did nothing.
 - **The header** says who Loomwerks is by.
 - **Free, and staying free:** the home page and the Terms now say so. No paid plans, no paywall, no ads, and your data is never sold.
 - **Factory connectors:** a place for the plugs vehicles come with, by make, model and year, then engine, transmission and drive. Each shows which pin does

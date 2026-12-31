@@ -12,7 +12,9 @@ async function startAccount(app) {
   const { setupReader } = await import('./readpage.js');
   const { fromWireViz, isWholeHarness, toHarness } = await import('./wirelist.js');
   const { officeTables } = await import('./office.js');
-  const { makeEngine } = await import('./engine.js');
+  const { makeEngine, ready: whenReady } = await import('./engine.js');
+  const { linked, openBytes, saveLinked } = await import('./linked.js');
+  const ready = () => whenReady(app);
   const { showChanges } = await import('./changesview.js');
   const { forgetMine } = await import('./kept.js');
   const pinDialog = document.querySelector('#pinlist');
@@ -45,16 +47,6 @@ async function startAccount(app) {
     return b;
   }
 
-  // While one of the app's own menus or windows is open it cannot answer. A menu is closed for the person.
-  async function ready() {
-    app.tbhDismiss();
-    for (let i = 0; i < 12; i++) {
-      if (app.tbhReady() === true) return;
-      await new Promise((done) => setTimeout(done, 80));
-    }
-    throw new Error('Close the window that is open in the editor first, then try again.');
-  }
-
   async function save() {
     await ready();
     const copy = app.tbhSnapshot();
@@ -64,18 +56,14 @@ async function startAccount(app) {
     // File names cannot hold these, and the app turns the name into one when it opens it.
     if (/[\\/]/.test(name)) throw new Error('A name cannot contain / or \\.');
     await api(`/api/designs?name=${encodeURIComponent(name)}`, { method: 'PUT', body: copy.data });
-    app.tbhMarkSaved(name, copy.revision);
+    if (!linked()) app.tbhMarkSaved(name, copy.revision); // else the file on this computer still has to be saved
     alert(`Saved "${name}" online.`);
   }
 
   async function download(path, name) {
     const data = new Uint8Array(await (await api(path)).arrayBuffer());
     dialog.close();
-    await ready();
-    app.tbhOpen(name, data);
-    // It may ask about unsaved changes first, for as long as the person takes. True once this harness is the open one.
-    do await new Promise((done) => setTimeout(done, 250)); while (app.tbhReady() !== true);
-    return app.tbhName() === name;
+    return openBytes(name, data);
   }
 
   function row(text, ...buttons) {
@@ -354,7 +342,16 @@ async function startAccount(app) {
         pinDialog.close();
         return openReader(file);
       }
-      if (/\.tbh$/i.test(file.name)) throw new Error('That is a harness file. Use File > Open, or Place > Insert Assembly > Insert from File to add it to this design.');
+      if (/\.tbh$/i.test(file.name)) {
+        pinDialog.close();
+        return void (await openBytes(file.name.replace(/\.tbh$/i, ''), data));
+      }
+      if (/\.json$/i.test(file.name)) {
+        const { fromJson } = await import('./json.js');
+        const harness = fromJson(new TextDecoder().decode(data));
+        pinDialog.close();
+        return void (await openBytes(harness.name, harness.bytes));
+      }
       if (starts(0xd0, 0xcf, 0x11, 0xe0)) throw new Error('That is an old Excel or Word file. Save it as .xlsx, .docx or .csv and choose that.');
       if (/\.ya?ml$/i.test(file.name)) {
         const { load } = await import('./yaml/js-yaml.mjs');
@@ -418,6 +415,12 @@ async function startAccount(app) {
     import('./agree.js').then(({ agreed }) => agreed(me)).then((yes) => yes || refresh());
     signedIn = user;
     admin = !!moderator;
+    drawBar = () => showBar({ user, providers, reports, suggestions, problems });
+    drawBar();
+  }
+  let drawBar = () => {};
+  addEventListener('linkchange', () => drawBar());
+  function showBar({ user, providers, reports, suggestions, problems }) {
     const waiting = reports + suggestions; // modules with a report (for the moderator) or a suggested fix
     const queue = { modules: waiting };
     // A button that opens a short list.
@@ -442,22 +445,24 @@ async function startAccount(app) {
     );
     browse.push(button('Save as a module', () => modules.save()));
     const add = button('Import', async () => ready().then(() => importPins()));
+    const toFile = linked();
+    const saveButton = button('Save', toFile ? saveLinked : save);
+    saveButton.className = 'main';
+    if (toFile) saveButton.title = `Save to ${toFile.name}`;
     if (!user) {
       const links = providers.map((p) => {
         const link = document.createElement('a');
-        link.className = 'button main';
+        link.className = toFile ? 'button' : 'button main';
         link.href = `/auth/${p}`;
         link.textContent = `Sign in with ${names[p]}`;
         return link;
       });
-      bar.replaceChildren(add, menu('Library', browse), ...links);
+      bar.replaceChildren(add, menu('Library', browse), ...links, ...(toFile ? [saveButton] : []));
       return;
     }
-    const saveButton = button('Save', save);
-    saveButton.className = 'main';
     bar.replaceChildren(
       add,
-      menu(`Library${waiting ? ` (${waiting})` : ''}`, [button('My projects', showDesigns), ...browse]),
+      menu(`Library${waiting ? ` (${waiting})` : ''}`, [button('My projects', showDesigns), ...(toFile ? [button('Save online too', save)] : []), ...browse]),
       menu(problems ? `${user.name} (${problems})` : user.name, [
         ...(admin ? [button(`Errors and notices${problems ? ` (${problems})` : ''}`, async () => window.open('errors.html', '_blank', 'noopener'))] : []),
         button('Sign out', async () => {

@@ -9,9 +9,8 @@ export async function readEntry(bytes, wanted) {
   return text === null ? null : JSON.parse(text);
 }
 
-// One text entry of a zip, or null if there is none. Throws on a damaged file.
-export async function readText(bytes, wanted) {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+// The files in a zip: [name, where its entry in the directory starts]. Throws on a damaged file.
+function* entriesOf(bytes, view) {
   let end = bytes.length - 22;
   while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
   if (end < 0) throw new Error('not a zip');
@@ -19,7 +18,17 @@ export async function readText(bytes, wanted) {
   for (let left = view.getUint16(end + 10, true); left > 0; left--) {
     if (view.getUint32(at, true) !== 0x02014b50) throw new Error('bad directory');
     const nameLength = view.getUint16(at + 28, true);
-    const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLength));
+    yield [new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLength)), at];
+    at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+  }
+}
+const viewOf = (bytes) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+export const entryNames = (bytes) => [...entriesOf(bytes, viewOf(bytes))].map(([name]) => name);
+
+// One text entry of a zip, or null if there is none. Throws on a damaged file.
+export async function readText(bytes, wanted) {
+  const view = viewOf(bytes);
+  for (const [name, at] of entriesOf(bytes, view)) {
     if (name === wanted) {
       const method = view.getUint16(at + 10, true);
       const local = view.getUint32(at + 42, true);
@@ -36,7 +45,6 @@ export async function readText(bytes, wanted) {
       }
       return new Blob(chunks).text();
     }
-    at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
   }
   return null;
 }

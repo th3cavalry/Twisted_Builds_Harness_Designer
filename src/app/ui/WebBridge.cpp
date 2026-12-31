@@ -29,6 +29,7 @@ namespace {
 MainWindow *g_window = nullptr;
 Theme *g_theme = nullptr;
 bool g_originalLook = false;
+int g_harnesses = 0; // how many harnesses were opened or started, so that the page can tell when it is another one
 
 Document *document() { return g_window->findChild<Document *>(); }
 SelectionModel *selection() { return g_window->findChild<SelectionModel *>(); }
@@ -68,6 +69,7 @@ void watchChanges()
     QObject::connect(timer, &QTimer::timeout, g_window, [] { EM_ASM({ window.dispatchEvent(new Event('tbhchange')); }); });
     const auto changed = [timer] { timer->start(); };
     HarnessModel *model = document()->model();
+    QObject::connect(model, &HarnessModel::harnessReset, timer, [] { ++g_harnesses; });
     for (auto signal : {&HarnessModel::harnessReset, &HarnessModel::infoChanged, &HarnessModel::settingsChanged,
                         &HarnessModel::libraryChanged, &HarnessModel::cutMarksChanged})
         QObject::connect(model, signal, timer, changed);
@@ -149,6 +151,7 @@ void dismiss()
         popup->close();
 }
 void fit() { shellFit(g_window); }
+int harnesses() { return g_harnesses; }
 std::string name() { return g_window->webDesignName().toStdString(); }
 std::string state(bool withMenus) { return shellState(g_window, withMenus).toStdString(); }
 void press(int id) { shellPress(g_window, id); }
@@ -189,6 +192,7 @@ EMSCRIPTEN_BINDINGS(tbh_web)
     emscripten::function("tbhShowProblem", &tbh::app::web::showProblem);
     emscripten::function("tbhFit", &tbh::app::web::fit);
     emscripten::function("tbhName", &tbh::app::web::name);
+    emscripten::function("tbhHarnesses", &tbh::app::web::harnesses);
     emscripten::function("tbhState", &tbh::app::web::state);
     emscripten::function("tbhPress", &tbh::app::web::press);
     emscripten::function("tbhTab", &tbh::app::web::tab);

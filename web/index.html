@@ -43,13 +43,14 @@
   </section>
   <section class="shelf" id="modules">
     <header><h2>Modules</h2><input type="search" id="module-words" placeholder="Name, vehicle, engine or part number" aria-label="Search modules"></header>
-    <p class="about">Engines, gearboxes, ECUs, power boxes and whole harnesses, each kept by the person who made it. Fork one to make it yours, or add it to your harness.
-      Make your own in the editor: Library, then Save as a module. <a href="https://github.com/th3cavalry/loomwerks/issues/new?template=module.yml">Ask for a module that is missing</a></p>
+    <p class="about">ECUs, gearboxes, power boxes and whole harnesses that people share. Search for one, then add it to your harness or fork it.
+      <a href="https://github.com/th3cavalry/loomwerks/issues/new?template=module.yml">Ask for one that is missing</a></p>
     <div class="narrow">
       <select id="module-kind" aria-label="Kind of module"><option value="">All kinds</option></select>
       <select id="module-origin" aria-label="Stock or modified"><option value="">Stock and modified</option><option value="stock">Stock</option><option value="modified">Modified</option></select>
       <select id="module-from" aria-label="Whose modules" hidden><option value="">Everyone's</option><option value="mine">Mine</option></select>
     </div>
+    <p id="module-news"></p>
     <ul class="list" id="modules-list"></ul>
   </section>
   <section class="shelf" id="factory">
