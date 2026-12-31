@@ -706,12 +706,13 @@ const LIST = [
 ];
 
 // The same places with the module's own pin names: A1, not 1.
-const withFace = (face, letter) => face && { face: { source: 'Haltech\'s wire-side drawing', ...face, rows: face.rows.replace(/\d+/g, (n) => letter + n) } };
+const DRAWN = { Link: 'Link\'s wire-side drawing', FuelTech: 'FuelTech\'s diagram' }; // the others only name the plug
+const withFace = (face, letter, maker) => face && { face: { source: DRAWN[maker] || 'Haltech\'s wire-side drawing', ...face, rows: face.rows.replace(/\d+/g, (n) => letter + n) } };
 
 export const MODULES = LIST.map(({ plugs, ...m }) => ({
   note: '', ...m,
   connectors: plugs.map(({ names, pins, label, superseal, like, ...c }) => ({
-    ...c, ...withFace(superseal ? SUPERSEAL[pins.split('|').length] : (names || like) && builtInFace(like || c.partNumber), names), label: `${m.short || m.name} ${label}`,
+    ...c, ...withFace(superseal ? SUPERSEAL[pins.split('|').length] : (names || like) && builtInFace(like || c.partNumber), names, m.maker), label: `${m.short || m.name} ${label}`,
     pins: pins.split('|').map((text, i) => {
       const [circuit, wire = ''] = text.split(/=(?=[A-Z/]+(?:, shielded)?$)/);
       return {

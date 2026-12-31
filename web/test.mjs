@@ -328,6 +328,8 @@ for (const m of MODULES) for (const c of m.connectors.filter((x) => x.face)) {
   assert.deepEqual(c.face.rows.trim().split(/\s+/).sort(), c.pins.map((x) => x.label).sort(), c.label);
 }
 { // As printed by the makers.
+  assert.match(MODULES.find((m) => m.id === 'link-g4x-furyx').connectors[0].face.source, /^Link/);
+  assert.match(MODULES.find((m) => m.id === 'microsquirt-v3').connectors[0].face.source, /^TE/);
   const pin = (id, plug, label) => MODULES.find((m) => m.id === id).connectors.find((c) => c.label.endsWith(` ${plug}`)).pins.find((x) => x.label === label);
   assert.equal(pin('motec-m130', 'A', 'A26').circuit, 'Battery positive');
   assert.equal(pin('motec-m130', 'B', 'B17').circuit, 'CAN 1 high');
