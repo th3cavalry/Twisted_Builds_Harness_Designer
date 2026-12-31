@@ -10,7 +10,7 @@
 <meta property="og:url" content="https://project2.build/">
 <meta property="og:image" content="https://loomwerks.project2.build/share.png">
 <meta name="twitter:card" content="summary_large_image">
-<script data-version="695cd82">
+<script data-version="557cdb4">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Gets a page going again when one of its files does not arrive: the site was updated a moment ago, or the connection
 // dropped it. web/stamp.py puts this inside each published page. All scripts and styles of a version are in one folder, so an
@@ -87,7 +87,7 @@ window.pageFiles = { version: document.currentScript.dataset.version };
   });
 })();
 </script>
-<script src="v/695cd82/theme.js"></script><link rel="stylesheet" href="v/695cd82/site.css">
+<script src="v/557cdb4/theme.js"></script><link rel="stylesheet" href="v/557cdb4/site.css">
 <style>
   body { background: var(--sheet); overflow-x: hidden; }
   .in { width: min(1120px, calc(100% - 48px)); margin: 0 auto; }
@@ -115,9 +115,9 @@ window.pageFiles = { version: document.currentScript.dataset.version };
 </main>
 <footer class="in">Free to use. Loomwerks is built on the engine of <a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer">Twisted Builds Harness Designer</a> by Twisted Builds LLC. <a href="https://loomwerks.project2.build/terms">Terms, copyright and privacy</a></footer>
 <script type="module">
-import { drawBundle, drawNode, drawTie, palette } from './v/695cd82/layoutdraw.js';
-import { harnessPicture } from './v/695cd82/picture.js';
-import { readDesign } from './v/695cd82/tbh.js';
+import { drawBundle, drawNode, drawTie, palette } from './v/557cdb4/layoutdraw.js';
+import { harnessPicture } from './v/557cdb4/picture.js';
+import { readDesign } from './v/557cdb4/tbh.js';
 fetch('example.tbh').then(async (reply) => document.getElementById('shot').append(harnessPicture(await readDesign(new Uint8Array(await reply.arrayBuffer())), { near: 0.6, lens: true })));
 const cv = document.getElementById('harness'), x = cv.getContext('2d');
 const W = [['RED'],['YEL','BLK'],['BLU'],['GRN'],['ORN'],['WHT','RED'],['BRN'],['BLU','WHT'],['VIO'],['GRY'],['YEL'],['GRN','YEL'],['RED','BLK']];
