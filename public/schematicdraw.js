@@ -571,4 +571,4 @@ export function drawFrame(ctx, n, c, zoom) {
   ctx.restore();
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["schematicdraw.js"] = "14ee080";
+;if (globalThis.pageFiles) pageFiles.seen["schematicdraw.js"] = "86274fb";

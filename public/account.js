@@ -659,4 +659,4 @@ async function startAccount(app) {
   if (query.has('import')) importPins();
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["account.js"] = "14ee080";
+;if (globalThis.pageFiles) pageFiles.seen["account.js"] = "86274fb";

@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width">
 <title>Changelog - Loomwerks</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
-<script data-version="14ee080">
+<script data-version="86274fb">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // For a minute after a publish the servers can mix old and new files. This notices and loads the page again.
 // web/stamp.py puts it inside each published page and marks every script with the version it belongs to.
@@ -64,7 +64,11 @@ addEventListener('load', () => {
 <ul>
 <li><strong>New address: loomwerks.project2.build.</strong> Links to the old one, harness.project2.build, still work. You sign in once more at
   the new address. If you left something unsaved in this browser, open harness.project2.build/edit?former to get to it.</li>
+<li><strong>Fixed:</strong> the original editor showed for a moment before ours when the editor opened.</li>
 <li><strong>Fixed:</strong> My projects did not open once you had saved a project online.</li>
+<li><strong>Plug pictures on paper:</strong> the pinout sheets of the PDF show each plug as it looks from the wire side, with every cavity
+  in its wire's color, above its pin table. It works for the plugs we have drawings of and for those you typed in yourself.</li>
+<li><strong>Fixed:</strong> a wire without a size printed as 0 mm2. It now says Not known.</li>
 <li><strong>Agree to the Terms:</strong> when you sign in, you are asked once to agree to them before you save or share. You are asked
   again only if they change in a way that matters. Without an account nothing changes.</li>
 <li><strong>Terms, copyright and privacy:</strong> one page in plain words, linked at the bottom of every page. It says what you can share,

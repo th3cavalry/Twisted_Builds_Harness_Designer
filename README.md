@@ -1,3 +1,3 @@
 Published files for the Loomwerks site, built on the engine of Twisted Builds Harness Designer.
-Generated; do not edit here. Source: the `loomwerks` branch of this repository at 14ee080.
+Generated; do not edit here. Source: the `loomwerks` branch of this repository at 86274fb.
 Licensed GPL-3.0-or-later, see public/LICENSE.txt.

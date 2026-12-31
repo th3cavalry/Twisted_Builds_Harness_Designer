@@ -128,4 +128,4 @@ export function sheetsOf({ connectors, wires, splices, freeEnds }, parts, units 
   ];
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["workbook.js"] = "14ee080";
+;if (globalThis.pageFiles) pageFiles.seen["workbook.js"] = "86274fb";
