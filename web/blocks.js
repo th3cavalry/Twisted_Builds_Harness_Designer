@@ -22,7 +22,7 @@ export function signalOf(text) {
       : has(/ d can |diagnos|obd/) ? 'd' : has(/ nox /) ? 'nox' : t.match(/ can (\d|a|b) /)?.[1] || '';
     return { kind: 'can', level, bus };
   }
-  if (has(/ in ground |shift (up|down)/)) return null; // an input that is switched to ground
+  if (has(/ in ground |shift (up|down)|switched ground/)) return null; // an input or output that is switched to ground
   if (has(/ (sensor|signal|analog|digital|shield|map|temp) .*(ground|gnd) |shield|(ground|gnd) .*(sensor|signal)/)) return null;
   if (has(/wake ?up|15wup/)) return { kind: 'wake-up' };
   if (has(/ park | neutral | p n /)) return { kind: 'park or neutral' };

@@ -204,7 +204,7 @@ for (const m of MODULES) {
 // Spot checks against the makers' pages.
 const pinOf = (id, plug, label) => MODULES.find((m) => m.id === id).connectors[plug].pins.find((p) => p.label === label);
 for (const [id, plug, label, circuit] of [
-  ['haltech-elite-2500', 0, '26', 'ECU injector power input'], ['haltech-elite-2500', 0, '31', 'Stepper 1 P1 / DPO'], ['haltech-elite-2500', 1, '11', '+13.8V ECU supply'], ['haltech-elite-2500', 1, '23', 'CAN high'],
+  ['haltech-elite-2500', 0, '26', 'ECU injector power input (required)'], ['haltech-elite-2500', 0, '31', 'Stepper 1 P1 / DPO'], ['haltech-elite-2500', 1, '11', '+13.8V ECU supply'], ['haltech-elite-2500', 1, '23', 'CAN high'],
   ['haltech-nexus-r5', 0, 'A13', 'Ignition switch 1'], ['haltech-nexus-r5', 0, 'A27', 'Ignition 1'], ['haltech-nexus-r5', 1, 'B14', 'Injector 17'], ['haltech-nexus-r5', 1, 'B20', 'Injector 18'], ['haltech-nexus-r5', 2, 'C21', 'CAN 2 high'], ['haltech-nexus-r5', 2, 'C28', 'MAP'], ['haltech-nexus-r5', 3, 'D9', 'Signal ground B'], ['haltech-nexus-r5', 3, 'D15', '+5V sensor supply'], ['haltech-nexus-r5', 3, 'D26', 'AVI 23'],
   ['haltech-pd16', 0, 'A12', 'Sensor +5V'], ['haltech-pd16', 0, 'A19', 'SPI 4'], ['haltech-pd16', 0, 'A23', 'CAN high'], ['haltech-pd16', 0, 'A26', 'Ignition switch power'], ['haltech-pd16', 0, 'A29', ''], ['haltech-pd16', 0, 'A31', 'Battery ground'],
   ['aem-infinity-506-508', 0, 'C1-10', '+12V permanent (CPU)'], ['aem-infinity-506-508', 0, 'C1-35', 'CAN A high'], ['aem-infinity-506-508', 0, 'C1-47', 'Main relay control (switched ground)'], ['aem-infinity-506-508', 0, 'C1-48', 'Ignition switch in'], ['aem-infinity-506-508', 0, 'C1-63', '+12V in (main relay)'], ['aem-infinity-506-508', 0, 'C1-78', 'Injector 1'],
@@ -232,6 +232,7 @@ assert.deepEqual(findModules('4-1437290-1').map((m) => m.id), ['ecumaster-emu-pr
 // Blocks: what a name means.
 const means = (text) => { const v = signalOf(text); return v && [v.kind, v.level, v.bus].filter(Boolean).join(' '); };
 for (const [text, is] of Object.entries({
+  'Main relay control (switched ground)': null, 'Ignition switch in': 'switched power', 'Power ground': 'ground',
   'PT-CAN high, selector': 'can high pt', 'CAN 2 low, engine ECU': 'can low pt', 'K-CAN low, cluster': 'can low k', 'CAN 1 high (PC)': 'can high 1',
   'CAN A P': 'can high a', 'NOx after SCR, CAN high': 'can high nox', 'Wake-up, DDE': 'wake-up', 'Park/neutral': 'park or neutral', 'TCU ground': 'ground',
   'Battery +12V, 15 A fuse': 'battery power', 'Ignition +12V': 'switched power', 'LIN, selector to transmission': 'LIN',
