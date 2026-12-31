@@ -11,6 +11,7 @@
 - **Links show what they are:** a link to Loomwerks or to a public module shows its name and a picture where you paste it.
 - **On your phone:** add Loomwerks or the Bench view to the home screen and it gets its own icon. A wrong link now brings you to a page that says so.
 - **Fixed:** on the start screen of a new harness, a choice made in the first moment did nothing. It now waits until the editor is ready.
+- **Fixed:** a module with one plug, opened in a new harness, could land half out of view.
 - **What changed:** compare your harness with an earlier save or file. It lists the wires to add, take out, recut or move, the
   branches with a new length, changed plugs and pins, and what to buy. It says so if you had already cut a wire. Tap a wire to see it on the
   drawing, or copy or print the list. It is on the Build page, and under My projects > History.

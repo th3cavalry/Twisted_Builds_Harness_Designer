@@ -1185,7 +1185,7 @@ export function startSchematic(box, engine, { changed }) {
       else fit(true);
       if (chosenNow || !mine) reveal();
     } else if (first) fit(true);
-    else if (!had && Object.keys(data.at).length > 1) fit();
+    else if (!had && (Object.keys(data.at).length > 1 || (!mine && !nothing))) fit(); // a module or a list; one part placed by hand stays where it was put
     else if (chosenNow && !mine) reveal();
     mine = false;
     draw();
