@@ -556,7 +556,10 @@ async function startAccount(app) {
     // Without the server (a plain static copy of the site) the bar stays empty.
     const reply = await fetch('/api/me').catch(() => null);
     if (!reply || !reply.ok) return;
-    const { user, providers = [], admin: moderator, waiting: waitingFactory = 0, waitingBlocks = 0, problems = 0 } = await reply.json();
+    const me = await reply.json();
+    const { user, providers = [], admin: moderator, waiting: waitingFactory = 0, waitingBlocks = 0, problems = 0 } = me;
+    // Not waited for: a harness that is open stays in view. Signing out instead draws the bar again.
+    import('./agree.js').then(({ agreed }) => agreed(me)).then((yes) => yes || refresh());
     signedIn = user;
     admin = !!moderator;
     const waiting = waitingFactory + waitingBlocks;

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { TERMS } from './notices.js';
 import worker from './worker.js';
 
 const sqlite = new DatabaseSync(':memory:');
@@ -31,7 +32,9 @@ async function signIn(n) {
   const start = await call('/auth/github');
   const state = new URL(start.headers.get('location')).searchParams.get('state');
   const done = await call(`/auth/github/callback?code=c&state=${state}`, { cookie: start.headers.getSetCookie()[0].split(';')[0] });
-  return done.headers.getSetCookie().find((c) => c.startsWith('__Host-session=')).split(';')[0];
+  const session = done.headers.getSetCookie().find((c) => c.startsWith('__Host-session=')).split(';')[0];
+  await call('/api/agree', { method: 'POST', cookie: session, body: JSON.stringify({ version: TERMS }) });
+  return session;
 }
 const admin = await signIn(1);
 env.ADMIN_USER = sqlite.prepare('SELECT id FROM users').get().id;

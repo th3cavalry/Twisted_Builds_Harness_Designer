@@ -8,7 +8,7 @@
 import { ai, forgetReadings, reader, tidy } from './ai.js';
 import { blocks, blockVersions } from './blocks.js';
 import { errors, record } from './errors.js';
-import { barred, notices, noteTakedown, refuseTexts, textsOf } from './notices.js';
+import { agree, barred, mustAgree, notices, noteTakedown, refuseTexts, termsFor, textsOf } from './notices.js';
 import { promptFor, SCHEMA } from './prompt.js';
 import { readHarness } from './tbh.js';
 import { bodyOf, fail, isAdmin, json, now, octets, randomToken, readLimited, sha256, text } from './util.js';
@@ -140,8 +140,9 @@ async function currentUser(request, env) {
   const session = cookie(request, '__Host-session');
   if (!session) return null;
   return env.DB.prepare(
-    `SELECT users.id, users.name, users.provider, users.provider_id, since
+    `SELECT users.id, users.name, users.provider, users.provider_id, since, agreements.version AS terms
      FROM sessions JOIN users ON users.id = sessions.user_id LEFT JOIN account_ages ON account_ages.user_id = users.id
+       LEFT JOIN agreements ON agreements.user_id = users.id
      WHERE sessions.token_hash = ? AND sessions.expires > ?`,
   )
     .bind(await sha256(session), now())
@@ -612,6 +613,8 @@ async function handle(request, env) {
   if (request.method !== 'GET' && request.headers.get('origin') !== url.origin) return fail(403, 'Wrong origin.');
 
   const user = await currentUser(request, env);
+  const first = mustAgree(request, user, path);
+  if (first) return first;
   const item = path.match(
     /^\/api\/(shared|factory)(?:\/([0-9a-f-]{36})(?:\/(copy|report|remove|vote|comments|approve|decline))?)?$/,
   );
@@ -634,6 +637,7 @@ async function handle(request, env) {
       ).first());
     return json({
       user: user ? { name: user.name, provider: user.provider } : null,
+      terms: user ? termsFor(user) : null,
       admin: isAdmin(env, user),
       waiting: waiting ? waiting.n : 0,
       waitingBlocks: waiting ? waiting.blocks : 0,
@@ -643,6 +647,7 @@ async function handle(request, env) {
   }
   if (!user) return fail(401, 'Sign in first.');
 
+  if (path === '/api/agree') return agree(request, env, user);
   if (path === '/api/logout' && request.method === 'POST') {
     await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?')
       .bind(await sha256(cookie(request, '__Host-session')))
@@ -657,7 +662,7 @@ async function handle(request, env) {
     await forgetReadings(env, user);
     await env.DB.batch(
       ['DELETE FROM reports WHERE user_id = ?', 'DELETE FROM votes WHERE user_id = ?',
-        'DELETE FROM comments WHERE user_id = ?', 'DELETE FROM block_versions WHERE block_id IN (SELECT id FROM blocks WHERE user_id = ?)', 'DELETE FROM blocks WHERE user_id = ?', 'DELETE FROM bench WHERE user_id = ?', 'DELETE FROM account_ages WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM users WHERE id = ?']
+        'DELETE FROM comments WHERE user_id = ?', 'DELETE FROM block_versions WHERE block_id IN (SELECT id FROM blocks WHERE user_id = ?)', 'DELETE FROM blocks WHERE user_id = ?', 'DELETE FROM bench WHERE user_id = ?', 'DELETE FROM account_ages WHERE user_id = ?', 'DELETE FROM agreements WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM users WHERE id = ?']
         .map((sql) => env.DB.prepare(sql).bind(user.id)),
     );
     const reply = json({});

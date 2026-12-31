@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { deflateRawSync } from 'node:zlib';
+import { TERMS } from './notices.js';
 import worker from './worker.js';
 
 const MAX_BYTES = 1_500_000; // must match worker.js
@@ -32,14 +33,17 @@ const site = 'https://example.test';
 const call = (path, { method = 'GET', cookie, origin = site, body } = {}) =>
   worker.fetch(new Request(site + path, { method, body, headers: { ...(cookie && { cookie }), origin } }), env);
 
-async function signIn(provider) {
+async function signIn(provider, agrees = true) {
   const start = await call(`/auth/${provider}`);
   assert.equal(start.status, 302);
   const state = new URL(start.headers.get('location')).searchParams.get('state');
   const cookie = start.headers.getSetCookie()[0].split(';')[0];
   const done = await call(`/auth/${provider}/callback?code=c&state=${state}`, { cookie });
   assert.equal(done.headers.get('location'), '/');
-  return done.headers.getSetCookie().find((c) => c.startsWith('__Host-session=')).split(';')[0];
+  const session = done.headers.getSetCookie().find((c) => c.startsWith('__Host-session=')).split(';')[0];
+  if (!agrees) return session;
+  assert.equal((await call('/api/agree', { method: 'POST', cookie: session, body: JSON.stringify({ version: TERMS }) })).status, 200);
+  return session;
 }
 
 const bad = await call('/auth/google/callback?code=c&state=x', { cookie: '__Host-state=google.y' });
@@ -399,6 +403,26 @@ for (const table of ['factory', 'comments', 'votes', 'factory_connectors', 'vers
   assert.equal(notices.length, 3);
   assert.equal(await status(`/api/notices/${notices[0].id}`, mod, 'DELETE'), 200);
   assert.equal(await status(`/api/designs/${again}/share`, back, 'PUT', details), 200);
+}
+// Before agreeing to the Terms, a signed-in person can read and leave, and nothing of theirs is taken in.
+{
+  person = 9;
+  const eve = await signIn('github', false);
+  const me = async () => (await (await call('/api/me', { cookie: eve })).json()).terms;
+  assert.deepEqual(await me(), { version: TERMS, agreed: false, before: false });
+  const saving = () => call('/api/designs?name=Eve', { method: 'PUT', cookie: eve, body: zip });
+  assert.equal((await saving()).status, 403);
+  assert.equal(await status('/api/blocks', eve, 'POST', gearbox), 403);
+  assert.equal((await call('/api/designs', { cookie: eve })).status, 200);
+  assert.equal(await status('/api/agree', eve, 'POST', { version: 'old' }), 409);
+  assert.equal(await status('/api/agree', undefined, 'POST', { version: TERMS }), 401);
+  assert.equal(await status('/api/agree', eve, 'POST', { version: TERMS }), 200);
+  assert.equal((await saving()).status, 200);
+  sqlite.exec("UPDATE agreements SET version = 'older'");
+  assert.deepEqual(await me(), { version: TERMS, agreed: false, before: true }, 'asked again after a change');
+  assert.equal((await saving()).status, 403);
+  assert.equal((await call('/api/account', { method: 'DELETE', cookie: eve })).status, 200, 'leaving needs no agreement');
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM agreements WHERE user_id NOT IN (SELECT id FROM users)').get().n, 0);
 }
 // The app is stored compressed and sent as it is.
 {

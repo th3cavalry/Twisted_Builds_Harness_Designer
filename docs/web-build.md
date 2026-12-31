@@ -128,11 +128,9 @@ which the engine keeps as an unknown field. The engine operations are `join` and
   agent's name, address, telephone and email in `web/terms.html`. Not done yet.
 - `factoryCode` on a connector is an extra field of ours, which the engine keeps.
 
-### Before publishing this (live database)
-
-    CREATE TABLE takedowns ... and its index, as in server/schema.sql
-    ALTER TABLE factory_connectors ADD COLUMN code TEXT NOT NULL DEFAULT '';
-    DROP TABLE ai_samples;      after the new version is live
+- Agreeing: `web/agree.js` asks each signed-in person, `mustAgree` in `server/notices.js` refuses their changes before that,
+  and `agreements` holds the version and time. Change `TERMS` (and the date in `web/terms.html`) when the terms change in a
+  way that matters, and everyone is asked again.
 
 ## Connector faces
 

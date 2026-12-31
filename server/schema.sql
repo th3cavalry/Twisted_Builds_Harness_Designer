@@ -159,6 +159,8 @@ CREATE TABLE IF NOT EXISTS ai_usage (
 );
 CREATE INDEX IF NOT EXISTS ai_usage_who ON ai_usage (who, at);
 CREATE TABLE IF NOT EXISTS ai_blocked (who TEXT PRIMARY KEY, name TEXT NOT NULL);
+-- Which version of the Terms each person agreed to last, and when.
+CREATE TABLE IF NOT EXISTS agreements (user_id TEXT PRIMARY KEY, version TEXT NOT NULL, at INTEGER NOT NULL);
 -- What was taken down after a copyright notice (server/notices.js). who: provider and account id, so that it stays with
 -- the person. item: the design or block.
 CREATE TABLE IF NOT EXISTS takedowns (

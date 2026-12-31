@@ -118,7 +118,9 @@ $('block-kind').onchange = $('block-words').oninput = () => showBlocks().catch((
 showBlocks().catch(() => fill('blocks', BUILT_IN.map(blockCard), ''));
 
 if (new URLSearchParams(location.search).get('signin') === 'failed') alert('Sign-in did not work. Please try again.');
-const { user, providers = [] } = await get('/api/me').then((r) => r.json()).catch(() => ({ user: null }));
+const me = await get('/api/me').then((r) => r.json()).catch(() => ({ user: null }));
+const { user, providers = [] } = me;
+import('./agree.js').then(({ agreed }) => agreed(me)).then((yes) => yes || location.reload());
 if (user) {
   const box = make('details', '', 'menu');
   box.name = 'menu';

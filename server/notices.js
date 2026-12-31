@@ -3,9 +3,10 @@
 // a look for long copied text, and a record of what was taken down after a copyright notice.
 // Bindings: DB (D1), table `takedowns`.
 
-import { fail, isAdmin, json, now, text } from './util.js';
+import { bodyOf, fail, isAdmin, json, now, text } from './util.js';
 import { readText } from './tbh.js';
 
+export const TERMS = '2026-12-30'; // change it when web/terms.html changes in a way that matters: everyone is asked again
 export const STRIKES = 3; // notices that stood, after which an account cannot share. Also said in web/terms.html.
 const MOST = 1000; // characters of one text in something shared
 const LONG = 240; // from here on it may be a copied paragraph, and the person is asked
@@ -40,6 +41,23 @@ export function refuseTexts(body, texts) {
 }
 
 const whoIs = (user) => `${user.provider}:${user.provider_id}`; // still the same person after deleting the account
+
+// A signed-in person agrees to the Terms once for each version. Before that they can read, sign out and delete the
+// account, but nothing of theirs is taken in.
+const FREE = ['/api/agree', '/api/logout', '/api/account', '/api/errors'];
+export const termsFor = (user) => ({ version: TERMS, agreed: user.terms === TERMS, before: !!user.terms });
+export const mustAgree = (request, user, path) =>
+  user && user.terms !== TERMS && request.method !== 'GET' && !FREE.includes(path)
+    ? json({ error: 'Agree to the Terms first. Reload the page to see them.', terms: TERMS }, 403) : null;
+export async function agree(request, env, user) {
+  if (request.method !== 'POST') return fail(405, 'Method not allowed.');
+  if ((await bodyOf(request)).version !== TERMS) return fail(409, 'The Terms have changed. Reload the page to see them.');
+  await env.DB.prepare(
+    `INSERT INTO agreements (user_id, version, at) VALUES (?, ?, ?)
+     ON CONFLICT (user_id) DO UPDATE SET version = excluded.version, at = excluded.at`,
+  ).bind(user.id, TERMS, now()).run();
+  return json({});
+}
 
 // The answer to give someone who may not share this, or null.
 export async function barred(env, user, item) {

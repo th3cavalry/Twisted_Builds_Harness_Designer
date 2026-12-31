@@ -1,5 +1,7 @@
 ## 2026-12-30
 
+- **Agree to the Terms:** when you sign in, you are asked once to agree to them before you save or share. You are asked
+  again only if they change in a way that matters. Without an account nothing changes.
 - **Terms, copyright and privacy:** one page in plain words, linked at the bottom of every page. It says what you can share,
   how to report a copyright problem or answer a notice, and what the site keeps and for how long. Information here is for
   reference: check every pin, wire and fuse against your vehicle.
