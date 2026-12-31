@@ -1,14 +1,11 @@
 ## 2026-12-30
 
-<<<<<<< HEAD
 - **Plug pictures on paper:** the pinout sheets of the PDF show each plug as it looks from the wire side, with every cavity
   in its wire's color, above its pin table. It works for the plugs we have drawings of and for those you typed in yourself.
 - **Fixed:** a wire without a size printed as 0 mm2. It now says Not known.
-=======
 - **New address: loomwerks.project2.build.** Links to the old one, harness.project2.build, still work. You sign in once more at
   the new address. If you left something unsaved in this browser, open harness.project2.build/edit?former to get to it.
 - **Fixed:** My projects did not open once you had saved a project online.
->>>>>>> loomwerks
 - **Agree to the Terms:** when you sign in, you are asked once to agree to them before you save or share. You are asked
   again only if they change in a way that matters. Without an account nothing changes.
 - **Terms, copyright and privacy:** one page in plain words, linked at the bottom of every page. It says what you can share,
