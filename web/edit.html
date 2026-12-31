@@ -63,7 +63,7 @@
 </header>
 <main>
   <div id="stage">
-    <div id="screen"></div>
+    <div id="screen" class="starting"></div>
     <section id="schematic" class="board" aria-label="Schematic" hidden></section>
     <section id="layout" class="board" aria-label="Layout" hidden></section>
     <p id="status">Opening the editor...</p>
@@ -286,7 +286,6 @@
   const status = document.querySelector('#status');
   // The app's own files are read first, so that they are in place when it starts.
   import('./keepfiles.js').then((keep) => keep.openKept()).then((restore) => qtLoad({ preRun: [restore], locateFile: (name) => (name.endsWith('.wasm') ? engineFile : name), qt: {
-    onLoaded: () => { status.style.display = 'none'; },
     onExit: (exit) => { window.tellError?.(new Error(exit?.text || `code ${exit?.code}`), 'The app closed'); status.textContent = 'The app closed. Reload the page to start again.'; status.style.display = 'block'; },
     entryFunction: window.twisted_harness_designer_entry,
     containerElements: [document.querySelector('#screen')],

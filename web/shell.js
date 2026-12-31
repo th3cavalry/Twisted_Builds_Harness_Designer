@@ -239,11 +239,21 @@ export async function startShell(app) {
   // While a window of the app is open it is on top, over our own drawing or parts list, and has the keys.
   // The app cannot answer then, so no answer means that one is open.
   let windowOpen = false;
+  // The app draws its own window as soon as it is up. It stays hidden until ours covers it, or a window of the app needs an answer.
+  let started = false;
+  function reveal() {
+    $('screen').classList.remove('starting');
+    $('status').style.display = 'none';
+  }
   function raise(on) {
     if (on === windowOpen) return;
-    windowOpen = on;
     const root = canvases($('screen'))[0]?.getRootNode();
-    for (const node of [$('screen'), root?.host]) node?.classList.toggle('over', on && !!(board || partsOpen));
+    if (on && !started) {
+      if (!root?.querySelector('.qt-window.has-border')) return; // still busy starting
+      reveal();
+    }
+    windowOpen = on;
+    for (const node of [$('screen'), root?.host]) node?.classList.toggle('over', on && !!(board || partsOpen || !started));
     if (on) {
       const top = [...(root?.querySelectorAll('.qt-window.has-border') || [])].at(-1);
       (top && canvases(top)[0])?.focus();
@@ -292,6 +302,10 @@ export async function startShell(app) {
       return b;
     }));
     place();
+    if (!started) {
+      started = true;
+      requestAnimationFrame(() => requestAnimationFrame(reveal)); // once ours has been painted
+    }
     const tools = board ? boards[tab].tools.map((t) => ({ ...t, on: true, checked: t.line || ['fit', 'find', 'tidy'].includes(t.id) ? undefined : t.id === board.mode, run: () => (board.focus(), board.setMode(t.id)) })) : now.tools;
     $('tools').replaceChildren(...tools.filter((t, i, all) => !t.line || (i && i < all.length - 1)).map((tool) => {
       if (tool.line) return make('hr');
