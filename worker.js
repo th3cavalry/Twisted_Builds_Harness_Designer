@@ -274,6 +274,7 @@ async function designs(request, env, user, url, id) {
 async function handle(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
+  if (url.hostname === 'www.project2.build') return Response.redirect(`https://project2.build${path}${url.search}`, 301);
   const now = moved(request, url);
   if (now) return now;
   if (url.hostname === 'project2.build') {
