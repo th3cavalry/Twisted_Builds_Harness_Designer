@@ -3,7 +3,7 @@
 import { DRIVES, FIRST_YEAR, KNOWN, MAKES, SAFETY, TRANSMISSIONS, checkedConnector, differences, fitText, lastYear, makeName } from './cars.js';
 import { drawFace, faceOf, parseFace } from './faces.js';
 import { COLORS, colorName, paint } from './kit.js';
-import { api, askFor, count, day, make, post, whoIs } from './modulekit.js';
+import { fillList, api, askFor, count, day, make, post, whoIs } from './modulekit.js';
 import { sharedConnector } from './shareplug.js';
 
 const place = document.getElementById('module');
@@ -70,6 +70,7 @@ async function browse() {
     const mine = ++latest;
     const query = new URLSearchParams([...new FormData(form)].filter(([, v]) => v));
     history.replaceState(null, '', `connectors.html${query.size ? `?${query}` : ''}`);
+    if (!query.size) return found.replaceChildren(make('p', known.length ? 'Pick a make, or type what you are looking for.' : 'Nothing here yet. Yours could be the first.', 'empty'));
     const { connectors } = await get(`/api/factory?${query}`);
     if (mine !== latest) return;
     // Engines and gearboxes to choose from are those of what was found.
@@ -86,7 +87,9 @@ async function browse() {
         c.reports ? make('small', `Reported: ${c.reports}`, 'behind') : null, c.hidden ? make('small', 'Taken down', 'behind') : null);
       return box('li', 'module', open);
     });
-    found.replaceChildren(cards.length ? box('ul', 'list', cards) : make('p', known.length ? 'Nothing matches. Take away a choice, or share the one you were looking for once you have read it off your car.' : 'Nothing here yet. Yours could be the first.', 'empty'));
+    const list = make('ul', '', 'list');
+    fillList(list, cards);
+    found.replaceChildren(cards.length ? list : make('p', known.length ? 'Nothing matches. Take away a choice, or share the one you were looking for once you have read it off your car.' : 'Nothing here yet. Yours could be the first.', 'empty'));
   };
   form.onsubmit = (e) => e.preventDefault();
   form.onchange = ({ target }) => {

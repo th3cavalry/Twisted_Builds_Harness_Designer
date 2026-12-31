@@ -120,6 +120,27 @@ export async function forkIt(m) {
 }
 
 // The account corner at the top of a page. Resolves to what /api/me said.
+// Puts the first few in a list, and a button for the next few: a page is only as long as someone asks for.
+export function fillList(list, items, empty, step = 8) {
+  let shown = 0;
+  const more = make('button', '', { type: 'button' });
+  const next = () => {
+    const at = list.querySelectorAll(':scope > li').length;
+    more.remove();
+    list.append(...items.slice(shown, shown + step));
+    if (shown) list.children[at]?.querySelector('a')?.focus({ preventScroll: true });
+    shown = Math.min(items.length, shown + step);
+    if (shown >= items.length) return;
+    more.textContent = `Show more (${items.length - shown})`;
+    more.className = 'more-of';
+    list.append(more);
+  };
+  more.onclick = next;
+  list.replaceChildren();
+  if (items.length) next();
+  else if (empty) list.append(make('li', empty, 'empty'));
+}
+
 export async function whoIs(place) {
   const me = await fetch('/api/me').then((r) => r.json()).catch(() => ({ user: null }));
   const { user, providers = [] } = me;

@@ -3,6 +3,16 @@
 // it cannot answer: reads then give null and changes say so.
 import { confirmBox, say } from './kit.js';
 
+// While one of the app's own menus or windows is open it cannot answer. A menu is closed for the person.
+export async function ready(app) {
+  app.tbhDismiss();
+  for (let i = 0; i < 12; i++) {
+    if (app.tbhReady() === true) return;
+    await new Promise((done) => setTimeout(done, 80));
+  }
+  throw new Error('Close the window that is open in the editor first, then try again.');
+}
+
 export function makeEngine(app) {
   const read = (call) => {
     const text = call();
@@ -14,7 +24,9 @@ export function makeEngine(app) {
     schematic: () => read(() => app.tbhSchematic()),
     layout: () => read(() => app.tbhLayout()),
     parts: () => read(() => app.tbhParts()),
-    // The same for another .tbh file, or { error }.
+    // The wires, plugs and pins, for the spreadsheet.
+    table: () => read(() => app.tbhTable()),
+    // The bill of materials of another .tbh file, or { error }.
     partsOf: (bytes) => read(() => app.tbhPartsOf(bytes)),
     choices: (request) => read(() => app.tbhChoices(JSON.stringify(request))) || [],
     // True once done. Asks first where wires would be deleted.

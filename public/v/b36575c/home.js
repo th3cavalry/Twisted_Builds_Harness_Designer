@@ -2,7 +2,7 @@
 import { readDesign } from './tbh.js';
 import { harnessPicture } from './picture.js';
 import { KINDS_OF_MODULE } from './blocks.js';
-import { CHECKED, facts, make, pageOf, standing, tags, votes, whoIs } from './modulekit.js';
+import { CHECKED, facts, fillList, make, pageOf, standing, tags, votes, whoIs } from './modulekit.js';
 
 const $ = (id) => document.getElementById(id);
 const get = async (path) => {
@@ -28,10 +28,7 @@ function pictureOf(path) {
   drawing.observe(picture);
   return picture;
 }
-const fill = (list, cards, empty) => {
-  $(`${list}-list`).replaceChildren(...cards);
-  if (!cards.length) $(`${list}-list`).append(make('li', empty, 'empty'));
-};
+const fill = (list, cards, empty) => fillList($(`${list}-list`), cards, empty, list === 'mine' ? 6 : 8);
 
 function projectCard(d) {
   const item = make('li');
@@ -39,7 +36,7 @@ function projectCard(d) {
   const open = make('a', '', { className: 'open', href: `edit.html?${query}` });
   open.append(pictureOf(`/api/designs/${d.id}`), make('strong', d.name), make('small', `Saved ${new Date(d.updated * 1000).toLocaleDateString()}`));
   const more = make('div', '', 'more');
-  more.append(link('Bench view', `bench.html?${query}`));
+  more.append(link('Spreadsheet', `edit.html?${query}&view=sheet`), link('Bench view', `bench.html?${query}`));
   item.append(open, more);
   return item;
 }
@@ -62,7 +59,9 @@ function moduleCard(m) {
 let latest = 0;
 async function showModules() {
   const mine = ++latest;
-  const query = new URLSearchParams({ q: $('module-words').value, kind: $('module-kind').value, origin: $('module-origin').value, from: $('module-from').value });
+  const query = new URLSearchParams(Object.entries({ q: $('module-words').value.trim(), kind: $('module-kind').value, origin: $('module-origin').value, from: $('module-from').value }).filter(([, v]) => v));
+  history.replaceState(null, '', `${location.pathname}${query.size ? `?${query}` : ''}${location.hash}`); // so that Back returns to what was found
+  if (!query.size) return fill('modules', []); // nothing until someone looks for it
   const { modules } = await (await get(`/api/modules?${query}`)).json();
   if (mine !== latest) return;
   fill('modules', modules.map(moduleCard), $('module-from').value && !$('module-words').value ? 'None of yours yet. In the editor, choose Library, then Save as a module.' : 'Nothing matches. Try fewer words.');
@@ -75,13 +74,20 @@ $('module-words').oninput = () => {
   clearTimeout(timer);
   timer = setTimeout(() => showModules().catch(failed), 250);
 };
-showModules().catch(failed);
+const before = new URLSearchParams(location.search);
+$('module-words').value = before.get('q') || '';
+for (const part of ['kind', 'origin', 'from']) $(`module-${part}`).value = before.get(part) || '';
+if (!before.has('signin')) showModules().catch(failed);
 
 if (new URLSearchParams(location.search).get('signin') === 'failed') alert('Sign-in did not work. Please try again.');
-const { user, factory } = await whoIs($('who'));
+const { user, factory, suggestions } = await whoIs($('who'));
 if (factory) $('factory-news').append(make('a', `${factory} correction${factory === 1 ? '' : 's'} to yours to look at`, { href: 'connectors.html?from=mine' }));
 if (user) {
   $('mine').hidden = $('module-from').hidden = false;
+  if (suggestions) $('module-news').append(make('button', `${suggestions} suggested fix${suggestions === 1 ? '' : 'es'} to your modules`, { type: 'button', onclick: () => {
+    $('module-from').value = 'mine';
+    showModules().catch(failed);
+  } }));
   const { designs } = await (await get('/api/designs')).json();
   fill('mine', designs.map(projectCard), 'Nothing here yet. Start a project, or import a wire list you already have.');
 } else {

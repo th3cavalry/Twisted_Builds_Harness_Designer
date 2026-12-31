@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/loomwerks.webmanifest">
 <meta name="description" content="What is new in Loomwerks, the wiring harness designer for your browser.">
-<script data-version="557cdb4">
+<script data-version="b36575c">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Gets a page going again when one of its files does not arrive: the site was updated a moment ago, or the connection
 // dropped it. web/stamp.py puts this inside each published page. All scripts and styles of a version are in one folder, so an
@@ -86,9 +86,9 @@ window.pageFiles = { version: document.currentScript.dataset.version };
   });
 })();
 </script>
-<script src="v/557cdb4/report.js"></script>
-<script src="v/557cdb4/theme.js"></script>
-<link rel="stylesheet" href="v/557cdb4/site.css">
+<script src="v/b36575c/report.js"></script>
+<script src="v/b36575c/theme.js"></script>
+<link rel="stylesheet" href="v/b36575c/site.css">
 <style>
   body { max-width: 46rem; margin: 0 auto; padding: 1rem; line-height: 1.5;
          overflow-wrap: anywhere; }
@@ -98,7 +98,7 @@ window.pageFiles = { version: document.currentScript.dataset.version };
 </style>
 </head>
 <body>
-<div class="bar noprint"><a class="brand" href="./"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M2 4.5c6 0 6 5.5 11.5 6.5" stroke="#d62728"/><path d="M2 12h11.5" stroke="#f2b61b"/><path d="M2 19.5c6 0 6-5.5 11.5-6.5" stroke="#1f5fd6"/><path d="M14.5 12h7" stroke="currentColor" style="stroke-width:8;stroke-linecap:butt"/></svg>Loomwerks</a><div data-theme-menu></div></div>
+<div class="bar noprint"><a class="brand" href="./"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M2 4.5c6 0 6 5.5 11.5 6.5" stroke="#d62728"/><path d="M2 12h11.5" stroke="#f2b61b"/><path d="M2 19.5c6 0 6-5.5 11.5-6.5" stroke="#1f5fd6"/><path d="M14.5 12h7" stroke="currentColor" style="stroke-width:8;stroke-linecap:butt"/></svg><span>Loomwerks <i>by project2.build</i><small>Where projects become builds.</small></span></a><div data-theme-menu></div></div>
 <h1>Changelog</h1>
 <p><a href="#web">Loomwerks</a> &middot; <a href="#original">The original it is built on</a></p>
 <section id="web">
@@ -109,6 +109,13 @@ window.pageFiles = { version: document.currentScript.dataset.version };
 <li><strong>Spreadsheet view:</strong> every project is also a spreadsheet, on the tab beside Layout. One row for each wire: type, paste from Excel, fill down, sort and search. New plugs, pins,
   splices and grounds are made as you name them, and the drawing follows at once. On a wide screen, "Drawing beside it" shows both. Pins and Plugs have sheets of
   their own, and one Undo takes back a whole paste.</li>
+<li><strong>One file for the desktop app and Loomwerks:</strong> in Chrome or Edge on a computer, File &gt; Open and keep linked opens a .tbh file and Save writes back to that same file. Keep it in a
+  synced folder such as Dropbox or OneDrive and it follows you. If another program or computer saved it in the meantime, you are told, and you choose which to keep;
+  nothing is overwritten without asking. Files you used are listed on the start screen. In other browsers, open and download files as before.</li>
+<li><strong>JSON export:</strong> the whole harness and a plain wire list as one JSON file, on the Build page and under File, for your own scripts and tools. Import reads it back.</li>
+<li><strong>Shorter pages:</strong> modules and factory connectors are listed once you search or pick a kind, eight at a time, instead of all of them at once.</li>
+<li><strong>Import</strong> also opens .tbh files.</li>
+<li><strong>Fixed:</strong> pasting with Ctrl+V into the pin table did nothing.</li>
 <li><strong>The header</strong> says who Loomwerks is by.</li>
 <li><strong>Free, and staying free:</strong> the home page and the Terms now say so. No paid plans, no paywall, no ads, and your data is never sold.</li>
 <li><strong>Factory connectors:</strong> a place for the plugs vehicles come with, by make, model and year, then engine, transmission and drive. Each shows which pin does

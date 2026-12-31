@@ -89,6 +89,7 @@ export function startParts(box, engine, act) {
         card('Pins and plugs', 'Each plug as it looks, with a checklist', 'connector', () => openBench('pins')),
         card('Continuity test', 'Where to put the two probes, wire by wire', 'check', () => openBench('test'), none),
         card('Excel file', 'Wire list, pins, cut list and parts. Change the wire list and import it again', 'file', saveExcel, none),
+        card('JSON file', 'The whole harness and its wire list, for your own scripts and tools', 'file', () => saveJson().catch((e) => say(e.message, true)), none),
         card('What changed', 'Since an earlier save or file: wires to add, recut or take out, and what to buy', 'undo', () => showChanges(engine, { name: act.name() }).catch((e) => say(e.message, true)), none),
         card('Everything on paper', 'Layout, schematic, cut list and pinouts in one PDF', 'print', () => act.press('Export Build Package (PDF)...'))),
       el('p.explain', {}, 'The board, labels, plugs and test open in a new tab. For your phone, save the harness online and open Bench view there: your ticks follow you, and it opens there again without internet.')];
@@ -260,6 +261,12 @@ export function startParts(box, engine, act) {
     const lists = Object.fromEntries(await Promise.all(['connectors', 'wires', 'splices', 'freeEnds'].map(async (l) => [l, (await readEntry(bytes, `${l}.json`)) || []])));
     give(workbook(sheetsOf(lists, data, data.units)), `${act.name() || 'harness'}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   }
+  async function saveJson() {
+    const bytes = new Uint8Array(engine.app.tbhSnapshot().data || []);
+    if (!bytes.length) return say('The harness could not be copied out of the editor.', true);
+    const { toJson } = await import('./json.js');
+    give(await toJson(bytes, act.name() || 'Harness', new Map(data.cut.filter((c) => c.mm).map((c) => [c.id, c.mm]))), `${act.name() || 'harness'}.json`, 'application/json');
+  }
   const saveCsv = () => give(`\ufeff${data.csv}`, `${act.name() || 'harness'}-parts.csv`, 'text/csv');
   function give(content, name, type) {
     const link = el('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name.replace(/\.tbh(?=[.-])/, '') });
@@ -268,6 +275,14 @@ export function startParts(box, engine, act) {
   }
   addEventListener('tbhchange', () => setTimeout(draw));
   return {
+    excel() {
+      data = engine.parts() || data;
+      return saveExcel();
+    },
+    json() {
+      data = engine.parts() || data;
+      return saveJson();
+    },
     show(on) {
       if (box.hidden === !on) return;
       box.hidden = !on;
