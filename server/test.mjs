@@ -501,6 +501,8 @@ for (const table of ['versions', 'bench']) assert.equal(rows(table), 0, table);
 {
   const ASSETS = { fetch: async () => new Response('page') };
   const ask = (address, cookie, method = 'GET') => worker.fetch(new Request(address, { method, headers: cookie ? { cookie } : {} }), { ...env, ASSETS });
+  for (const from of ['https://www.project2.build', 'http://www.project2.build'])
+    assert.equal((await ask(`${from}/?a=1`)).headers.get('location'), 'https://project2.build/?a=1');
   const [was, is] = ['https://harness.project2.build', 'https://loomwerks.project2.build'];
   for (const path of ['/', '/edit?shared=1&name=a%20b', '/bench.html?designs=2', '/terms', '/auth/github', '/auth/github/callback?code=c&state=s'])
     assert.equal((await ask(was + path)).headers.get('location'), is + path);
