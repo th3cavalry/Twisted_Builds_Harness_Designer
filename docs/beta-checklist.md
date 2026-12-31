@@ -20,3 +20,4 @@ Checked on 2026-12-31, on the unpublished branch. The AI page reader is left out
 - [ ] Decide how the database is backed up, and restore a copy once to see that it works.
 - [ ] Say "beta" on the home page, with where to send problems.
 - [ ] Ask three to five people to build a small harness without help, and write down where they stop.
+- [ ] If a donation page is ever added: one small footer link, nothing extra for donors, and look again at "noncommercial" in the Terms and footers first.

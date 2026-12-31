@@ -1,5 +1,6 @@
 ## 2026-12-31
 
+- **Free, and staying free:** the home page and the Terms now say so. No paid plans, no paywall, no ads, and your data is never sold.
 - **Factory connectors:** a place for the plugs vehicles come with, by make, model and year, then engine, transmission and drive. Each shows which pin does
   what, the wire colors, and how it is known. Say whether it matches your car, send a correction to the person who shared it, or add it to your
   harness, where it counts as already in the vehicle. Share your own from a form or from the panel of any connector in the editor. Only typed facts go in, one connector at a time, and
