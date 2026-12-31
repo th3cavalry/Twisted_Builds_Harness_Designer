@@ -231,3 +231,17 @@ dialog.ask { width: min(460px, 94vw); border-radius: 14px; border-color: var(--e
 #parts .points { list-style: none; margin: 0; padding: 0; } #parts .points li { border-top: 1px solid var(--edge); } #parts .points li:last-child { border-bottom: 1px solid var(--edge); }
 #parts .points button { width: 100%; justify-content: flex-start; gap: 10px; text-align: left; background: none; font-weight: 400; min-height: 46px; padding: 8px 4px; border-radius: 0; } #parts .points button:hover { background: var(--field); }
 #parts .points span { flex: 1; } #parts .points .icon:first-child { color: var(--quiet); } #parts .points .error .icon:first-child { color: var(--bad); }
+/* What changed between two versions. */
+dialog.whatchanged { width: min(820px, 100vw); max-width: none; max-height: 92vh; padding: 0 20px 20px; border-radius: 14px; border-color: var(--edge); overflow: auto; }
+.whatchanged header { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 1; background: var(--sheet); padding: 14px 0 8px; } .whatchanged h2 { margin: 0; }
+.whatchanged .versions { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; padding-bottom: 6px; } .versions label { display: grid; gap: 3px; flex: 1 1 220px; min-width: 0; font-size: 14px; color: var(--quiet); } .versions select { width: 100%; margin: 0; } .versions button { margin: 0; }
+.changes h3 { display: flex; gap: 8px; align-items: baseline; margin: 20px 0 4px; font: 600 17px Barlow; } .changes h3 span { color: var(--quiet); font-weight: 400; font-size: 14px; }
+.changes ul { list-style: none; margin: 0; padding: 0; } .changes li { display: grid; grid-template-columns: 56px 1fr; gap: 14px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); break-inside: avoid; } .changes li.plain { grid-template-columns: 1fr; }
+.changes li button { display: block; width: 100%; min-height: 0; padding: 0; background: none; border: 0; text-align: left; font-weight: 400; } .changes li button:hover strong { text-decoration: underline; }
+.changes strong { overflow-wrap: anywhere; } .changes small { display: block; color: var(--quiet); font-size: 14.5px; line-height: 1.4; } .changes .soft { color: var(--quiet); font-weight: 400; font-size: 14.5px; white-space: pre; } .changes .hot small { color: var(--ink); } .changes .explain { margin-top: 18px; } .changes p.bad { color: var(--bad); }
+.versions div { display: flex; gap: 10px; }
+#printout { display: none; }
+@media print {
+  body.printing-changes { display: block; height: auto; overflow: visible; background: #fff; color: #000; } body.printing-changes > * { display: none !important; }
+  body.printing-changes > #printout { display: block !important; } #printout .shops, #printout .explain { display: none; } #printout .wirebar { print-color-adjust: exact; } #printout small, #printout .soft { color: #333; }
+}

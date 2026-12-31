@@ -1,5 +1,12 @@
 ## 2026-12-31
 
+- **What changed:** compare your harness with an earlier save or file. It lists the wires to add, take out, recut or move, the
+  branches with a new length, changed plugs and pins, and what to buy. It says so if you had already cut a wire. Tap a wire to see it on the
+  drawing, or copy or print the list. It is on the Build page, and under My projects > History.
+- **Bench view without internet:** open a harness once and it opens again with no signal. Your ticks stay on the device and
+  go to your account when you are back online. The Bench view's own page lists what is on the device, and signing out removes your
+  own online harnesses from it.
+- **Shop links:** part numbers on the Build page, in Properties and in the Bench view have links that search DigiKey, Mouser and Waytek.
 - **Fixed:** www.project2.build now goes to project2.build.
 - **Fixed:** the site did not open for people whose blocker stops Cloudflare's visitor counter, which Cloudflare had added to our pages by itself. The counter is
   gone, and only a missing file of our own can hold up a page.

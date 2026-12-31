@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The panel beside the drawing: what is selected, and its settings.
+import { shopLinks } from './suppliers.js';
 import { plan, showPlan } from './twist.js';
 import { deep, simpleSwitch } from './start.js';
 import { byPins, connectorChoices, functionChoices, nameAll } from './names.js';
@@ -203,7 +204,7 @@ export function startInspector(box, engine, act) {
         if (!(await engine.change({ op: 'pinCount', id: c.id, count: Number(pinCount.value) }))) draw(true);
       };
       return [head('connector', c.label || 'Unnamed connector', [c.factoryCode, c.partNumber, `${wired} of ${c.pins.length} pins wired`].filter(Boolean).join(', ')),
-        section(null, row('Name', input('label', { placeholder: 'DDE plug 1, ABS, Steering servo', options: () => connectorChoices(labels(), c.label) })), row('Factory code', input('factoryCode', { placeholder: 'X20008' }), c.factoryCode ? null : 'What the car maker\'s diagrams call it'), row('Housing', input('partNumber', { placeholder: 'Part number', options: () => engine.choices({ what: 'housings' }) }), c.partNumber && !c.inLibrary ? 'Not in the parts library, so parts are not checked' : null)),
+        section(null, row('Name', input('label', { placeholder: 'DDE plug 1, ABS, Steering servo', options: () => connectorChoices(labels(), c.label) })), row('Factory code', input('factoryCode', { placeholder: 'X20008' }), c.factoryCode ? null : 'What the car maker\'s diagrams call it'), row('Housing', input('partNumber', { placeholder: 'Part number', options: () => engine.choices({ what: 'housings' }) }), c.partNumber && !c.inLibrary ? 'Not in the parts library, so parts are not checked' : null), shopLinks(c.partNumber)),
         faceSection(c, { redraw: () => draw(true), edit: (item, face) => editFace(engine, item, face), pick: (pin) => {
           const p = c.pins.find((x) => x.id === pin.id);
           p.wires.length ? engine.change({ op: 'select', kind: 'wire', id: p.wires[0].id }) : act.editPins(c.id);

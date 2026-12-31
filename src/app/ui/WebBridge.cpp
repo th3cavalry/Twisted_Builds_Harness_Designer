@@ -37,6 +37,11 @@ std::string text(const QJsonDocument &json) { return json.toJson(QJsonDocument::
 // The page's own screens: see WebData.h.
 std::string selectionJson() { return text(QJsonDocument(selectionData(document(), selection()))); }
 std::string partsJson() { return text(QJsonDocument(partsData(document()))); }
+std::string partsOfJson(const emscripten::val &data)
+{
+    const std::vector<unsigned char> bytes = emscripten::convertJSArrayToNumberVector<unsigned char>(data);
+    return text(QJsonDocument(partsOfFile(document(), QByteArray(reinterpret_cast<const char *>(bytes.data()), qsizetype(bytes.size())))));
+}
 std::string schematicJson() { return text(QJsonDocument(schematicData(document(), selection()))); }
 std::string layoutJson() { return text(QJsonDocument(layoutData(document(), selection()))); }
 std::string choicesJson(const std::string &request) { return text(QJsonDocument(choices(document(), parsed(request)))); }
@@ -158,6 +163,7 @@ EMSCRIPTEN_BINDINGS(tbh_web)
     emscripten::function("tbhDismiss", &tbh::app::web::dismiss);
     emscripten::function("tbhSelection", &tbh::app::web::selectionJson);
     emscripten::function("tbhParts", &tbh::app::web::partsJson);
+    emscripten::function("tbhPartsOf", &tbh::app::web::partsOfJson);
     emscripten::function("tbhSchematic", &tbh::app::web::schematicJson);
     emscripten::function("tbhLayout", &tbh::app::web::layoutJson);
     emscripten::function("tbhChoices", &tbh::app::web::choicesJson);

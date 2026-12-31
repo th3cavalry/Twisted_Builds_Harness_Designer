@@ -109,3 +109,5 @@ dialog.report { box-sizing: border-box; width: min(520px, 94vw); max-height: 90v
 .face [role=button]:focus-visible .hole { stroke: var(--blue); stroke-width: .13; }
 .sides { display: flex; gap: 6px; } .sides [aria-pressed=true] { background: var(--ink); color: var(--sheet); }
 @media print { .sides { display: none; } .face { max-width: 90mm; print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+/* Links that search a shop for a part (suppliers.js). */
+.shops { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 14px; font-weight: 400; } .shops a { padding: 4px 0; }

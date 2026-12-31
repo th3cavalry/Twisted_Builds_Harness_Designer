@@ -5,6 +5,9 @@ import { take } from './handoff.js';
 import { showBoard } from './boardview.js';
 import { checkCircuit, circuitsOf } from './fuses.js';
 import { drawFace, faceOf, viewSide } from './faces.js';
+import { allKept, forget, keep, kept } from './kept.js';
+import { keepPage } from './offline.js';
+import { shopLinks } from './suppliers.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, text = '', className = '') => {
@@ -35,6 +38,8 @@ let unsent = {};
 let sending = false;
 
 const say = (message) => ($('status').textContent = message);
+// Fetches, but gives up on a signal too weak to be of use.
+const soon = (path, wait = 8000) => fetch(path, { signal: AbortSignal.timeout(wait) });
 const guard = (action) => (...args) => Promise.resolve().then(() => action(...args)).catch((e) => say(e.message));
 
 function storeLocally() {
@@ -87,7 +92,8 @@ function note(key, value) {
   if (!storeLocally() && !account) say('This browser does not keep notes. Export the pin list before you close the page.');
 }
 
-async function open(bytes, name, source, id = '') {
+// `copy`: when it was kept, if this is the copy on this device because there is no connection.
+async function open(bytes, name, source, id = '', copy = 0) {
   design = await readDesign(bytes).catch(() => {
     throw new Error('That file could not be read as a harness (.tbh).');
   });
@@ -96,7 +102,7 @@ async function open(bytes, name, source, id = '') {
   storageKey = `tbh-bench ${source}`;
   marks = fromStorage(storageKey);
   account = '';
-  const reply = id && (await fetch(`/api/bench/${id}`).catch(() => null));
+  const reply = id && !copy && (await soon(`/api/bench/${id}`).catch(() => null));
   if (reply?.ok) {
     account = `/api/bench/${id}`;
     const { notes } = await reply.json();
@@ -115,11 +121,20 @@ async function open(bytes, name, source, id = '') {
     account = `/api/bench/${id}`; // no connection right now
   }
   $('name').textContent = fileName;
+  if (!copy) keep({ key: source, kind: source.split(' ')[0], id, name, source: bytes }).then(ready);
+  else $('offline').textContent = `No connection. This is the copy from ${new Date(copy).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.`;
   say(!connectors.length ? 'This harness has no connectors.'
+    : account && copy ? 'Your notes stay on this device and are sent when you are online again.'
     : account ? 'Your notes are saved to your account.' : 'Your notes stay in this browser.');
   $('start').hidden = true;
   view('view');
   draw();
+}
+
+// Says so once the page and the harness are both on this device.
+let page = Promise.resolve(false);
+async function ready(harness) {
+  if (harness && (await page)) $('offline').textContent = 'Opens without internet on this device.';
 }
 
 const VIEWS = ['view', 'label-view', 'fuse-view', 'board-view', 'test-view'];
@@ -231,6 +246,8 @@ function draw() {
     box.dataset.id = c.id;
     box.append(make('summary', `${[c.label || 'Connector', c.factoryCode, c.partNumber].filter(Boolean).join(', ')} (${narrowed ? `${pins.length} of ` : ''}${c.pins.length} ${c.pins.length === 1 ? 'pin' : 'pins'})`));
     if (c.description) box.append(make('p', c.description));
+    const shops = shopLinks(c.partNumber);
+    if (shops) box.append(shops);
     // Big harnesses have thousands of pins; rows are made when their connector is opened.
     const fill = () => {
       if (box.querySelector('.pin')) return;
@@ -440,16 +457,54 @@ $('file').onchange = guard(async () => {
   if (file) await open(new Uint8Array(await file.arrayBuffer()), file.name, `file ${file.name}`);
 });
 
+// The harness from the site: { source }, or { status } when the site said no. Throws without a connection.
+async function fetchOne(kind, id, wait) {
+  const reply = await soon(`/api/${kind}/${encodeURIComponent(id)}`, wait);
+  if (reply.status >= 500) throw new Error('server');
+  if (!reply.ok) return { status: reply.status };
+  const module = kind === 'modules' ? await reply.json() : null;
+  if (module && !module.harness) return { source: module.data };
+  const file = module ? await soon(`/api/modules/${id}/file`, wait) : reply;
+  if (!file.ok) throw new Error('server');
+  return { source: new Uint8Array(await file.arrayBuffer()) };
+}
 async function load(kind, id, name) {
   say('Loading...');
-  const reply = await fetch(`/api/${kind}/${encodeURIComponent(id)}`);
-  if (!reply.ok) throw new Error(reply.status === 401 ? 'Sign in in the designer first, then reload this page.' : 'That design was not found.');
-  const module = kind === 'modules' ? await reply.json() : null;
-  const file = module?.harness ? await fetch(`/api/modules/${id}/file`) : reply;
-  const source = module && !module.harness ? module.data : new Uint8Array(await file.arrayBuffer());
-  await open(source, name, `${kind} ${id}`, id);
+  const key = `${kind} ${id}`;
+  const copy = await kept(key);
+  // With a copy at hand nobody waits long for a weak signal.
+  const { source, status } = await fetchOne(kind, id, copy ? 6000 : 60000).catch(() => ({}));
+  if (status) {
+    if (status === 404) await forget(key); // it was deleted
+    throw new Error(status === 401 ? 'Sign in in the designer first, then reload this page.' : 'That design was not found.');
+  }
+  if (source) return open(source, name, key, id);
+  if (!copy) throw new Error('No connection, and this harness was not opened on this device before.');
+  await openKept(copy);
+}
+const online = (h) => h.kind === 'designs' || h.kind === 'modules';
+const openKept = (h) => open(h.source, h.name, h.key, h.id, online(h) ? h.when : 0);
+
+async function drawKept() {
+  const list = await allKept();
+  $('kept-part').hidden = !list.length;
+  $('kept').replaceChildren(...list.map((h) => {
+    const item = make('li');
+    const pick = make('button', h.name.replace(/\.tbh$/i, ''));
+    pick.append(make('small', `${{ now: 'From the editor', file: 'From a file' }[h.kind] || 'Online copy'}, ${new Date(h.when).toLocaleDateString()}`));
+    pick.onclick = guard(() => (online(h) ? load(h.kind, h.id, h.name) : openKept(h)));
+    const drop = make('button', 'Remove', 'drop');
+    drop.setAttribute('aria-label', `Remove ${h.name} from this device`);
+    drop.onclick = guard(async () => {
+      await forget(h.key);
+      await drawKept();
+    });
+    item.append(pick, drop);
+    return item;
+  }));
 }
 
+page = keepPage().catch(() => false); // no storage, or the connection dropped: next time
 guard(async () => {
   const query = new URLSearchParams(location.search);
   if (query.get('now')) {
@@ -457,7 +512,7 @@ guard(async () => {
     const harness = await take(Number(query.get('now')));
     if (!harness) throw new Error('That harness is no longer here. Open it again from Build in the editor.');
     // Notes on a harness that is also saved online go to the account.
-    const mine = await fetch('/api/designs').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const mine = await soon('/api/designs').then((r) => (r.ok ? r.json() : null)).catch(() => null);
     await open(harness.bytes, harness.name, `now ${harness.name}`, mine?.designs.find((d) => d.name === harness.name)?.id || '');
     const part = { board: 'to-board', labels: 'to-labels', test: 'to-test', fuses: 'to-fuses' }[location.hash.slice(1)];
     if (part) $(part).click();
@@ -465,8 +520,10 @@ guard(async () => {
   }
   for (const kind of ['designs', 'modules'])
     if (query.get(kind)) return load(kind, query.get(kind), query.get('name') || 'Harness');
-  const reply = await fetch('/api/designs').catch(() => null);
-  if (!reply?.ok) return say('Sign in in the designer to see your online designs here.');
+  await drawKept();
+  const reply = await soon('/api/designs').catch(() => null);
+  if (!reply) return say('No connection. What you opened before on this device still opens.');
+  if (!reply.ok) return say('Sign in in the designer to see your online designs here.');
   const { designs } = await reply.json();
   $('mine-title').hidden = false;
   for (const d of designs) {

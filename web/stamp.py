@@ -2,6 +2,7 @@
 """stamp.py FOLDER VERSION: marks the published pages and scripts, for web/load.js, and compresses the app."""
 import gzip
 import hashlib
+import json
 import pathlib
 import re
 import shutil
@@ -51,6 +52,8 @@ shutil.rmtree(new, ignore_errors=True)
 new.mkdir()
 (new / "made").write_text(str(1 + max([int((d / "made").read_text()) for d in older if (d / "made").exists()], default=0)))
 for file in [*folder.glob("*.js"), *folder.glob("*.css")]:
+    if file.name == "bench-sw.js":  # looks after /bench, so it stays at the top, under one name
+        continue
     text = file.read_text()
     if file.suffix == ".css":
         text = text.replace("url(fonts/", "url(../../fonts/")
@@ -65,6 +68,19 @@ def moved(match):
     if match[2] not in here:
         sys.exit(f"a page asks for {match[2]}, which is not there")
     return f"{match[1]}v/{version}/{match[2]}"
+# What the Bench view needs to open without internet (web/offline.js): its scripts and styles, all they import, the fonts.
+bench, look = set(), [(folder / "bench.html").read_text()]
+while look:
+    text = look.pop()
+    for name in re.findall(r"""(?:src|href)="([\w-]+\.(?:js|css))"|(?:from |import\(|import )'\./([\w-]+\.js)'""", text):
+        name = name[0] or name[1]
+        if name in here and name not in bench:
+            bench.add(name)
+            look.append((new / name).read_text())
+fonts = {f for name in bench if name.endswith(".css") for f in re.findall(r"url\(\.\./\.\./(fonts/[^)]+)\)", (new / name).read_text())}
+if not {"bench.js", "tbh.js", "agree.js", "site.css"} <= bench or not fonts:
+    sys.exit(f"the list for the Bench view is not complete: {sorted(bench)}")
+(new / "bench-files.json").write_text(json.dumps([f"/v/{version}/{n}" for n in sorted(bench)] + [f"/{f}" for f in sorted(fonts)]))
 for page in folder.glob("*.html"):
     text = re.sub(r'(\b(?:src|href)=")([\w-]+\.(?:js|css))(?=")', moved, page.read_text())
     page.write_text(re.sub(r"((?:from |import\()'\./)([\w-]+\.js)(?=')", moved, text))

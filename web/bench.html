@@ -19,6 +19,8 @@
   input[type=search], input[type=file] { width: 100%; }
   ul { list-style: none; padding: 0; }
   li button { width: 100%; justify-content: flex-start; text-align: left; margin: 3px 0; padding: 8px; }
+  #offline { color: var(--quiet); } #offline:empty { display: none; }
+  #kept li { display: flex; gap: 6px; } #kept li button { flex: 1; } #kept li small { margin-left: auto; } #kept li .drop { flex: none; width: auto; }
   #tools { position: sticky; top: 0; background: var(--bench); padding: 8px 0; border-bottom: 1px solid var(--line); z-index: 1; }
   #tools div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
   details:not(.menu) summary { padding: 10px 0; font-weight: 600; cursor: pointer; }
@@ -66,10 +68,16 @@
 <header>
   <h1 id="name">Bench view</h1>
   <p id="status" role="status"></p>
+  <p id="offline" role="status"></p>
 </header>
 <section id="start">
   <p>A light page for the garage: pins, wire colors, a depinning checklist and wire labels.</p>
   <label>Open a harness file (.tbh), read on this device only <input id="file" type="file"></label>
+  <div id="kept-part" hidden>
+    <h2>On this device</h2>
+    <p>These open without internet. Bookmark this page to get back to them. Signing out removes your own online ones.</p>
+    <ul id="kept"></ul>
+  </div>
   <h2 id="mine-title" hidden>My online designs</h2>
   <ul id="mine"></ul>
 </section>

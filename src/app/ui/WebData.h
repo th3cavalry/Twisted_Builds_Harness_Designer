@@ -20,6 +20,9 @@ namespace tbh::app::web {
 QJsonObject selectionData(Document *document, const SelectionModel *selection);
 // The bill of materials and cut list.
 QJsonObject partsData(Document *document);
+// The same for a harness that is not the open one, worked out with the open one's parts library:
+// `file` is a .tbh file. {"error": text} when it cannot be read.
+QJsonObject partsOfFile(Document *open, const QByteArray &file);
 // Things to pick from: {"what": "housings" | "boots" | "wired" | "pinParts" | "sleeving", ...}.
 QJsonArray choices(Document *document, const QJsonObject &request);
 // Does one change as one undo step. Returns {} when done, {"error": text}, or {"ask": text}

@@ -151,3 +151,21 @@ and `src/app/print/PlugFace.*` draws them above the pinout tables. A face withou
 - web/workbook.js writes .xlsx files. The titles of its first sheet must stay ones that `guessColumns()` knows; web/test.mjs
   checks that every template comes back the same.
 - To add a module, read the maker's drawing or table by eye. Text taken from a PDF drawing often pairs pins wrongly.
+
+## Comparing versions
+
+web/changes.js works out what differs between two versions and web/changesview.js shows it. Cut lengths and amounts to buy come
+from the engine for both (`tbhPartsOf(bytes)`, `partsOfFile()` in WebData.cpp, which opens the file in a Document of its own
+with the open one's parts library), never from arithmetic of ours. Things are matched by id, then by a name that is unique.
+
+## The Bench view without internet
+
+- web/stamp.py writes `v/VERSION/bench-files.json`: every file that bench.html needs, found by following its imports.
+- web/offline.js keeps those in a cache of that version, the page itself last, then removes older ones. web/bench-sw.js, published
+  at the top as `/bench-sw.js` with scope `/bench`, asks the network first and falls back to the kept page. It touches no other page.
+  To turn it off, publish a `bench-sw.js` that calls `registration.unregister()`.
+- web/kept.js keeps the last 30 harnesses that were opened there. `forgetMine()` runs on signing out.
+
+## Shop links
+
+web/suppliers.js has the search addresses (checked by hand on 2026-12-31). They are plain links without referrer or affiliate code.

@@ -9,6 +9,7 @@
 #include "schematic/SchematicView.h"
 
 #include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QUndoStack>
 
@@ -710,6 +711,23 @@ private slots:
         QCOMPARE(model()->harness().bomExtras[0].quantity, 2.5);
         change({{u"op"_s, u"removeExtra"_s}, {u"id"_s, id}});
         QVERIFY(model()->harness().bomExtras.empty());
+    }
+
+    void partsOfAnotherFile()
+    {
+        QTemporaryDir folder;
+        const QString path = folder.filePath(u"earlier.tbh"_s);
+        QString error;
+        QVERIFY2(m_document->writeCopy(path, &error), qPrintable(error));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QByteArray earlier = file.readAll();
+        const int steps = m_document->undoStack()->count();
+        set(u"segment"_s, u"g1"_s, {}, {{u"lengthMm"_s, u"11"_s}});
+        QCOMPARE(web::partsOfFile(m_document, earlier)[u"cut"][0][u"length"].toString(), u"10 in"_s);
+        QCOMPARE(web::partsData(m_document)[u"cut"][0][u"length"].toString(), u"11 in"_s); // the open one is left alone
+        QCOMPARE(m_document->undoStack()->count(), steps + 1);
+        QVERIFY(!web::partsOfFile(m_document, "nothing")[u"error"].toString().isEmpty());
     }
 };
 

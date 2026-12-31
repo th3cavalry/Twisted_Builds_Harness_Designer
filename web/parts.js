@@ -2,6 +2,8 @@
 // The Build page: what is still open, everything to build from, what to buy, what to cut, and ticking wires off.
 import { el, icon, wireBar, paint, colorName, confirmBox, say } from './kit.js';
 import { hand } from './handoff.js';
+import { showChanges } from './changesview.js';
+import { shopLinks } from './suppliers.js';
 import { readEntry } from './tbh.js';
 import { sheetsOf, workbook } from './workbook.js';
 
@@ -87,8 +89,9 @@ export function startParts(box, engine, act) {
         card('Pins and plugs', 'Each plug as it looks, with a checklist', 'connector', () => openBench('pins')),
         card('Continuity test', 'Where to put the two probes, wire by wire', 'check', () => openBench('test'), none),
         card('Excel file', 'Wire list, pins, cut list and parts. Change the wire list and import it again', 'file', saveExcel, none),
+        card('What changed', 'Since an earlier save or file: wires to add, recut or take out, and what to buy', 'undo', () => showChanges(engine, { name: act.name() }).catch((e) => say(e.message, true)), none),
         card('Everything on paper', 'Layout, schematic, cut list and pinouts in one PDF', 'print', () => act.press('Export Build Package (PDF)...'))),
-      el('p.explain', {}, 'The board, labels, plugs and test open in a new tab. For your phone, save the harness online and open Bench view there: your ticks follow you.')];
+      el('p.explain', {}, 'The board, labels, plugs and test open in a new tab. For your phone, save the harness online and open Bench view there: your ticks follow you, and it opens there again without internet.')];
     },
     cut() {
       const cut = data.cut;
@@ -136,12 +139,12 @@ export function startParts(box, engine, act) {
     },
     parts() {
       const kinds = [...new Set(data.parts.map((p) => p.category))];
-      return kinds.length ? kinds.map((kind) => [el('h2', {}, kind), table(['Part number', 'Description', 'Quantity#', 'Used at'], data.parts.filter((p) => p.category === kind).map((p) => el('tr', {}, el('td', {}, p.part ? el('strong', {}, p.part) : missing('No part number')),
+      return kinds.length ? kinds.map((kind) => [el('h2', {}, kind), table(['Part number', 'Description', 'Quantity#', 'Used at'], data.parts.filter((p) => p.category === kind).map((p) => el('tr', {}, el('td', {}, p.part ? [el('strong', {}, p.part), shopLinks(p.part)] : missing('No part number')),
         el('td', {}, p.description), el('td.number', {}, p.quantity), el('td.used', { title: p.used.join(', ') }, p.used.slice(0, 6).join(', '), p.used.length > 6 ? ` and ${p.used.length - 6} more` : ''))))]) : [el('p.nothing', {}, 'No parts yet. Give connectors part numbers and they are counted here.')];
     },
     sleeving: () => [table(['Sleeving', 'Size', 'Pieces#', 'Length#', 'Buy, with waste#', ''], data.sleeving.map((s) => el('tr', {}, el('td', {}, el('strong', {}, s.family)), el('td', {}, s.ok ? s.size : missing('Not in the library')), el('td.number', {}, s.pieces), el('td.number', {}, s.length), el('td.number', {}, el('strong', {}, s.buy)), el('td.soft', {}, s.note))),
       'No sleeving yet. Select a branch in the layout and pick one.')],
-    cables: () => [table(['Cable', 'Part number', 'Pieces#', 'Length#', 'Buy, with waste#', 'Used at'], data.cables.map((c) => el('tr', {}, el('td', {}, c.kind), el('td', {}, c.part ? el('strong', {}, c.part) : missing('No part number')), el('td.number', {}, c.pieces),
+    cables: () => [table(['Cable', 'Part number', 'Pieces#', 'Length#', 'Buy, with waste#', 'Used at'], data.cables.map((c) => el('tr', {}, el('td', {}, c.kind), el('td', {}, c.part ? [el('strong', {}, c.part), shopLinks(c.part)] : missing('No part number')), el('td.number', {}, c.pieces),
       el('td.number', {}, c.length, c.unknown ? el('small.bad', {}, `${plural(c.unknown, 'piece')} not measured`) : null), el('td.number', {}, el('strong', {}, c.buy)), el('td', {}, c.used))), 'No bought cables.')],
     extras() {
       const field = (e, key, name, number) => {
@@ -157,7 +160,7 @@ export function startParts(box, engine, act) {
         return input;
       };
       return [el('p.lead', {}, 'Anything the drawing cannot count: tape, zip ties, solder, labels.'),
-        table(['Item', 'Part number', 'Quantity#', 'Unit', 'Notes', ''], data.extras.map((e) => el('tr.edit', {}, el('td', {}, field(e, 'description', 'Item')), el('td', {}, field(e, 'partNumber', 'Part number')), el('td.number', {}, field(e, 'quantity', 'Quantity', true)),
+        table(['Item', 'Part number', 'Quantity#', 'Unit', 'Notes', ''], data.extras.map((e) => el('tr.edit', {}, el('td', {}, field(e, 'description', 'Item')), el('td', {}, field(e, 'partNumber', 'Part number'), shopLinks(e.partNumber)), el('td.number', {}, field(e, 'quantity', 'Quantity', true)),
           el('td', {}, field(e, 'unit', 'Unit')), el('td', {}, field(e, 'notes', 'Notes')), el('td', {}, el('button.quiet', { type: 'button', 'aria-label': `Remove ${e.description}`, title: 'Remove', onclick: () => engine.change({ op: 'removeExtra', id: e.id }) }, icon('bin'))))), 'Nothing added yet.'),
         el('button', { type: 'button', onclick: async () => {
           await engine.change({ op: 'addExtra', description: 'New item' });

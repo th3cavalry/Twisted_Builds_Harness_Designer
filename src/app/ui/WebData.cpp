@@ -28,6 +28,7 @@
 #include <QJsonDocument>
 
 #include <QRegularExpression>
+#include <QTemporaryFile>
 #include <QUndoStack>
 
 #include <QSet>
@@ -1104,6 +1105,20 @@ QJsonObject partsData(Document *document)
             {u"cables"_s, cables}, {u"sleeving"_s, sleeving}, {u"parts"_s, parts}, {u"extras"_s, extras},
             {u"flagged"_s, b.flaggedCount()}, {u"partCount"_s, partCount}, {u"wireTotal"_s, length(wireMm)},
             {u"csv"_s, bom::bomToCsv(b, units)}, {u"units"_s, unitsSymbol(units)}};
+}
+
+QJsonObject partsOfFile(Document *open, const QByteArray &file)
+{
+    QTemporaryFile copy;
+    if (!copy.open() || copy.write(file) != file.size())
+        return {{u"error"_s, copy.errorString()}};
+    copy.close();
+    Document other;
+    other.model()->setUserLibrary(open->model()->userLibrary());
+    QString error;
+    if (!other.open(copy.fileName(), &error))
+        return {{u"error"_s, error}};
+    return partsData(&other);
 }
 
 QJsonArray choices(Document *document, const QJsonObject &request)

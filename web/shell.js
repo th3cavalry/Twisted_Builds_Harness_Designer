@@ -178,6 +178,11 @@ export async function startShell(app) {
       show();
     },
   });
+  addEventListener('showwire', ({ detail }) => {
+    partsOpen = false;
+    app.tbhShowWire(detail);
+    show();
+  });
   function setClassic(on) {
     classic = on;
     app.tbhPanel('propertiesDock', on);

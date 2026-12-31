@@ -506,3 +506,73 @@ for (const b of BUILT_IN) assert.ok(KINDS_OF_MODULE[b.kind] && b.data.connectors
 }
 for (const b of BUILT_IN) assert.equal(changed(b.data, structuredClone(b.data)), false, b.id);
 console.log('all page tests passed');
+
+// Shop links.
+{
+  const { searches } = await import('./suppliers.js');
+  assert.deepEqual(searches(' DT06-2S ').map((s) => s.url), ['https://www.digikey.com/en/products/result?keywords=DT06-2S', 'https://www.mouser.com/c/?q=DT06-2S', 'https://www.waytekwire.com/search?query=DT06-2S']);
+  assert.ok(searches('A&B #1').every((s) => s.url.endsWith('A%26B%20%231')), 'text cannot change the address');
+  for (const no of ['', null, 'TBD', 'plug']) assert.deepEqual(searches(no), []);
+}
+
+// What changed between two versions of a harness.
+{
+  const { changesBetween, changesAsText } = await import('./changes.js');
+  const pin = (id, label, circuitText = '') => ({ id, label, circuitText });
+  const wire = (id, a, b, baseColor, value = 18) => ({ id, name: `W ${id}`, baseColor, gauge: { value, system: 'awg' }, endA: { type: 'pin', connectorId: a[0], pinId: a[1] }, endB: { type: 'pin', connectorId: b[0], pinId: b[1] } });
+  const cut = (id, mm, more) => ({ id, mm, length: `${mm} mm`, type: 'TXL', cable: '', ...more });
+  const version = (cuts = {}) => ({
+    lists: { connectors: [{ id: 'a', label: 'ECU', partNumber: 'DT06-2S', pins: [pin('1', '1', 'Fuel pump'), pin('2', '2')] }, { id: 'b', label: 'Pump', partNumber: 'DT04-2P', pins: [pin('1', '1'), pin('2', '2')] }],
+      wires: [wire('x', ['a', '1'], ['b', '1'], 'RED'), wire('y', ['a', '2'], ['b', '2'], 'BLK')], splices: [], freeEnds: [] },
+    parts: { units: 'in', cut: [cut('x', 254, cuts.x), cut('y', 254, cuts.y)], wires: [{ base: 'RED', stripe: '', gauge: '18 AWG', type: 'TXL', mm: 279.4 }], parts: [{ category: 'Connectors', part: 'DT06-2S', description: 'Plug', quantity: 1 }], extras: [], sleeving: [], cables: [] },
+  });
+  const of = (result, title) => result.groups.find((g) => g.title === title)?.items || [];
+  assert.equal(changesBetween(version(), version()).count, 0);
+  // Drawn the other way round is the same wire.
+  const turned = version();
+  [turned.lists.wires[0].endA, turned.lists.wires[0].endB] = [turned.lists.wires[0].endB, turned.lists.wires[0].endA];
+  assert.equal(changesBetween(version(), turned).count, 0);
+  // A renamed plug is a rename, not a moved wire.
+  const renamed = version();
+  renamed.lists.connectors[1].label = 'Lift pump';
+  let r = changesBetween(version(), renamed);
+  assert.equal(r.count, 1);
+  assert.deepEqual(of(r, 'Plugs and pins')[0].lines, ['Name: Pump is now Lift pump']);
+  // 254 mm = 10 in, 304.8 mm = 12 in, 228.6 mm = 9 in; a hair of rounding is no change.
+  const longer = version({ x: { mm: 304.8, done: true, was: '10 in' }, y: { mm: 254.1 } });
+  r = changesBetween(version({ x: { done: true } }), longer);
+  assert.equal(r.count, 1);
+  assert.deepEqual(of(r, 'Wires with a new length')[0].lines, ['10 in is now 12 in: 2 in longer, so cut a new one', 'You already cut it, at 10 in.']);
+  assert.match(of(changesBetween(version(), version({ x: { mm: 228.6 } })), 'Wires with a new length')[0].lines[0], /1 in shorter, so trim it/);
+  // Everything else at once.
+  const other = version();
+  other.lists.wires[1].endB.pinId = '1';
+  other.lists.wires[0].baseColor = 'YEL';
+  other.lists.wires[0].gauge.value = 16;
+  other.lists.wires.push(wire('z', ['a', '1'], ['b', '2'], 'GRN'));
+  other.lists.connectors[0].partNumber = 'DTM06-2S';
+  other.lists.connectors[0].pins[0].circuitText = 'Lift pump';
+  other.parts.cut.push(cut('z', 508));
+  other.parts.parts = [{ category: 'Connectors', part: 'DTM06-2S', description: 'Plug', quantity: 1 }];
+  other.parts.wires[0].mm = 558.8; // 22 in, was 11 in
+  r = changesBetween(version(), other);
+  assert.deepEqual(of(r, 'Wires to add').map((i) => i.lines), [['ECU pin 1 to Pump pin 2, 18 AWG, TXL, 20 in']]);
+  assert.deepEqual(of(r, 'Wires that changed in other ways').map((i) => i.lines), [['Color: RED is now YEL', 'Size: 18 AWG is now 16 AWG'], ['Move an end: from Pump pin 2 to Pump pin 1']]);
+  assert.deepEqual(of(r, 'Plugs and pins')[0].lines, ['Part number: DT06-2S is now DTM06-2S', 'Pin 1: Fuel pump is now Lift pump']);
+  assert.deepEqual(of(r, 'What to buy').map((i) => [i.title, i.lines.at(-1)]), [['DT06-2S', '1 fewer: 1 before, 0 now'], ['DTM06-2S', '1 more: 0 before, 1 now'], ['RED, 18 AWG', '0.9 ft more, waste included: 0.9 ft before, 1.8 ft now, TXL']]);
+  r = changesBetween(other, version());
+  assert.equal(of(r, 'Wires to take out').length, 1);
+  assert.match(changesAsText('Pump', r), /^Pump\n\nWires to take out\n- W z, GRN: /);
+  // One branch grew, and is named.
+  const [short, grown] = [version(), version()];
+  for (const [v, lengthMm] of [[short, 50.8], [grown, 101.6]]) v.lists.layout = { nodes: [{ id: 'n1', refId: 'a' }, { id: 'n2' }], segments: [{ id: 's', nodeA: 'n1', nodeB: 'n2', lengthMm }] };
+  assert.deepEqual(of(changesBetween(short, grown), 'Branches with a new length').map((i) => [i.title, ...i.lines]), [['ECU to a branch point', '2 in is now 4 in']]);
+  // Drawn again from scratch: other ids, the same harness.
+  const again = JSON.parse(JSON.stringify(version()).replace(/"(connectorId|id)":"([abxy])"/g, '"$1":"new $2"'));
+  assert.equal(changesBetween(version(), again).count, 0);
+  // Two wires alike between the same pins are not mixed up when one goes.
+  const pairOf = version();
+  pairOf.lists.wires.push({ ...pairOf.lists.wires[0], id: 'x2' });
+  r = changesBetween(pairOf, version());
+  assert.equal(of(r, 'Wires to take out').length, 1);
+}

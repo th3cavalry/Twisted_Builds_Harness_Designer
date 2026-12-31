@@ -14,6 +14,8 @@ export function makeEngine(app) {
     schematic: () => read(() => app.tbhSchematic()),
     layout: () => read(() => app.tbhLayout()),
     parts: () => read(() => app.tbhParts()),
+    // The same for another .tbh file, or { error }.
+    partsOf: (bytes) => read(() => app.tbhPartsOf(bytes)),
     choices: (request) => read(() => app.tbhChoices(JSON.stringify(request))) || [],
     // True once done. Asks first where wires would be deleted.
     change: async (change) => !!(await engine.ask(change)),

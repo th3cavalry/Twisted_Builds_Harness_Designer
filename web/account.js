@@ -12,6 +12,9 @@ async function startAccount(app) {
   const { setupReader } = await import('./readpage.js');
   const { fromWireViz, isWholeHarness, toHarness } = await import('./wirelist.js');
   const { officeTables } = await import('./office.js');
+  const { makeEngine } = await import('./engine.js');
+  const { showChanges } = await import('./changesview.js');
+  const { forgetMine } = await import('./kept.js');
   const pinDialog = document.querySelector('#pinlist');
   const pinForm = document.querySelector('#pinlist-form');
   const found = document.querySelector('#found');
@@ -100,6 +103,11 @@ async function startAccount(app) {
       row(
         `Saved ${new Date(v.updated * 1000).toLocaleString()} (${Math.ceil(v.size / 1024)} KB)`,
         button('Open', () => download(`/api/designs/${design.id}/versions/${v.id}`, design.name)),
+        button('What changed since', async () => {
+          await ready();
+          dialog.close();
+          await showChanges(makeEngine(app), { name: design.name, from: v.id });
+        }),
       ),
     );
     show(`Earlier saves: ${design.name}`, false, rows, 'No earlier saves yet. The last 10 are kept.');
@@ -425,11 +433,13 @@ async function startAccount(app) {
         ...(admin ? [button(`Errors and notices${problems ? ` (${problems})` : ''}`, async () => window.open('errors.html', '_blank', 'noopener'))] : []),
         button('Sign out', async () => {
           await api('/api/logout', { method: 'POST' });
+          await forgetMine();
           await refresh();
         }),
         button('Delete account', async () => {
           if (!confirm('Delete your account, every project and module of yours, and your votes and comments? Forks that others made stay theirs. This cannot be undone.')) return;
           await api('/api/account', { method: 'DELETE' });
+          await forgetMine();
           await refresh();
         }),
       ]),
