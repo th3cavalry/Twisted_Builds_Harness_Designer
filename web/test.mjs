@@ -188,7 +188,7 @@ assert.deepEqual(sizes, {
   'link-g5-voodoo-pro': [34, 34, 26], 'link-g5-voodoo-neo-4': [34, 34, 4], 'link-g5-voodoo-neo-6': [34, 34, 4], 'fueltech-ft700': [34, 34, 26, 26, 14],
   'microsquirt-v3': [35], 'speeduino-v04': [40],
   'motec-pdm15': [34, 26, 1], 'motec-pdm30': [34, 26, 1], 'motec-c125': [34], 'motec-c1212': [34], 'aim-pdm08': [35, 1], 'aim-pdm32': [35, 35, 1],
-  'link-razor-pdm': [26], 'maxxecu-pdm20': [34, 26, 1], 'ecumaster-gdi-driver': [26, 26], 'emtron-sl8': [34, 34],
+  'link-razor-pdm': [26], 'maxxecu-pdm20': [34, 26, 1], 'ecumaster-gdi-driver': [26, 26], 'emtron-sl8': [34, 34], 'haltech-ic-7': [34],
 });
 for (const m of MODULES) {
   assert.ok(KINDS[m.kind] && m.source[1].startsWith('https://'), m.id);
@@ -204,7 +204,7 @@ for (const m of MODULES) {
     drawn++;
     assert.deepEqual(faceTrouble(face.rows, c.pins.map((p) => p.label)), { missing: [], unknown: [], twice: [] }, c.label);
   }
-  assert.equal(drawn, 60); // every Superseal 1.0 plug of the MoTeC, Link and FuelTech modules, the MicroSquirt's AMPSEAL, and 20 of the older ones
+  assert.equal(drawn, 61); // every Superseal 1.0 plug of the MoTeC, Link and FuelTech modules, the MicroSquirt's AMPSEAL, and 20 of the older ones
 }
 // On paper: from the wire side, one drawing for every plug of a part number, and only with a place for every pin.
 {
@@ -355,6 +355,7 @@ for (const m of MODULES) for (const c of m.connectors.filter((x) => x.face)) {
   assert.deepEqual([pin('maxxecu-pdm20', '1', '9').circuit, pin('maxxecu-pdm20', '1', '25').circuit, pin('maxxecu-pdm20', '1', '33').circuit, pin('maxxecu-pdm20', '2', '18').circuit, pin('maxxecu-pdm20', '2', '26').circuit], ['Out 19', 'Out 8', 'Out 18', 'CAN low', 'Out 17']);
   assert.deepEqual([pin('ecumaster-gdi-driver', 'A', 'A13').circuit, pin('ecumaster-gdi-driver', 'B', 'B24').circuit], ['Pump 1 high side', 'CAN high']);
   assert.deepEqual([pin('emtron-sl8', 'A', 'A34').circuit, pin('emtron-sl8', 'B', 'B19').circuit, pin('emtron-sl8', 'B', 'B27').circuit], ['Aux 9 and 10 supply', 'Analog volt 6', 'CAN 1 high']);
+  assert.deepEqual(['A5', 'A16', 'A17', 'A21', 'A25', 'A30', 'A33', 'A34'].map((l) => pin('haltech-ic-7', '34-pin', l).circuit), ['+5V sensor supply (200 mA)', '', 'AVI 9 (parking light, 12 V)', 'AVI 4 (fuel level)', 'AVI 8 (high beam, 12 V)', 'Sensor ground', 'DPI 1 (vehicle speed)', 'Tacho in']);
   assert.equal(pin('speeduino-v04', 'IDC40', '25').circuit, 'Crank / VR1 +');
 }
 // Connector faces.

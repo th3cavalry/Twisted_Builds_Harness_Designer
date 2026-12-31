@@ -884,6 +884,20 @@ const LIST = [
           + 'Ethernet receive -' },
     ],
   },
+  {
+    id: 'haltech-ic-7', kind: 'dash', maker: 'Haltech', name: 'iC-7 dash',
+    note: 'Functions as Haltech\'s own harness HT-060300 uses them. Its guide leaves pins 26 to 29, 31 and 32 empty: those outputs and inputs came with a later firmware, by Haltech\'s website, so check yours has it. The dash does not ground the engine.',
+    source: ['HT-060300 quick start guide, page 10', 'https://cdn.shopify.com/s/files/1/0018/4257/7517/files/HT-060300_QSG_ONLINE.pdf'],
+    plugs: [
+      { label: '34-pin', partNumber: '', description: 'Superseal 34-pin', names: 'A', superseal: true,
+        pins: 'CAN high|CAN low|+12V switched=R|Battery ground=B|+5V sensor supply (200 mA)|-|-|-|-|-|-|-|-|-|-|-|'
+          + 'AVI 9 (parking light, 12 V)|AVI 1 (oil pressure)|AVI 2 (fuel pressure)|AVI 3 (coolant temp)|'
+          + 'AVI 4 (fuel level)|AVI 5 (left turn, 12 V)|AVI 6 (right turn, 12 V)|AVI 7 (handbrake, to ground)|'
+          + 'AVI 8 (high beam, 12 V)|DPO 1 (later firmware)|DPO 2 (later firmware)|DPO 3 (later firmware)|'
+          + 'DPO 4 (later firmware)|Sensor ground|DPI 3 (later firmware)|DPI 2 (later firmware)|'
+          + 'DPI 1 (vehicle speed)|Tacho in' },
+    ],
+  },
 ];
 
 // The same places with the module's own pin names: A1, not 1.

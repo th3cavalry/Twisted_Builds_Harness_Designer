@@ -5,8 +5,8 @@
   chose. It needs a screen wider than a phone.
 - **More plugs show where their pins are:** Metri-Pack 150 and 280, Weather Pack, GT 150 4-way, AMPSEAL, Superseal 1.5 and Bosch Kompakt 1 (2 and
   4-way), each read off its maker's drawing. A plug you numbered 1, 2, 3 where the maker molded A, B, C is matched for you.
-- **Twenty-one more modules:** MoTeC M130 and M150, Link G4X FuryX, XtremeX and StormX, G5 Voodoo Pro, Neo 4 and Neo 6, FuelTech FT700, MicroSquirt V3, the
-  Speeduino v0.4 board, Emtron SL8, power boxes MoTeC PDM15 and PDM30, AiM PDM08 and PDM32, Link Razor PDM and MaxxECU PDM20, dashes MoTeC C125 and C1212, and
+- **Twenty-two more modules:** MoTeC M130 and M150, Link G4X FuryX, XtremeX and StormX, G5 Voodoo Pro, Neo 4 and Neo 6, FuelTech FT700, MicroSquirt V3, the
+  Speeduino v0.4 board, Emtron SL8, power boxes MoTeC PDM15 and PDM30, AiM PDM08 and PDM32, Link Razor PDM and MaxxECU PDM20, dashes MoTeC C125 and C1212 and Haltech iC-7, and
   the Ecumaster GDI Driver. Each is from its maker's own pinout.
 - **Links show what they are:** a link to Loomwerks or to a public module shows its name and a picture where you paste it.
 - **On your phone:** add Loomwerks or the Bench view to the home screen and it gets its own icon. A wrong link now brings you to a page that says so.
