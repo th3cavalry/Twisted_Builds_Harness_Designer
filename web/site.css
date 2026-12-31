@@ -24,7 +24,9 @@ button.main:hover, .button.main:hover { background: #174cb0; }
 [hidden] { display: none !important; }
 
 .brand { display: flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; font: 600 19px/1 'Barlow Semi Condensed', sans-serif; }
-.brand svg { fill: none; stroke-width: 3; stroke-linecap: round; }
+/* "by project2.build" and the slogan stay quiet beside the name. */
+.brand span { display: block; } .brand i { font-style: normal; font-weight: 500; font-size: 15px; color: var(--quiet); white-space: nowrap; } .brand small { display: block; margin-top: 4px; font: 400 13.5px/1.1 Barlow, system-ui, sans-serif; color: var(--quiet); white-space: nowrap; }
+.brand svg { flex: none; fill: none; stroke-width: 3; stroke-linecap: round; }
 .menu { position: relative; }
 .menu summary { list-style: none; cursor: pointer; padding: 11px 12px; border-radius: 4px; white-space: nowrap; }
 .menu summary::-webkit-details-marker { display: none; }
@@ -82,7 +84,7 @@ section.shelf { margin-top: 38px; }
 .module th { width: 3.2em; text-align: left; vertical-align: top; font-weight: 600; } .module th, .module td { padding: 3px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .empty { background: var(--sheet); border-radius: 6px; padding: 24px; margin: 0; color: var(--quiet); }
 .credit { margin-top: 56px; color: var(--quiet); font-size: 15px; max-width: 75ch; }
-@media (max-width: 640px) { .bar nav { display: none; } .bar > :last-child { margin-left: auto; } .hero .words { padding: 6px 20px 24px; } .hero .picture { height: 34vh; } #modules header { flex-wrap: wrap; } #modules h2 { flex-basis: 100%; } #modules input { width: auto; flex: 1; min-width: 0; } }
+@media (max-width: 640px) { .brand i { display: block; margin-top: 3px; } .brand small { display: none; } .bar nav { display: none; } .bar > :last-child { margin-left: auto; } .hero .words { padding: 6px 20px 24px; } .hero .picture { height: 34vh; } #modules header { flex-wrap: wrap; } #modules h2 { flex-basis: 100%; } #modules input { width: auto; flex: 1; min-width: 0; } }
 .credit.legal { margin-top: 12px; }
 .terms-link { margin-left: 16px; color: var(--blue); }
 .report-link { min-height: 0; padding: 2px 0; background: none; border: 0; color: var(--blue); font: inherit; text-decoration: underline; cursor: pointer; }

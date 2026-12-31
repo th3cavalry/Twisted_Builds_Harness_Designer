@@ -268,6 +268,10 @@ export function startParts(box, engine, act) {
   }
   addEventListener('tbhchange', () => setTimeout(draw));
   return {
+    excel() {
+      data = engine.parts() || data;
+      return saveExcel();
+    },
     show(on) {
       if (box.hidden === !on) return;
       box.hidden = !on;

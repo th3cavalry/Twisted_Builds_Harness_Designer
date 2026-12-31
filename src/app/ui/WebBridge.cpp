@@ -37,6 +37,7 @@ std::string text(const QJsonDocument &json) { return json.toJson(QJsonDocument::
 
 // The page's own screens: see WebData.h.
 std::string selectionJson() { return text(QJsonDocument(selectionData(document(), selection()))); }
+std::string tableJson() { return text(QJsonDocument(tableData(document()))); }
 std::string partsJson() { return text(QJsonDocument(partsData(document()))); }
 std::string partsOfJson(const emscripten::val &data)
 {
@@ -178,6 +179,7 @@ EMSCRIPTEN_BINDINGS(tbh_web)
     emscripten::function("tbhDismiss", &tbh::app::web::dismiss);
     emscripten::function("tbhSelection", &tbh::app::web::selectionJson);
     emscripten::function("tbhParts", &tbh::app::web::partsJson);
+    emscripten::function("tbhTable", &tbh::app::web::tableJson);
     emscripten::function("tbhPartsOf", &tbh::app::web::partsOfJson);
     emscripten::function("tbhSchematic", &tbh::app::web::schematicJson);
     emscripten::function("tbhLayout", &tbh::app::web::layoutJson);

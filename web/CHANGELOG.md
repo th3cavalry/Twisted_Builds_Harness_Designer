@@ -1,5 +1,9 @@
 ## 2026-12-31
 
+- **Spreadsheet view:** every project is also a spreadsheet, on the tab beside Layout. One row for each wire: type, paste from Excel, fill down, sort and search. New plugs, pins,
+  splices and grounds are made as you name them, and the drawing follows at once. On a wide screen, "Drawing beside it" shows both. Pins and Plugs have sheets of
+  their own, and one Undo takes back a whole paste.
+- **The header** says who Loomwerks is by.
 - **Free, and staying free:** the home page and the Terms now say so. No paid plans, no paywall, no ads, and your data is never sold.
 - **Factory connectors:** a place for the plugs vehicles come with, by make, model and year, then engine, transmission and drive. Each shows which pin does
   what, the wire colors, and how it is known. Say whether it matches your car, send a correction to the person who shared it, or add it to your
@@ -60,8 +64,6 @@
   reference: check every pin, wire and fuse against your vehicle.
 - **Sharing is for facts.** Pin numbers, colors and what a wire does are facts, wherever you looked them up. When you share,
   you confirm that it holds no copied pages, drawings or paragraphs, and the site asks about notes as long as a paragraph.
-- **Pictures are never kept.** The choice to let us keep a picture of a pin table to improve the reader is gone. A picture
-  sent to the built-in reader is erased once it is read.
 - **Factory code:** a connector can have the car maker's own code, such as X20008, beside the name you give it. It shows on
   the drawing, the Bench view and in Excel, and Find a connector looks for it.
 - **Say what each wire is for.** Pick a wire and type its function, or choose one: Injector 1, Ignition coil 1, TPS, IAC,
@@ -154,7 +156,7 @@
   Connector columns brings in a whole harness: several connectors, the wires between them, splices and grounds.
 - **Pins from a picture** (Import pin list > From a scan or picture): use your own AI by copy and paste, or
   connect it directly, then check the pins side by side with the picture. Likely mistakes are marked, parts can
-  be read again, and shifted columns fixed. A built-in reader is prepared but not open yet.
+  be read again, and shifted columns fixed.
 - **Full-size board** in the bench view: the layout at true size from its entered lengths, as pages to tape
   together or a 24, 36 or 42 inch roll. Drag branches to swing them; each sheet has a line to check the scale.
 - **Fuse check** in the bench view: enter a circuit's fuse and amps, and it warns where they do not fit the wire,

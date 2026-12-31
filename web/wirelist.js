@@ -59,8 +59,8 @@ function splitPlace(name, pin) {
   return both ? [both[1].trim(), both[2]] : [name, ''];
 }
 
-const isSplice = (name) => /^(s|sp|splice)[-_ ]?\d+\w?$/i.test(name) || /\bsplice\b/i.test(name);
-const isGround = (name) => /^(gnd|ground|masse|kl\.? ?31)\b|\bgnd\b|\bground\b/i.test(name);
+export const isSplice = (name) => /^(s|sp|splice)[-_ ]?\d+\w?$/i.test(name) || /\bsplice\b/i.test(name);
+export const isGround = (name) => /^(gnd|ground|masse|kl\.? ?31)\b|\bgnd\b|\bground\b/i.test(name);
 
 export class Harness {
   constructor() {

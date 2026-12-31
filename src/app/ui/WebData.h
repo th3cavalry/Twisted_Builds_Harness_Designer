@@ -18,6 +18,8 @@ namespace tbh::app::web {
 // The selected items (or, with nothing selected, the harness) with what the app works out
 // about them, and the problems found.
 QJsonObject selectionData(Document *document, const SelectionModel *selection);
+// The wires, plugs and pins as the page's spreadsheet shows them.
+QJsonObject tableData(Document *document);
 // The bill of materials and cut list.
 QJsonObject partsData(Document *document);
 // The same for a harness that is not the open one, worked out with the open one's parts library:

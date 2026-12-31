@@ -5,6 +5,7 @@ import { startInspector } from './inspector.js';
 import { startLayout, TOOLS as LAYOUT_TOOLS } from './layout.js';
 import { startParts } from './parts.js';
 import { startPins } from './pins.js';
+import { startSheet } from './sheet.js';
 import { startSchematic, TOOLS as SCHEMATIC_TOOLS } from './schematic.js';
 import { icon as mark, say, el } from './kit.js';
 import { simple } from './start.js';
@@ -142,6 +143,16 @@ export async function startShell(app) {
 
   const engine = makeEngine(app);
   let board = null; // our drawing that is showing, if any
+  // The spreadsheet instead of a drawing, or beside the one that is showing (web/sheet.js).
+  const kept = (key, value) => {
+    try {
+      return value === undefined ? localStorage.getItem(key) === 'yes' : localStorage.setItem(key, value ? 'yes' : 'no');
+    } catch {
+      return false; // no storage: it opens as usual
+    }
+  };
+  let sheetOpen = kept('tbh-sheet');
+  let beside = kept('tbh-sheet-beside');
   const theirs = new Set(); // the original's views that were asked for instead
   const redraw = { changed: () => ((last = ''), show()) };
   const boards = {
@@ -149,6 +160,21 @@ export async function startShell(app) {
     Layout: { view: startLayout($('layout'), engine, redraw), tools: LAYOUT_TOOLS },
   };
   const pins = startPins($('pins'), engine);
+  const canBeside = () => innerWidth > 1100;
+  const sheet = startSheet($('sheet'), engine, { name: () => app.tbhName(), excel: () => parts.excel(), beside(on) {
+    beside = on;
+    kept('tbh-sheet-beside', on);
+    place();
+  } });
+  function openSheet(on) {
+    sheetOpen = on;
+    kept('tbh-sheet', on);
+    if (on) partsOpen = false;
+  }
+  addEventListener('opensheet', () => {
+    openSheet(true);
+    show();
+  });
   let last = '';
   let lastSaid = 'Ready';
   let lastName;
@@ -208,6 +234,7 @@ export async function startShell(app) {
   $('our-look').onclick = () => setOriginal(false);
   addEventListener('showwire', ({ detail }) => {
     partsOpen = false;
+    openSheet(false);
     app.tbhShowWire(detail);
     show();
   });
@@ -217,17 +244,22 @@ export async function startShell(app) {
     place();
   }
   function place() {
-    $('inspector').hidden = classic || original || !panel || partsOpen;
+    const sheets = sheetOpen && !partsOpen && !classic && !original;
+    const both = sheets && beside && canBeside() && !!board;
+    document.body.classList.toggle('beside', both);
+    sheet.besides(both, canBeside());
+    $('inspector').hidden = classic || original || !panel || partsOpen || sheets;
     $('parts').hidden || partsOpen || parts.show(false);
     if (partsOpen) parts.show(true);
     $('classic-done').hidden = !classic || partsOpen;
-    $('properties').hidden = partsOpen || classic || original;
+    $('properties').hidden = partsOpen || classic || original || sheets;
     $('properties').setAttribute('aria-pressed', panel);
     $('properties').querySelector('span').textContent = panel ? 'Close' : 'Properties';
     $('properties').setAttribute('aria-label', panel ? 'Hide properties' : 'Show properties');
-    $('tools').hidden = partsOpen || original;
-    for (const { view } of Object.values(boards)) if (view !== board || partsOpen) view.show(false);
-    if (!partsOpen) board?.show(true);
+    $('tools').hidden = partsOpen || original || (sheets && !both);
+    for (const { view } of Object.values(boards)) if (view !== board || partsOpen || (sheets && !both)) view.show(false);
+    if (!partsOpen && (!sheets || both)) board?.show(true);
+    sheet.show(sheets);
   }
   $('more').onclick = () => $('more').setAttribute('aria-expanded', $('top').classList.toggle('all'));
   $('classic-done').onclick = () => setClassic(false);
@@ -237,6 +269,7 @@ export async function startShell(app) {
     place();
   };
   addEventListener('resize', () => {
+    if (sheetOpen) place();
     const now = innerWidth <= 760;
     if (now === narrow) return;
     narrow = now;
@@ -247,11 +280,12 @@ export async function startShell(app) {
   });
 
   function goTo(p) {
+    if (!document.body.classList.contains('beside')) openSheet(false);
     p.cable || p.pick ? engine.change({ op: 'select', ...(p.pick || { kind: 'cable', id: p.cable }) }) : app.tbhShowProblem(p.kind, p.id);
     show();
   }
   function drawProblems(list) {
-    $('problems').hidden = !list.length || partsOpen || original;
+    $('problems').hidden = !list.length || partsOpen || original || (sheetOpen && !document.body.classList.contains('beside'));
     $('problems').replaceChildren(mark('warn'), `${list.length} to check`);
     $('problems').onclick = () => ($('problem-list').hidden = !$('problem-list').hidden);
     if (!list.length) $('problem-list').hidden = true;
@@ -314,9 +348,12 @@ export async function startShell(app) {
     const name = app.tbhName();
     const tab = now.tabs[now.tab];
     board = theirs.has(tab) || classic || original ? null : boards[tab]?.view || null;
-    if (name !== lastName) for (const { view } of Object.values(boards)) view.reset();
+    if (name !== lastName) {
+      for (const { view } of Object.values(boards)) view.reset();
+      sheet.reset();
+    }
     lastName = name;
-    const text = JSON.stringify([!!board, board?.mode, now.tools, now.tabs, now.tab, name, window.tbhUnsaved, partsOpen]);
+    const text = JSON.stringify([!!board, board?.mode, now.tools, now.tabs, now.tab, name, window.tbhUnsaved, partsOpen, sheetOpen]);
     if (now.status !== lastSaid) {
       lastSaid = now.status;
       say(/^(Ready|\d+ .*selected.*|.*selected|Wire .*)?$/s.test(now.status) ? '' : now.status.replace('/tmp/web-files/', ''));
@@ -325,19 +362,23 @@ export async function startShell(app) {
     last = text;
     $('project-name').textContent = name || 'Untitled harness';
     $('project-state').textContent = window.tbhUnsaved ? 'Unsaved changes' : '';
-    $('tabs').replaceChildren(...now.tabs.map((title, i) => {
-      const b = make('button', i === bom ? 'Build' : title);
-      if (i === bom ? partsOpen : !partsOpen && i === now.tab) b.setAttribute('aria-current', 'page');
+    const pick = (title, on, run) => {
+      const b = make('button', title);
+      if (on) b.setAttribute('aria-current', 'page');
       b.onclick = () => {
-        partsOpen = i === bom;
-        if (!partsOpen) {
-          app.tbhTab(i);
-          typeInDrawing();
-        }
+        run();
         show();
       };
       return b;
+    };
+    const buttons = now.tabs.map((title, i) => i === bom ? pick('Build', partsOpen, () => (partsOpen = true)) : pick(title, !partsOpen && !sheetOpen && i === now.tab, () => {
+      partsOpen = false;
+      openSheet(false);
+      app.tbhTab(i);
+      typeInDrawing();
     }));
+    buttons.splice(bom > 0 ? bom : buttons.length, 0, pick('Spreadsheet', !partsOpen && sheetOpen, () => openSheet(true)));
+    $('tabs').replaceChildren(...buttons);
     place();
     if (!started) {
       started = true;
@@ -361,6 +402,7 @@ export async function startShell(app) {
     if ($('screen').contains(event.target) || event.defaultPrevented || document.querySelector('dialog[open]')) return;
     if (!(event.ctrlKey || event.metaKey) && !/^F\d+$/.test(event.key)) return;
     const key = event.key.toLowerCase();
+    if (/^[cvx]$/.test(key) && event.target.closest?.('#sheet, #pins')) return; // the tables have their own
     if (key === 's') document.querySelector('#account .main')?.click();
     else if ((key === 'z' || key === 'y') && !event.target.isBusy?.() && event.target.type !== 'search') engine.change({ op: key === 'y' || event.shiftKey ? 'redo' : 'undo' });
     else if (!/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) {

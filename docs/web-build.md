@@ -182,3 +182,6 @@ with the open one's parts library), never from arithmetic of ours. Things are ma
 ## Shop links
 
 web/suppliers.js has the search addresses (checked by hand on 2026-12-31). They are plain links without referrer or affiliate code.
+- The built-in page reader (server/ai.js, reader/) is closed and not mentioned anywhere people look. Before it opens, say in web/terms.html what happens to a picture
+  (sent to the site, read on the operator's machine, erased when read or after three days, pins kept a week, a count of pages for two days), and that it can have limits but no price.
+- The spreadsheet: web/sheet.js says what cells mean, web/grid.js is the grid. engine.table() is tableData() in WebData.cpp, and the op "table" changes many things as one undo step.

@@ -4,6 +4,7 @@ import { KINDS_OF_MODULE, BUILT_IN, bring, changed, compare, cutOut, inWords, jo
 import { checkedConnector, differences, isSafety, makeName } from './cars.js';
 import { KINDS, MODULES, findModules } from './modules.js';
 import { plan } from './twist.js';
+import { makeEnd, readColor, readEnd, readSize } from './sheet.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
@@ -684,4 +685,33 @@ console.log('all page tests passed');
   const { connector } = checkedConnector(c);
   assert.deepEqual(connector.fits[0], { make: 'Ford', model: 'F-150', from: 2010, to: 2010, engine: '', trans: '', drive: '', market: '' });
   assert.deepEqual(differences(connector, checkedConnector({ ...c, pins: [{ label: '1', circuit: 'Horn +', base: 'GRN' }, { label: '2', circuit: 'Ground' }] }).connector), ['Pin 1: "Horn +" becomes "Horn +, GRN".', 'New pin 2: Ground.']);
+}
+
+// The spreadsheet: what a name and a pin mean, and what has to be made for them.
+{
+  const data = () => ({ connectors: [{ id: 'a', label: 'ECU', pins: [{ id: 'a1', label: '1' }, { id: 'a2', label: '2' }] }], splices: [{ id: 's', label: 'S1' }], freeEnds: [{ id: 'g', label: 'Ground' }, { id: 'l', label: 'Battery +' }] });
+  const pinAt = (c, p) => ({ end: { type: 'pin', connectorId: c, pinId: p } });
+  assert.deepEqual(readEnd('ecu', '2', data()), pinAt('a', 'a2'));
+  assert.deepEqual(readEnd('ECU:1', '', data()), pinAt('a', 'a1'));
+  assert.deepEqual(readEnd('s1', '', data()), { end: { type: 'splice', spliceId: 's' } });
+  assert.deepEqual(readEnd('battery +', '', data()), { end: { type: 'free', freeEndId: 'l' } });
+  assert.equal(readEnd('Ground', '', data()).make, 'ground', 'each ground is its own eyelet');
+  assert.deepEqual(readEnd('Ground', '', data(), ['g']), { end: { type: 'free', freeEndId: 'g' } }, 'but the one it is on stays');
+  assert.equal(readEnd('S7', '', data()).make, 'splice');
+  assert.match(readEnd('ECU', '', data()).wait, /Which pin of ECU/);
+  assert.deepEqual(readEnd('Horn', '', data()).offer, ['splice', 'lead']);
+  assert.match(readEnd('S1', '3', data()).wait, /has no pins/);
+  // Two rows that name the same new plug make it once, with both pins.
+  const known = data();
+  const change = {};
+  const one = makeEnd(readEnd('Fan', '1', known), change, known);
+  const two = makeEnd(readEnd('fan', '2', known), change, known);
+  assert.equal(one.connectorId, two.connectorId);
+  assert.deepEqual([change.connectors.length, change.connectors[0].pins.map((p) => p.label), change.pins], [1, ['1', '2'], undefined]);
+  makeEnd(readEnd('ECU', '9', known), change, known);
+  assert.deepEqual([change.pins.length, change.pins[0].connector, change.pins[0].label], [1, 'a', '9']);
+  assert.ok(readEnd('ECU', '9', known).end);
+  assert.deepEqual(['Red', 'RD/WH', 'red with a white stripe', 'Dark green', ''].map((t) => [readColor(t).baseColor, readColor(t).stripeColor]), [['RED', ''], ['RED', 'WHT'], ['RED', 'WHT'], ['DK GRN', ''], ['', '']]);
+  assert.equal(readColor('Mauve').known, false);
+  assert.deepEqual([readSize('18', 'in'), readSize('0.5', 'in'), readSize('1 mm2', 'in'), readSize('4', 'mm'), readSize('', 'in')].map((g) => `${g.value} ${g.system}`), ['18 awg', '0.5 mm2', '1 mm2', '4 mm2', '0 mm2']);
 }

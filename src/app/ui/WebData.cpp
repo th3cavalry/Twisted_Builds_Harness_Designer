@@ -521,11 +521,10 @@ QJsonObject joinEnds(Document *document, SelectionModel *selection, const QJsonO
 // Says what wires are for, as one undo step: {"wires": [{"id", "name"}]}. Pins that carried the old name follow it along
 // the circuit, and the wires' own pins without a text get it. It does not fill in further along: a shared supply is not
 // "Injector 1" because one of its wires is.
-QJsonObject nameWires(Document *document, const QJsonObject &change)
+std::unique_ptr<QUndoCommand> nameWiresCommand(HarnessModel *model, const QJsonArray &wires)
 {
-    HarnessModel *model = document->model();
     Harness after = model->harness();
-    for (const QJsonValue &v : change[u"wires"].toArray()) {
+    for (const QJsonValue &v : wires) {
         const QString id = v[u"id"].toString();
         const QString name = v[u"name"].toString().trimmed();
         const auto wire = std::find_if(after.wires.begin(), after.wires.end(), [&id](const Wire &w) { return w.id == id; });
@@ -558,9 +557,7 @@ QJsonObject nameWires(Document *document, const QJsonObject &change)
         if (*model->find<Wire>(w.id) != w)
             new UpdateEntityCommand<Wire>(model, w, {}, macro.get());
     }
-    if (macro->childCount() > 0)
-        document->undoStack()->push(macro.release());
-    return {};
+    return macro->childCount() > 0 ? std::move(macro) : nullptr;
 }
 
 // Brings a placed block up to a newer version, as one undo step:
@@ -811,6 +808,126 @@ QJsonObject changeItems(Document *document, const QJsonObject &change, const QSt
     return {};
 }
 
+// A set of changes made in the page's spreadsheet (web/sheet.js), as one undo step. New things come with their ids:
+// {"connectors": [{"id", "label", "pins"}], "splices", "freeEnds": [as in the file], "pins": [{"connector", "id", "label"}],
+//  "wires": [{"id", "set": {as in the file, with "endA" and "endB"}, "lengths": {}}], "names": [{"id", "name"}], "remove": [wire ids],
+//  "tidy": true to arrange the schematic after it}
+// A wire with an unknown id is a new one.
+QJsonObject changeTable(Document *document, SelectionModel *selection, const QJsonObject &change)
+{
+    HarnessModel *model = document->model();
+    const Harness &h = model->harness();
+    io::ZipEntries entries = io::serializeHarness(h);
+    const auto list = [&entries](const QString &entry) { return QJsonDocument::fromJson(entries[entry]).array(); };
+    const auto store = [&entries](const QString &entry, const QJsonArray &items) { entries[entry] = QJsonDocument(items).toJson(QJsonDocument::Compact); };
+    QSet<QString> grown; // connectors that get a pin
+    for (const QString &kind : {u"connectors"_s, u"splices"_s, u"freeEnds"_s}) {
+        QJsonArray items = list(kind + u".json"_s);
+        for (const QJsonValue &v : change[kind].toArray())
+            items.append(v);
+        if (kind == "connectors"_L1) {
+            for (const QJsonValue &v : change[u"pins"].toArray()) {
+                for (qsizetype i = 0; i < items.size(); ++i) {
+                    QJsonObject c = items[i].toObject();
+                    if (c[u"id"] != v[u"connector"])
+                        continue;
+                    QJsonArray pins = c[u"pins"].toArray();
+                    pins.append(QJsonObject{{u"id"_s, v[u"id"]}, {u"label"_s, v[u"label"]}});
+                    c[u"pins"] = pins;
+                    items[i] = c;
+                    grown.insert(c[u"id"].toString());
+                }
+            }
+        }
+        store(kind + u".json"_s, items);
+    }
+    QJsonArray wires = list(u"wires.json"_s);
+    QString error;
+    for (const QJsonValue &v : change[u"wires"].toArray()) {
+        qsizetype at = 0;
+        while (at < wires.size() && wires[at].toObject()[u"id"] != v[u"id"])
+            ++at;
+        const QJsonObject blank{{u"id"_s, v[u"id"]}, {u"gauge"_s, QJsonObject{{u"value"_s, 0}, {u"system"_s, u"mm2"_s}}}};
+        const QJsonObject updated = patched(at < wires.size() ? wires[at].toObject() : blank, v.toObject(), h.info.units, &error);
+        if (!error.isEmpty())
+            return failed(error);
+        if (at < wires.size())
+            wires[at] = updated;
+        else
+            wires.append(updated);
+    }
+    store(u"wires.json"_s, wires);
+    std::optional<Harness> after = io::deserializeHarness(entries, &error);
+    if (!after)
+        return failed(error);
+
+    const QString text = Tr::tr("Edit spreadsheet");
+    // New things go below what is drawn, four to a row.
+    qreal top = 0;
+    for (const auto &[id, placement] : h.schematic.placements) {
+        // As it will be: a plug that gets pins is taller.
+        const auto it = std::find_if(after->connectors.begin(), after->connectors.end(), [&id](const Connector &x) { return x.id == id; });
+        const Connector *c = it == after->connectors.end() ? nullptr : &*it;
+        if (placement.sheetId.isEmpty() && (c || model->find<Splice>(id) || model->find<FreeEnd>(id)))
+            top = std::max(top, placement.position.y() + 140 + (c ? 24 * qreal(c->pins.size()) : 0));
+    }
+    int column = 0;
+    qreal tallest = 0;
+    const auto place = [&](qreal height) {
+        if (column == 4) {
+            column = 0;
+            top += tallest + 80;
+            tallest = 0;
+        }
+        tallest = std::max(tallest, height);
+        SchematicPlacement placement;
+        placement.position = QPointF(480 * column++, top);
+        return placement;
+    };
+    UndoBatch batch(document->undoStack(), text);
+    for (const Connector &c : after->connectors) {
+        if (!model->find<Connector>(c.id))
+            batch.push(std::make_unique<AddEntityCommand<Connector>>(model, c, Placements{{c.id, place(60 + 24 * qreal(c.pins.size()))}}, text));
+        else if (grown.contains(c.id))
+            batch.push(std::make_unique<UpdateEntityCommand<Connector>>(model, c, text));
+    }
+    for (const Splice &s : after->splices) {
+        if (!model->find<Splice>(s.id))
+            batch.push(std::make_unique<AddEntityCommand<Splice>>(model, s, Placements{{s.id, place(60)}}, text));
+    }
+    for (const FreeEnd &f : after->freeEnds) {
+        if (!model->find<FreeEnd>(f.id))
+            batch.push(std::make_unique<AddEntityCommand<FreeEnd>>(model, f, Placements{{f.id, place(60)}}, text));
+    }
+    std::vector<Wire> updated;
+    for (const Wire &w : after->wires) {
+        const Wire *there = model->find<Wire>(w.id);
+        if (there && *there != w)
+            updated.push_back(w);
+    }
+    if (!updated.empty())
+        batch.push(updateWires(model, updated, text));
+    QJsonArray names = change[u"names"].toArray();
+    for (const Wire &w : after->wires) {
+        if (model->find<Wire>(w.id))
+            continue;
+        batch.push(addWire(model, w, {}, text));
+        if (!w.name.isEmpty())
+            names.append(QJsonObject{{u"id"_s, w.id}, {u"name"_s, w.name}}); // so that its pins say it too
+    }
+    batch.push(nameWiresCommand(model, names));
+    QSet<QString> gone;
+    for (const QJsonValue &v : change[u"remove"].toArray()) {
+        if (model->find<Wire>(v.toString()))
+            gone.insert(v.toString());
+    }
+    if (!gone.isEmpty())
+        batch.push(removeItems(model, {}, {}, {}, gone));
+    if (change[u"tidy"].toBool() && batch.pushedAny())
+        schematicEdit(document, selection, {{u"op"_s, u"schematic.tidy"_s}});
+    return {};
+}
+
 QJsonObject changeHarness(Document *document, const QJsonObject &change)
 {
     HarnessModel *model = document->model();
@@ -1041,6 +1158,48 @@ QJsonObject selectionData(Document *document, const SelectionModel *selection)
     return o;
 }
 
+// Everything the page's spreadsheet shows.
+QJsonObject tableData(Document *document)
+{
+    const Harness &h = document->model()->harness();
+    const calc::LayoutGraph graph(h);
+    const auto end = [](const WireEnd &e) {
+        if (const auto *pin = std::get_if<PinRef>(&e))
+            return QJsonArray{pin->connectorId, pin->pinId};
+        if (const auto *splice = std::get_if<SpliceRef>(&e))
+            return QJsonArray{splice->spliceId};
+        return QJsonArray{std::get<FreeEndRef>(e).freeEndId};
+    };
+    QHash<QString, QString> cables;
+    for (const Cable &c : h.cables) {
+        for (const QString &id : c.wireIds)
+            cables[id] = cables.contains(id) ? cables[id] + u", "_s + c.label : c.label;
+    }
+    QJsonArray wires;
+    for (const Wire &w : h.wires) {
+        const calc::WireLength length = calc::wireLength(h, graph, w);
+        wires.append(QJsonObject{{u"id"_s, w.id}, {u"circuit"_s, w.circuitId}, {u"name"_s, w.name}, {u"a"_s, end(w.endA)}, {u"b"_s, end(w.endB)},
+                                 {u"base"_s, w.baseColor}, {u"stripe"_s, w.stripeColor}, {u"size"_s, sizeText(w.gauge)},
+                                 {u"length"_s, length.isKnown() ? formatLength(length.cutMm, h.info.units) : QString()}, {u"byHand"_s, w.lengthOverrideMm.has_value()},
+                                 {u"cable"_s, cables.value(w.id)}, {u"factory"_s, w.factory}, {u"supplied"_s, w.premade.isSet()}});
+    }
+    QJsonArray connectors;
+    for (const Connector &c : h.connectors) {
+        QJsonArray pins;
+        for (const Pin &p : c.pins)
+            pins.append(QJsonObject{{u"id"_s, p.id}, {u"label"_s, p.label}, {u"circuitText"_s, p.circuitText}, {u"terminalPartNumber"_s, p.terminalPartNumber},
+                                    {u"sealPartNumber"_s, p.sealPartNumber}, {u"plugPartNumber"_s, p.plugPartNumber}, {u"notes"_s, p.notes}});
+        connectors.append(QJsonObject{{u"id"_s, c.id}, {u"label"_s, c.label}, {u"factoryCode"_s, c.extra[u"factoryCode"].toString()}, {u"partNumber"_s, c.partNumber},
+                                      {u"manufacturer"_s, c.manufacturer}, {u"description"_s, c.description}, {u"notes"_s, c.notes}, {u"pins"_s, pins}});
+    }
+    QJsonArray splices, freeEnds;
+    for (const Splice &s : h.splices)
+        splices.append(QJsonObject{{u"id"_s, s.id}, {u"label"_s, s.label}});
+    for (const FreeEnd &f : h.freeEnds)
+        freeEnds.append(QJsonObject{{u"id"_s, f.id}, {u"label"_s, f.label}});
+    return {{u"units"_s, unitsSymbol(h.info.units)}, {u"wires"_s, wires}, {u"connectors"_s, connectors}, {u"splices"_s, splices}, {u"freeEnds"_s, freeEnds}};
+}
+
 QJsonObject partsData(Document *document)
 {
     const HarnessModel *model = document->model();
@@ -1253,7 +1412,10 @@ QJsonObject edit(Document *document, SelectionModel *selection, const QJsonObjec
         if (kind == "extra"_L1)
             return changeItems<BomExtra>(document, change, Tr::tr("Edit BOM item"));
     } else if (op == "nameWires"_L1) {
-        return nameWires(document, change);
+        if (auto command = nameWiresCommand(model, change[u"wires"].toArray()))
+            document->undoStack()->push(command.release());
+    } else if (op == "table"_L1) {
+        return changeTable(document, selection, change);
     } else if (op == "pins"_L1) {
         return changePins(document, change);
     } else if (op == "pinCount"_L1) {

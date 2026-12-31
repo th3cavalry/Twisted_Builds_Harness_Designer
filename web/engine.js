@@ -14,7 +14,9 @@ export function makeEngine(app) {
     schematic: () => read(() => app.tbhSchematic()),
     layout: () => read(() => app.tbhLayout()),
     parts: () => read(() => app.tbhParts()),
-    // The same for another .tbh file, or { error }.
+    // The wires, plugs and pins, for the spreadsheet.
+    table: () => read(() => app.tbhTable()),
+    // The bill of materials of another .tbh file, or { error }.
     partsOf: (bytes) => read(() => app.tbhPartsOf(bytes)),
     choices: (request) => read(() => app.tbhChoices(JSON.stringify(request))) || [],
     // True once done. Asks first where wires would be deleted.

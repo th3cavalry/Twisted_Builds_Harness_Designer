@@ -53,7 +53,7 @@
 </head>
 <body class="editor">
 <header id="top">
-  <a class="brand" href="./" aria-label="Home"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 4.5c6 0 6 5.5 11.5 6.5" stroke="#d62728"/><path d="M2 12h11.5" stroke="#f2b61b"/><path d="M2 19.5c6 0 6-5.5 11.5-6.5" stroke="#1f5fd6"/><path d="M14.5 12h7" stroke="currentColor" style="stroke-width:8;stroke-linecap:butt"/></svg></a>
+  <a class="brand" href="./" aria-label="Loomwerks by project2.build, home" title="Loomwerks by project2.build"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 4.5c6 0 6 5.5 11.5 6.5" stroke="#d62728"/><path d="M2 12h11.5" stroke="#f2b61b"/><path d="M2 19.5c6 0 6-5.5 11.5-6.5" stroke="#1f5fd6"/><path d="M14.5 12h7" stroke="currentColor" style="stroke-width:8;stroke-linecap:butt"/></svg></a>
   <div id="project"><strong id="project-name">Untitled harness</strong><span id="project-state"></span></div>
   <nav id="menus" aria-label="Menus"></nav>
   <nav id="tabs" aria-label="Views"></nav>
@@ -76,6 +76,7 @@
     <section id="problem-list" aria-label="Things to check" hidden></section>
     <button id="classic-done" hidden>Back to the main panel</button>
     <section id="pins" aria-label="Pin table" hidden></section>
+    <section id="sheet" aria-label="Spreadsheet" hidden></section>
   </div>
   <aside id="inspector" aria-label="Properties" hidden></aside>
   <section id="parts" aria-label="Build" hidden></section>
@@ -146,7 +147,7 @@
           <p>Tip: use Select an area to pick just the table. Close-ups are read better.</p>
           <label>Anything tricky about it? <select id="first-hint"></select></label>
           <fieldset><legend>Which AI?</legend>
-            <label id="site-option"><input type="radio" name="which-ai" value="site"> Built-in</label>
+            <label id="site-option" hidden><input type="radio" name="which-ai" value="site"> Built-in</label>
             <label><input type="radio" name="which-ai" value="chat"> My own, by copy and paste</label>
             <label><input type="radio" name="which-ai" value="direct"> My own, connected (advanced)</label>
           </fieldset>

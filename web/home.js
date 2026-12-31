@@ -39,7 +39,7 @@ function projectCard(d) {
   const open = make('a', '', { className: 'open', href: `edit.html?${query}` });
   open.append(pictureOf(`/api/designs/${d.id}`), make('strong', d.name), make('small', `Saved ${new Date(d.updated * 1000).toLocaleDateString()}`));
   const more = make('div', '', 'more');
-  more.append(link('Bench view', `bench.html?${query}`));
+  more.append(link('Spreadsheet', `edit.html?${query}&view=sheet`), link('Bench view', `bench.html?${query}`));
   item.append(open, more);
   return item;
 }

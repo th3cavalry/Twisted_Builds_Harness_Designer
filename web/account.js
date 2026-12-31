@@ -514,5 +514,6 @@ async function startAccount(app) {
   if (query.get('designs')) await download(`/api/designs/${query.get('designs')}`, query.get('name') || 'Harness').catch((e) => alert(e.message));
   if (query.get('connector')) report(async () => addFactory(await (await api(`/api/factory/${encodeURIComponent(query.get('connector'))}`)).json()))();
   if (query.get('module')) report(() => modules.start(query.get('module')))();
+  if (query.get('view') === 'sheet') dispatchEvent(new Event('opensheet'));
   if (query.has('import')) importPins();
 }

@@ -363,6 +363,51 @@ private slots:
         QVERIFY(!model()->harness().connectors[0].extra.contains(u"block"));
     }
 
+    void editsAsASpreadsheet()
+    {
+        model()->reset(small());
+        QJsonObject t = web::tableData(m_document);
+        QCOMPARE(t[u"wires"].toArray().size(), 1);
+        QCOMPARE(t[u"wires"][0][u"a"].toArray(), (QJsonArray{u"a"_s, u"a1"_s}));
+        QCOMPARE(t[u"wires"][0][u"size"].toString(), u"18 AWG"_s);
+        QCOMPARE(t[u"wires"][0][u"length"].toString(), u"10 in"_s);
+        QCOMPARE(t[u"connectors"][0][u"pins"].toArray().size(), 3);
+        const auto pinEnd = [](const QString &c, const QString &p) { return QJsonObject{{u"type"_s, u"pin"_s}, {u"connectorId"_s, c}, {u"pinId"_s, p}}; };
+        // A new plug, a pin more on B, two new wires, w1 moved and renamed: one step.
+        const int before = m_document->undoStack()->count();
+        const QJsonObject done = change({
+            {u"op"_s, u"table"_s},
+            {u"connectors"_s, QJsonArray{QJsonObject{{u"id"_s, u"n"_s}, {u"label"_s, u"Fan"_s}, {u"pins"_s, QJsonArray{QJsonObject{{u"id"_s, u"n-1"_s}, {u"label"_s, u"1"_s}}}}}}},
+            {u"freeEnds"_s, QJsonArray{QJsonObject{{u"id"_s, u"f"_s}, {u"kind"_s, u"eyelet"_s}, {u"label"_s, u"Ground"_s}}}},
+            {u"pins"_s, QJsonArray{QJsonObject{{u"connector"_s, u"b"_s}, {u"id"_s, u"b9"_s}, {u"label"_s, u"9"_s}}}},
+            {u"wires"_s, QJsonArray{QJsonObject{{u"id"_s, u"w1"_s}, {u"set"_s, QJsonObject{{u"endB"_s, pinEnd(u"b"_s, u"b9"_s)}}}},
+                                    QJsonObject{{u"id"_s, u"w2"_s}, {u"set"_s, QJsonObject{{u"name"_s, u"Fan +"_s}, {u"endA"_s, pinEnd(u"a"_s, u"a2"_s)}, {u"endB"_s, pinEnd(u"n"_s, u"n-1"_s)}}}, {u"lengths"_s, QJsonObject{{u"lengthOverrideMm"_s, u"4"_s}}}},
+                                    QJsonObject{{u"id"_s, u"w3"_s}, {u"set"_s, QJsonObject{{u"endA"_s, pinEnd(u"a"_s, u"a3"_s)}, {u"endB"_s, QJsonObject{{u"type"_s, u"free"_s}, {u"freeEndId"_s, u"f"_s}}}}}}}},
+            {u"names"_s, QJsonArray{QJsonObject{{u"id"_s, u"w1"_s}, {u"name"_s, u"Key"_s}}}}});
+        QCOMPARE(done, QJsonObject());
+        QCOMPARE(m_document->undoStack()->count(), before + 1);
+        const Harness &h = model()->harness();
+        QCOMPARE(h.connectors.size(), size_t(3));
+        QCOMPARE(h.connectors[1].pins.back().label, u"9"_s);
+        QCOMPARE(h.wires.size(), size_t(3));
+        QCOMPARE(h.wires[0].name, u"Key"_s);
+        QVERIFY(h.wires[0].endB == WireEnd(PinRef{u"b"_s, u"b9"_s}));
+        QCOMPARE(h.wires[0].extra[u"later"].toInt(), 1);
+        QCOMPARE(h.wires[1].lengthOverrideMm.value_or(0), 101.6); // 4 in
+        QVERIFY(!h.wires[1].circuitId.isEmpty());
+        QCOMPARE(h.connectors[0].pins[1].circuitText, u"Fan +"_s);
+        QVERIFY(h.schematic.placements.contains(u"n"_s));
+        // Nothing half done when something is wrong.
+        QVERIFY(change({{u"op"_s, u"table"_s}, {u"wires"_s, QJsonArray{QJsonObject{{u"id"_s, u"w9"_s}, {u"set"_s, QJsonObject{{u"endA"_s, pinEnd(u"a"_s, u"zz"_s)}, {u"endB"_s, pinEnd(u"n"_s, u"n-1"_s)}}}}}}}).contains(u"error"));
+        QCOMPARE(m_document->undoStack()->count(), before + 1);
+        change({{u"op"_s, u"table"_s}, {u"remove"_s, QJsonArray{u"w2"_s, u"w3"_s}}});
+        QCOMPARE(model()->harness().wires.size(), size_t(1));
+        change({{u"op"_s, u"undo"_s}});
+        change({{u"op"_s, u"undo"_s}});
+        QCOMPARE(model()->harness().connectors.size(), size_t(2));
+        QCOMPARE(model()->harness().wires[0].name, u"IGN"_s);
+    }
+
     void warnsOfLaterFirmware()
     {
         const auto warnings = [this] {
