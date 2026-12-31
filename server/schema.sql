@@ -21,21 +21,7 @@ CREATE TABLE IF NOT EXISTS designs (
   updated INTEGER NOT NULL,
   UNIQUE (user_id, name)
 );
--- A design is private unless it has a row here.
-CREATE TABLE IF NOT EXISTS shares (
-  design_id TEXT PRIMARY KEY,
-  vehicle TEXT NOT NULL,
-  engine TEXT NOT NULL,
-  description TEXT NOT NULL,
-  status TEXT NOT NULL,
-  published INTEGER NOT NULL
-);
--- Who a copied design came from. Kept when the original is deleted.
-CREATE TABLE IF NOT EXISTS credits (
-  design_id TEXT PRIMARY KEY,
-  author TEXT NOT NULL,
-  source_name TEXT NOT NULL
-);
+-- design_id: the module it is about.
 CREATE TABLE IF NOT EXISTS reports (
   design_id TEXT NOT NULL,
   user_id TEXT NOT NULL,
@@ -43,31 +29,7 @@ CREATE TABLE IF NOT EXISTS reports (
   created INTEGER NOT NULL,
   UNIQUE (design_id, user_id)
 );
--- Factory harness templates. Each row is a frozen copy, so later saves by the author change
--- nothing until a new submission is approved. state: pending, approved or declined.
-CREATE TABLE IF NOT EXISTS factory (
-  id TEXT PRIMARY KEY,
-  design_id TEXT NOT NULL,
-  user_id TEXT NOT NULL,
-  name TEXT NOT NULL,
-  make TEXT NOT NULL,
-  model TEXT NOT NULL,
-  chassis TEXT NOT NULL,
-  engine TEXT NOT NULL,
-  years TEXT NOT NULL,
-  description TEXT NOT NULL,
-  status TEXT NOT NULL,
-  based_on TEXT,
-  based_on_author TEXT,
-  data BLOB NOT NULL,
-  size INTEGER NOT NULL,
-  updated INTEGER NOT NULL,
-  revision INTEGER NOT NULL DEFAULT 1,
-  state TEXT NOT NULL,
-  note TEXT NOT NULL DEFAULT ''
-);
-CREATE INDEX IF NOT EXISTS factory_design ON factory (design_id);
--- item_id is a shared design's designs.id or a template's factory.id.
+-- item_id: the module it is about.
 CREATE TABLE IF NOT EXISTS votes (
   item_id TEXT NOT NULL,
   user_id TEXT NOT NULL,
@@ -83,19 +45,6 @@ CREATE TABLE IF NOT EXISTS comments (
   created INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS comments_item ON comments (item_id);
--- The connectors of each factory template, for searching. Written when it is submitted.
-CREATE TABLE IF NOT EXISTS factory_connectors (
-  factory_id TEXT NOT NULL,
-  position INTEGER NOT NULL,
-  label TEXT NOT NULL,
-  part_number TEXT NOT NULL,
-  manufacturer TEXT NOT NULL,
-  description TEXT NOT NULL,
-  gender TEXT NOT NULL,
-  code TEXT NOT NULL DEFAULT '', -- what the maker's own diagrams call it, such as X20008
-  pins TEXT NOT NULL, -- JSON: [{label, circuit, wires, notes}]
-  PRIMARY KEY (factory_id, position)
-);
 -- Earlier saves of a design. Only its owner sees them.
 CREATE TABLE IF NOT EXISTS versions (
   id TEXT PRIMARY KEY,
@@ -105,7 +54,7 @@ CREATE TABLE IF NOT EXISTS versions (
   updated INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS versions_design ON versions (design_id);
--- Each person's bench notes on a design or template: checklist, fuses, board. JSON.
+-- Each person's bench notes on a design or module: checklist, fuses, board. JSON.
 CREATE TABLE IF NOT EXISTS bench (
   user_id TEXT NOT NULL,
   item_id TEXT NOT NULL,
@@ -162,7 +111,7 @@ CREATE TABLE IF NOT EXISTS ai_blocked (who TEXT PRIMARY KEY, name TEXT NOT NULL)
 -- Which version of the Terms each person agreed to last, and when.
 CREATE TABLE IF NOT EXISTS agreements (user_id TEXT PRIMARY KEY, version TEXT NOT NULL, at INTEGER NOT NULL);
 -- What was taken down after a copyright notice (server/notices.js). who: provider and account id, so that it stays with
--- the person. item: the design or block.
+-- the person. item: the module.
 CREATE TABLE IF NOT EXISTS takedowns (
   id TEXT PRIMARY KEY,
   who TEXT NOT NULL,
@@ -173,35 +122,82 @@ CREATE TABLE IF NOT EXISTS takedowns (
   created INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS takedowns_who ON takedowns (who);
--- Reusable parts of harnesses: an engine, a gearbox, a power box. state: private, pending, approved or declined.
-CREATE TABLE IF NOT EXISTS blocks (
+-- Modules: parts of harnesses and whole ones, each with an owner (server/library.js).
+CREATE TABLE IF NOT EXISTS modules (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,
   name TEXT NOT NULL,
   kind TEXT NOT NULL,
   fits TEXT NOT NULL,
-  note TEXT NOT NULL,
+  about TEXT NOT NULL,
   source TEXT NOT NULL,
-  status TEXT NOT NULL,
+  status TEXT NOT NULL,       -- how it was checked, in the owner's word
+  visibility TEXT NOT NULL,   -- public or private
+  origin TEXT NOT NULL,       -- stock or modified
+  harness INTEGER NOT NULL DEFAULT 0, -- 1: it has a .tbh file, with a layout
   plugs INTEGER NOT NULL,
   pins INTEGER NOT NULL,
-  data TEXT NOT NULL,         -- JSON: {connectors, wires, splices, freeEnds, ports}
-  revision INTEGER NOT NULL DEFAULT 1,
-  updated INTEGER NOT NULL,
-  state TEXT NOT NULL,
-  reply TEXT NOT NULL DEFAULT '', -- the moderator's, when declined
-  change TEXT NOT NULL DEFAULT '', -- what is new in this revision, in the author's words
-  next TEXT,                       -- a newer version of an approved block, waiting for the moderator
-  next_change TEXT NOT NULL DEFAULT ''
-);
-CREATE INDEX IF NOT EXISTS blocks_user ON blocks (user_id);
--- Earlier versions of blocks, to tell what changed since the one a harness uses.
-CREATE TABLE IF NOT EXISTS block_versions (
-  block_id TEXT NOT NULL,
+  words TEXT NOT NULL,        -- names and part numbers of its plugs, to search in
   revision INTEGER NOT NULL,
-  data TEXT NOT NULL,
-  PRIMARY KEY (block_id, revision)
+  created INTEGER NOT NULL,
+  updated INTEGER NOT NULL,
+  published INTEGER NOT NULL, -- when it was made public, 0 if never
+  notice TEXT NOT NULL DEFAULT '', -- why the moderator made it private
+  -- Of a fork: the original (which can be gone), the version it last matched and that version's tag, and whether it differs from it.
+  fork_of TEXT,
+  fork_name TEXT,
+  fork_author TEXT,
+  fork_revision INTEGER,
+  fork_origin TEXT,
+  changed INTEGER NOT NULL DEFAULT 0
 );
+CREATE INDEX IF NOT EXISTS modules_user ON modules (user_id);
+CREATE INDEX IF NOT EXISTS modules_fork ON modules (fork_of);
+-- The versions of each module, the newest too. Version 0 of a fork is the original as it was when the fork last matched it.
+CREATE TABLE IF NOT EXISTS module_versions (
+  module_id TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  data TEXT NOT NULL,         -- JSON: {connectors, wires, splices, freeEnds, cables, ports}
+  change TEXT NOT NULL,       -- what is new in it, in the owner's words
+  updated INTEGER NOT NULL,
+  size INTEGER NOT NULL,
+  PRIMARY KEY (module_id, revision)
+);
+CREATE TABLE IF NOT EXISTS module_files (
+  module_id TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  data BLOB NOT NULL,         -- the .tbh file
+  PRIMARY KEY (module_id, revision)
+);
+-- The connectors of each module's newest version, for Find a connector.
+CREATE TABLE IF NOT EXISTS module_connectors (
+  module_id TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  label TEXT NOT NULL,
+  code TEXT NOT NULL,         -- what the maker's own diagrams call it, such as X20008
+  part_number TEXT NOT NULL,
+  manufacturer TEXT NOT NULL,
+  description TEXT NOT NULL,
+  gender TEXT NOT NULL,
+  pins TEXT NOT NULL,         -- JSON: [{label, circuit, wires, notes}]
+  PRIMARY KEY (module_id, position)
+);
+-- Fixes suggested to a module from a fork of it. state: open, accepted or declined.
+CREATE TABLE IF NOT EXISTS suggestions (
+  id TEXT PRIMARY KEY,
+  module_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  fork_id TEXT NOT NULL,
+  fork_version INTEGER NOT NULL,
+  revision INTEGER NOT NULL,  -- the original's version it was made for
+  note TEXT NOT NULL,
+  state TEXT NOT NULL,
+  reply TEXT NOT NULL DEFAULT '',
+  created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS suggestions_module ON suggestions (module_id);
+-- Which modules of web/modules.js are in the table above, and a hash of each as it was put there.
+CREATE TABLE IF NOT EXISTS stock (slug TEXT PRIMARY KEY, hash TEXT NOT NULL, about TEXT NOT NULL);
 -- What went wrong on the site (server/errors.js). One row for each different problem, with no names, addresses or
 -- harnesses. fixed: the version it was marked fixed in; it opens again if a later one has it.
 CREATE TABLE IF NOT EXISTS errors (

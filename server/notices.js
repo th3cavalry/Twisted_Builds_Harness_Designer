@@ -1,44 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Keeping what is public to facts and people's own work (web/terms.html): what someone says when they share,
-// a look for long copied text, and a record of what was taken down after a copyright notice.
+// What people agree to (web/terms.html), and a record of what was taken down after a copyright notice.
 // Bindings: DB (D1), table `takedowns`.
 
 import { bodyOf, fail, isAdmin, json, now, text } from './util.js';
-import { readText } from './tbh.js';
 
 export const TERMS = '2026-12-30'; // change it when web/terms.html changes in a way that matters: everyone is asked again
 export const STRIKES = 3; // notices that stood, after which an account cannot share. Also said in web/terms.html.
-const MOST = 1000; // characters of one text in something shared
-const LONG = 240; // from here on it may be a copied paragraph, and the person is asked
-const ENTRIES = ['harness', 'connectors', 'wires', 'cables', 'splices', 'freeEnds', 'layout', 'schematic', 'library', 'bom'];
-
-// Every text of at least `LONG` characters with spaces in it, anywhere in this JSON.
-export function longTexts(value, found = []) {
-  if (typeof value === 'string') {
-    if (value.length >= LONG && /\s/.test(value.trim())) found.push(value.trim());
-  } else if (value && typeof value === 'object') for (const v of Object.values(value)) longTexts(v, found);
-  return found;
-}
-export async function textsOf(bytes) {
-  const found = [];
-  for (const name of ENTRIES) {
-    const entry = await readText(bytes, `${name}.json`);
-    if (entry) longTexts(JSON.parse(entry), found);
-  }
-  return found;
-}
-
-// The answer to give instead of sharing, or null. `body` is what the person sent.
-export function refuseTexts(body, texts) {
-  if (body.facts !== 'yes') return fail(400, 'Confirm that what you share is facts or your own work.');
-  const all = [...new Set([...texts, ...longTexts(body.description || '')])];
-  const start = (t) => `"${t.slice(0, 80)}..."`;
-  const huge = all.find((t) => t.length > MOST);
-  if (huge) return fail(400, `A note is over ${MOST} characters. Shorten it to the facts first: ${start(huge)}`);
-  if (all.length && body.own !== 'yes')
-    return json({ error: 'Some notes are long enough to be paragraphs from a manual.', long: all.slice(0, 5).map(start), more: Math.max(0, all.length - 5) }, 409);
-  return null;
-}
 
 const whoIs = (user) => `${user.provider}:${user.provider_id}`; // still the same person after deleting the account
 

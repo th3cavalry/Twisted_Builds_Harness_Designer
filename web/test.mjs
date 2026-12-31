@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Run with: node web/test.mjs
-import { BLOCK_KINDS, BUILT_IN, bring, compare, cutOut, inWords, joins, used, matches, signalOf, toInsert } from './blocks.js';
+import { KINDS_OF_MODULE, BUILT_IN, bring, changed, compare, cutOut, inWords, joins, used, matches, regain, signalOf, toInsert } from './blocks.js';
 import { KINDS, MODULES, findModules } from './modules.js';
 import { plan } from './twist.js';
 import assert from 'node:assert/strict';
@@ -318,8 +318,8 @@ assert.deepEqual(used(mineNow), [{ id: 'B', name: 'Box', revision: 1, copy: 'c1'
 const brought = bring(mineNow, 'c1', v1, { id: 'B', name: 'Box', revision: 2 }, differ);
 assert.deepEqual(brought.change.connectors[0], { id: 'n1', block: { ...mark(1), revision: 2 }, pins: [{ id: 'box0', circuitText: 'CAN low' }, { id: 'box1', circuitText: 'CAN high', notes: 'was swapped' }] });
 assert.deepEqual([brought.change.connectors[1].block.item, brought.change.connectors.length, brought.change.splices], [2, 2, [{ id: 'n3', block: { ...mark(0), revision: 2 } }]]);
-assert.deepEqual(brought.kept, ['BOX-2 pin 3: you have "My own name", the block now says "Reverse light".']);
-for (const b of BUILT_IN) assert.ok(BLOCK_KINDS[b.kind] && b.pins, b.id);
+assert.deepEqual(brought.kept, ['BOX-2 pin 3: you have "My own name", the module now says "Reverse light".']);
+for (const b of BUILT_IN) assert.ok(KINDS_OF_MODULE[b.kind] && b.data.connectors.length, b.id);
 // Connector faces.
 {
   const { parseFace, seenFrom, faceTrouble, plainRows, builtInFace, faceOf } = await import('./faces.js');
@@ -465,4 +465,44 @@ for (const b of BUILT_IN) assert.ok(BLOCK_KINDS[b.kind] && b.pins, b.id);
   assert.ok(connectorChoices(['DDE plug 1']).some((c) => c.value === 'DDE plug 2'));
 }
 
+// What makes a fork "modified": the wiring, not what things are called or how they are described.
+{
+  const pin = (id, label, circuitText, notes = '') => ({ id, label, circuitText, notes });
+  const base = {
+    connectors: [{ id: 'a', label: 'ECU', partNumber: '1 234-5', pins: [pin('1', '1', 'CAN High'), pin('2', '2', 'Ground')] }, { id: 'b', label: 'TCU', partNumber: '', pins: [pin('1', 'A', 'CAN high')] }],
+    splices: [{ id: 's', label: 'S1' }], freeEnds: [], cables: [], ports: [],
+    wires: [{ id: 'w', baseColor: 'RED', gauge: { value: 0.5, system: 'mm2' }, endA: { type: 'pin', connectorId: 'a', pinId: '1' }, endB: { type: 'pin', connectorId: 'b', pinId: '1' } },
+      { id: 'x', baseColor: 'BRN', endA: { type: 'pin', connectorId: 'a', pinId: '2' }, endB: { type: 'splice', spliceId: 's' } }],
+  };
+  const edited = (change) => {
+    const copy = structuredClone(base);
+    change(copy);
+    return copy;
+  };
+  for (const [what, same] of Object.entries({
+    nothing: () => {}, 'plug name': (d) => (d.connectors[0].label = 'My ECU'), note: (d) => (d.connectors[0].pins[0].notes = 'check'),
+    'capitals and spaces': (d) => (d.connectors[0].pins[0].circuitText = 'can  HIGH'), 'part number spacing': (d) => (d.connectors[0].partNumber = '12345'),
+    'splice name': (d) => (d.splices[0].label = 'Ground'), 'wire name': (d) => (d.wires[0].name = 'bus'), order: (d) => d.wires.reverse(),
+    'a wire drawn the other way': (d) => ([d.wires[0].endA, d.wires[0].endB] = [d.wires[0].endB, d.wires[0].endA]), place: (d) => (d.connectors[0].x = 5),
+  })) assert.equal(changed(base, edited(same)), false, what);
+  for (const [what, other] of Object.entries({
+    'what a pin does': (d) => (d.connectors[0].pins[0].circuitText = 'CAN Low'), 'pin number': (d) => (d.connectors[0].pins[0].label = '3'), 'part number': (d) => (d.connectors[0].partNumber = '12346'),
+    'a pin less': (d) => d.connectors[0].pins.pop() && d.wires.pop(), 'a plug more': (d) => d.connectors.push({ id: 'c', label: 'C', pins: [] }), color: (d) => (d.wires[0].baseColor = 'BLU'),
+    size: (d) => (d.wires[0].gauge.value = 0.75), 'a wire less': (d) => d.wires.pop(), 'a wire moved': (d) => (d.wires[0].endA.pinId = '2'),
+  })) assert.equal(changed(base, edited(other)), true, what);
+
+  // Put in a harness it gets new ids. Cut out again, it is known by its marks, whatever its plugs are called by then.
+  const there = structuredClone(base);
+  there.connectors.forEach((c, i) => Object.assign(c, { id: `n${i}`, label: `Mine ${i}`, block: { id: 'M', item: i }, pins: c.pins.map((q) => ({ ...q, id: `q${i}${q.id}` })) }));
+  there.splices[0] = { id: 'ns', label: 'other', block: { id: 'M', item: 0 } };
+  there.wires[0].endA = { type: 'pin', connectorId: 'n0', pinId: 'q01' };
+  there.wires[0].endB = { type: 'pin', connectorId: 'n1', pinId: 'q11' };
+  there.wires[1].endA = { type: 'pin', connectorId: 'n0', pinId: 'q02' };
+  there.wires[1].endB = { type: 'splice', spliceId: 'ns' };
+  assert.equal(changed(base, there), true);
+  assert.equal(changed(base, regain(there, base, 'M')), false);
+  assert.equal(changed(base, regain(there, base, 'another')), true);
+  assert.deepEqual(inWords(base, compare(base, regain(there, base, 'M'))), ['Plug ECU is now called Mine 0.', 'Plug TCU is now called Mine 1.'], 'and no wires seem to have moved');
+}
+for (const b of BUILT_IN) assert.equal(changed(b.data, structuredClone(b.data)), false, b.id);
 console.log('all page tests passed');

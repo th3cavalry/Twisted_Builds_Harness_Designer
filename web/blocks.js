@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Blocks: reusable parts of a harness. What is cut out of a design, and what joins to what when one is put in.
-// Nothing here touches the page or the app, so web/test.mjs can run it.
+// Modules: parts of a harness to put together. What is cut out of a design, what joins to what when one is put in, and what
+// differs between two versions. In code and in harness files a module is called a block, its older name; web/modules.js has
+// the ones that come with the site. Nothing here touches the page or the app: the server and web/test.mjs run it too.
 import { MODULES, moduleJson } from './modules.js';
 
-export const BLOCK_KINDS = {
-  engine: 'Engine', trans: 'Transmission', ecu: 'Engine ECU', tcu: 'Transmission controller', power: 'Power distribution',
+export const KINDS_OF_MODULE = {
+  harness: 'Whole harness', engine: 'Engine', trans: 'Transmission', ecu: 'Engine ECU', tcu: 'Transmission controller', power: 'Power distribution',
   can: 'CAN gateway', dash: 'Dash or display', body: 'Body and chassis', other: 'Other',
 };
 
@@ -79,13 +80,12 @@ export function cutOut(design, picked) {
   };
 }
 
-// The built-in modules as blocks: every pin that carries something shared is a port.
+// The modules that come with the site: every pin that carries something shared is a port.
 export const moduleBlock = (m) => {
   const data = JSON.parse(moduleJson(m));
   data.ports = data.connectors.flatMap((c) => c.pins.filter((p) => signalOf(p.circuitText))
     .map((p) => ({ name: p.circuitText, end: { type: 'pin', connectorId: c.id, pinId: p.id }, base: '', stripe: '' })));
-  return { id: m.id, name: `${m.maker} ${m.name}`, kind: m.kind, fits: '', note: m.note, source: m.source[1], sourceName: m.source[0], status: 'maker',
-    plugs: data.connectors.length, pins: data.connectors.reduce((n, c) => n + c.pins.length, 0), revision: 1, builtIn: true, data };
+  return { id: m.id, name: `${m.maker} ${m.name}`, kind: m.kind, note: [m.note, `Pins from the maker: ${m.source[0]}.`].filter(Boolean).join('\n'), source: m.source[1], data };
 };
 export const BUILT_IN = MODULES.map(moduleBlock);
 
@@ -167,52 +167,138 @@ export const joins = (chosen) => chosen.filter(([, i]) => i >= 0).map(([m, i]) =
   from: m.from, to: m.fits[i].end, name: m.port.name, base: m.fits[i].base || m.port.base, stripe: m.fits[i].base ? m.fits[i].stripe : m.port.stripe,
 }));
 
-// What an author changed between two versions of a block. Plugs are matched by id, since a block cut again from the same
-// harness keeps them, or else by name; pins by id or number.
+// Which item of `after` each item of `before` became: its index, or -1. By id, since a module cut again from the same
+// harness keeps them, or else by name. No item is used twice.
+function twins(before, after) {
+  const taken = new Set();
+  const pick = (test) => {
+    const i = after.findIndex((y, n) => !taken.has(n) && test(y));
+    if (i >= 0) taken.add(i);
+    return i;
+  };
+  const found = before.map((x) => pick((y) => y.id === x.id));
+  return found.map((i, n) => (i >= 0 ? i : before[n].label ? pick((y) => y.label === before[n].label) : -1));
+}
+const plain = (text) => String(text || '').toLowerCase().replace(/[^\p{L}\p{N}+-]/gu, '');
+
+// Whether the wiring differs: a plug, pin, wire, color, size or part number, or what a pin is said to do. Names of plugs,
+// wires and splices, notes, capitals and spaces, and where things are drawn do not count.
+export function changed(before, after) {
+  const maps = {};
+  for (const key of ['connectors', 'splices', 'freeEnds']) {
+    maps[key] = twins(before[key], after[key]);
+    if (before[key].length !== after[key].length || maps[key].includes(-1)) return true;
+  }
+  const pins = new Map(); // a pin of `after` -> the same pin of `before`
+  for (const [i, old] of before.connectors.entries()) {
+    const c = after.connectors[maps.connectors[i]];
+    if (plain(old.partNumber).replace(/-/g, '') !== plain(c.partNumber).replace(/-/g, '') || old.pins.length !== c.pins.length) return true;
+    const to = twins(old.pins, c.pins);
+    for (const [n, p] of old.pins.entries()) {
+      const q = c.pins[to[n]];
+      if (!q || plain(p.label) !== plain(q.label) || plain(p.circuitText) !== plain(q.circuitText)) return true;
+      pins.set(`${c.id} ${q.id}`, `${old.id} ${p.id}`);
+    }
+  }
+  const same = (key) => new Map(before[key].map((x, i) => [after[key][maps[key][i]].id, x.id]));
+  const [splices, freeEnds] = [same('splices'), same('freeEnds')];
+  if (before.freeEnds.some((f, i) => (f.kind || '') !== (after.freeEnds[maps.freeEnds[i]].kind || ''))) return true;
+  const wires = (data, now) => data.wires.map((w) => {
+    const at = (e) => (e.type === 'pin' ? `pin ${now ? pins.get(`${e.connectorId} ${e.pinId}`) : `${e.connectorId} ${e.pinId}`}`
+      : e.type === 'splice' ? `splice ${now ? splices.get(e.spliceId) : e.spliceId}` : `free ${now ? freeEnds.get(e.freeEndId) : e.freeEndId}`);
+    return [...[at(w.endA), at(w.endB)].sort(), plain(w.baseColor), plain(w.stripeColor), w.gauge?.value ? `${w.gauge.value} ${w.gauge.system}` : ''].join('|');
+  }).sort().join('\n');
+  return wires(before, false) !== wires(after, true);
+}
+
+// A module that was put in a harness has new ids there. This gives a cut of it (`data`) the ids that `before`, a version of
+// module `id`, has, so that a renamed plug is still known to be the same plug.
+export function regain(data, before, id) {
+  const news = new Map();
+  const taken = new Set();
+  const lists = {};
+  for (const key of ['connectors', 'splices', 'freeEnds']) {
+    lists[key] = data[key].map((x) => {
+      const old = x.block?.id === id ? before[key][x.block.item] : null;
+      if (!old || taken.has(old.id)) return x;
+      taken.add(old.id);
+      news.set(x.id, old.id);
+      if (key !== 'connectors') return { ...x, id: old.id };
+      const used = new Set();
+      const pins = x.pins.map((p, n) => {
+        const twin = old.pins.find((q) => q.label === p.label && !used.has(q.id)) || (x.pins.length === old.pins.length && !used.has(old.pins[n].id) && old.pins[n]);
+        if (!twin) return p;
+        used.add(twin.id);
+        news.set(`${x.id} ${p.id}`, twin.id);
+        return { ...p, id: twin.id };
+      });
+      return { ...x, id: old.id, pins };
+    });
+  }
+  const end = (e) => (e.type === 'pin' ? { ...e, connectorId: news.get(e.connectorId) || e.connectorId, pinId: news.get(`${e.connectorId} ${e.pinId}`) || e.pinId }
+    : e.type === 'splice' ? { ...e, spliceId: news.get(e.spliceId) || e.spliceId } : { ...e, freeEndId: news.get(e.freeEndId) || e.freeEndId });
+  return { ...data, ...lists, wires: data.wires.map((w) => ({ ...w, endA: end(w.endA), endB: end(w.endB) })), ports: data.ports.map((p) => ({ ...p, end: end(p.end) })) };
+}
+
+// What changed between two versions of a module. Plugs are matched by id or else by name; pins by id or number.
 // pins: [{ plug, pin, field, was, now }], other: what only a person can carry over, in words,
 // plug: old index -> new index (or -1), splice and free the same.
 export function compare(before, after) {
-  const twin = (list, x) => {
-    const byId = list.findIndex((y) => y.id === x.id);
-    return byId >= 0 ? byId : list.findIndex((y) => y.label && y.label === x.label);
-  };
-  const map = (key) => before[key].map((x) => twin(after[key], x));
+  const map = (key) => twins(before[key], after[key]);
   const [plug, splice, free] = [map('connectors'), map('splices'), map('freeEnds')];
   const pins = [];
   const other = [];
   before.connectors.forEach((old, i) => {
     const c = after.connectors[plug[i]];
     if (!c) return other.push(`Plug ${old.label} is gone.`);
+    if ((c.label || '') !== (old.label || '')) other.push(`Plug ${old.label} is now called ${c.label || '(no name)'}.`);
     if ((c.partNumber || '') !== (old.partNumber || '')) other.push(`${old.label}: part number ${old.partNumber || '(none)'} is now ${c.partNumber || '(none)'}.`);
-    const met = new Set();
+    const to = twins(old.pins, c.pins);
     old.pins.forEach((p, n) => {
-      const now = c.pins.find((q) => q.id === p.id) || c.pins.find((q) => q.label === p.label);
+      const now = c.pins[to[n]];
       if (!now) return other.push(`${old.label} pin ${p.label} is gone.`);
-      met.add(now);
       if (now.label !== p.label) other.push(`${old.label} pin ${p.label} is now pin ${now.label}. Move its wire.`);
       for (const field of ['circuitText', 'notes'])
         if ((now[field] || '') !== (p[field] || '')) pins.push({ plug: i, pin: n, field, was: p[field] || '', now: now[field] || '' });
     });
-    for (const q of c.pins) if (!met.has(q)) other.push(`${old.label} has a new pin ${q.label}: ${q.circuitText || 'no name'}.`);
+    c.pins.forEach((q, n) => {
+      if (!to.includes(n)) other.push(`${old.label} has a new pin ${q.label}: ${q.circuitText || 'no name'}.`);
+    });
   });
   after.connectors.forEach((c, i) => {
     if (!plug.includes(i)) other.push(`New plug ${c.label}, ${c.pins.length} pins.`);
   });
+  // A thing that was renamed goes by its old name here, so that its wires are not taken for new ones.
+  const old = (key, map, i) => (map.includes(i) ? before[key][map.indexOf(i)] : after[key][i]);
   const say = (data, end) => {
-    if (end.type !== 'pin') return [...data.splices, ...data.freeEnds].find((x) => x.id === (end.spliceId || end.freeEndId))?.label || 'a splice';
-    const c = data.connectors.find((x) => x.id === end.connectorId);
-    return `${c?.label} pin ${c?.pins.find((p) => p.id === end.pinId)?.label}`;
+    const now = data === after;
+    if (end.type !== 'pin') {
+      const [key, map, id] = end.type === 'splice' ? ['splices', splice, end.spliceId] : ['freeEnds', free, end.freeEndId];
+      const i = data[key].findIndex((x) => x.id === id);
+      return (now ? old(key, map, i) : data[key][i])?.label || (key === 'splices' ? 'a splice' : 'a loose end');
+    }
+    const i = data.connectors.findIndex((x) => x.id === end.connectorId);
+    return `${(now ? old('connectors', plug, i) : data.connectors[i])?.label} pin ${data.connectors[i]?.pins.find((p) => p.id === end.pinId)?.label}`;
   };
-  const wires = (data) => new Map(data.wires.map((w) => [
-    [say(data, w.endA), say(data, w.endB)].sort().join(' to '),
-    [w.baseColor, w.stripeColor].filter(Boolean).join('/') + (w.gauge?.value ? ` ${w.gauge.value} ${w.gauge.system}` : ''),
-  ]));
+  // Several wires can join the same two places.
+  const wires = (data) => {
+    const all = new Map();
+    for (const w of data.wires) {
+      const ends = [say(data, w.endA), say(data, w.endB)].sort().join(' to ');
+      const look = [w.baseColor, w.stripeColor].filter(Boolean).join('/') + (w.gauge?.value ? ` ${w.gauge.value} ${w.gauge.system}` : '');
+      all.set(ends, [...(all.get(ends) || []), look].sort());
+    }
+    return all;
+  };
   const [had, has] = [wires(before), wires(after)];
+  const looks = (list) => list.map((l) => l.trim()).filter(Boolean).join(' and ') || 'not described';
   for (const [ends, look] of had) {
-    if (!has.has(ends)) other.push(`The wire from ${ends} is gone.`);
-    else if (has.get(ends) !== look) other.push(`The wire from ${ends} was ${look || 'not described'} and is now ${has.get(ends) || 'not described'}.`);
+    const now = has.get(ends);
+    if (!now) other.push(`The wire from ${ends} is gone.`);
+    else if (now.join('|') !== look.join('|'))
+      other.push(now.length === look.length ? `The wire from ${ends} was ${looks(look)} and is now ${looks(now)}.` : `From ${ends} there were ${look.length} wires and there are now ${now.length}.`);
   }
-  for (const [ends, look] of has) if (!had.has(ends)) other.push(`New wire from ${ends}${look && `, ${look}`}.`);
+  for (const [ends, look] of has) if (!had.has(ends)) other.push(`New wire from ${ends}${look.some(Boolean) ? `, ${looks(look)}` : ''}.`);
   return { pins, other, plug, splice, free };
 }
 export const inWords = (data, { pins, other }) => [
@@ -222,7 +308,7 @@ export const inWords = (data, { pins, other }) => [
   }), ...other,
 ];
 
-// The blocks a design holds: [{ id, name, revision, copy }], one for each copy.
+// The modules a design holds: [{ id, name, revision, copy }], one for each copy.
 export function used(design) {
   const copies = new Map();
   for (const l of ['connectors', 'splices', 'freeEnds'])
@@ -244,7 +330,7 @@ export function bring(design, copy, before, newest, difference) {
       if (!pin) continue;
       const have = pin[p.field] || '';
       if (have === p.was) pins.set(pin.id, { ...pins.get(pin.id), id: pin.id, [p.field]: p.now });
-      else if (have !== p.now) kept.push(`${c.label} pin ${pin.label}: you have "${have || 'nothing'}", the block now says "${p.now || 'nothing'}".`);
+      else if (have !== p.now) kept.push(`${c.label} pin ${pin.label}: you have "${have || 'nothing'}", the module now says "${p.now || 'nothing'}".`);
     }
     return { id: c.id, block: mark(difference.plug[c.block.item] ?? -1), pins: [...pins.values()] };
   });
