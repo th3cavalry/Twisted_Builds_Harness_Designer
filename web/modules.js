@@ -289,7 +289,7 @@ const LIST = [
         pins: 'DPO 2=V/BR|AVI 4=O/Y|IGN 1=Y/B|IGN 2=Y/R|IGN 3=Y/O|IGN 4=Y/G|IGN 5=Y/BR|IGN 6=Y/L|+5V DC=O|'
           + 'Battery ground=B|Battery ground=B|+8V DC=O/W|12V ignition input=P|AVI 10 (TPS)=W|AVI 9 (MAP)=Y|'
           + 'AVI 2=O/B|AVI 3=O/R|DPO 1=V/B|INJ 1=L|INJ 2=L/B|INJ 3=L/BR|INJ 4=L/R|DPO 3=V/R|'
-          + 'DPO 5 (fuel pump trigger)=B/Y|DPO 6 (ECR out)=B/R|ECU injector power input=R/L|INJ 5=L/O|INJ 6=L/Y|'
+          + 'DPO 5 (fuel pump trigger)=B/Y|DPO 6 (ECR out)=B/R|ECU injector power input (required)=R/L|INJ 5=L/O|INJ 6=L/Y|'
           + 'INJ 7=L/G|INJ 8=L/V|Stepper 1 P1 / DPO=G|Stepper 1 P2 / DPO=G/B|Stepper 1 P3 / DPO=G/BR|'
           + 'Stepper 1 P4 / DPO=G/R' },
       { label: '26-pin', partNumber: '', description: 'Main plug, 26-pin', names: '', superseal: true,
@@ -353,8 +353,8 @@ const LIST = [
   },
   {
     id: 'aem-infinity-506-508', kind: 'ecu', maker: 'AEM', name: 'Infinity 506 and 508',
-    note: 'The manual calls them Infinity-6 and Infinity-8h. Four pins differ on the 508, as noted at each. It lists some inputs under two names.',
-    source: ['30-3705 mini harness manual', 'https://images.carid.com/aem/items/pdf/30-3705-manual.pdf'],
+    note: 'Coil pins only drive an igniter or CDI: never wire them straight to a coil. Pin 10 needs battery power before pin 48 sees the ignition switch. Analog inputs take 5 V at most. Four pins differ on the 508.',
+    source: ['30-3705 mini harness manual, 2021', 'https://documents.aemelectronics.com/techlibrary_30-3705_infinity_mini-harness.pdf'],
     plugs: [
       { label: 'C1', partNumber: '', description: 'Molex MX123, 80-pin', names: 'C1-',
         pins: 'Low side 4 out|Low side 5 out|Low side 6 out (508: injector 7)|Low side 7 out (508: injector 8)|'
@@ -362,11 +362,11 @@ const LIST = [
           + 'Coil 1|Coil 6|Coil 5|Crank VR +|Crank VR -|Cam 1 VR -|Cam 1 VR +|Low side 2 out|Low side 3 out|'
           + 'Sensor ground 1|Sensor ground 1|Crank Hall|Cam 1 Hall|Digital in 2|Digital in 3|'
           + 'Digital in 4 (RS232 RX)|Digital in 5 (RS232 TX)|Digital in 6 (508: coil 7)|'
-          + 'Digital in 7 (508: coil 8)|Power ground|CAN A low|CAN A high|CAN B low|CAN B high|Temperature in 1|'
-          + 'Temperature in 2|Temperature in 3|Fuel pump, low side|Low side 1|Power ground|Knock 1|Knock 2|'
-          + 'Power ground|+12V relay control|+12V switched|+5V out 1|+5V out 1|Analog in 7|Analog in 8|'
+          + 'Digital in 7 (508: coil 8)|Power ground|CAN A low|CAN A high|CAN B low (reserved)|CAN B high (reserved)|Temperature in 1|'
+          + 'Temperature in 2|Temperature in 3|Low side 0 out|Low side 1 out|Power ground|Knock 1|Knock 2|'
+          + 'Power ground|Main relay control (switched ground)|Ignition switch in|+5V out 1|+5V out 1|Analog in 7|Analog in 8|'
           + 'Analog in 9|VR 2 +|VR 2 -|VR 3 -|VR 3 +|High side 0 out|Stepper 1B|Stepper 2B|Throttle motor 1 -|'
-          + 'Throttle motor 1 +|+12V in|Injector 6|Injector 5|Injector 4|Power ground|+12V in|Analog in 19|'
+          + 'Throttle motor 1 +|+12V in (main relay)|Injector 6|Injector 5|Injector 4|Power ground|+12V in (main relay)|Analog in 19|'
           + 'Analog in 18|Analog in 16|Flash enable|Analog in 13|Analog in 11|Analog in 10|Injector 3|Injector 2|'
           + 'Injector 1|Stepper 2A|Stepper 1A' },
     ],
