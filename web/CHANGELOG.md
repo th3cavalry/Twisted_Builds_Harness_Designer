@@ -1,5 +1,10 @@
 ## 2026-12-31
 
+- **The original look, if you want it:** View > Original Twisted Builds look shows the same harness with Twisted Builds' own menus, panels and
+  tools. One button takes you back. Nothing about the harness changes, undo keeps working, and the editor remembers which look you
+  chose. It needs a screen wider than a phone.
+- **More plugs show where their pins are:** Metri-Pack 150 and 280, Weather Pack, GT 150 4-way, AMPSEAL, Superseal 1.5 and Bosch Kompakt 1 (2 and
+  4-way), each read off its maker's drawing. A plug you numbered 1, 2, 3 where the maker molded A, B, C is matched for you.
 - **What changed:** compare your harness with an earlier save or file. It lists the wires to add, take out, recut or move, the
   branches with a new length, changed plugs and pins, and what to buy. It says so if you had already cut a wire. Tap a wire to see it on the
   drawing, or copy or print the list. It is on the Build page, and under My projects > History.

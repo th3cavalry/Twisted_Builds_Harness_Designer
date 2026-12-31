@@ -12,6 +12,10 @@ namespace tbh::app::web {
 
 // Hides the window's own menu bar, toolbars, tabs and status bar, and gives the rest a plainer look.
 void startShell(QMainWindow *window, const QByteArray &font);
+// Back to the app's own window as Twisted Builds made it, or away from it again. The page restyles it after that.
+void shellOriginal(QMainWindow *window, bool on);
+// After the theme changed while the original window is showing.
+void takeAppColors(QMainWindow *window);
 // The plainer look itself, in the page's light or dark colors.
 void styleShell(QMainWindow *window, bool dark);
 void keepDialogsOnScreen(QApplication *app);

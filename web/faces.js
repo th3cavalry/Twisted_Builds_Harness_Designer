@@ -82,10 +82,57 @@ export const SUPERSEAL = {
   34: { rows: '1 2 3 4 5 6 7 8 9\n10 11 12 13 14 15 16 17\n18 19 20 21 22 23 24 25\n26 27 28 29 30 31 32 33 34', side: 'wire', latch: 'top' },
   26: { rows: '1 2 3 4 5 6 7\n8 9 10 11 12 13\n14 15 16 17 18 19\n20 21 22 23 24 25 26', side: 'wire', latch: 'top' },
 };
+// Aptiv (Delphi) from the mating side, off its own drawings. Where a drawing carries no letters (12162144, 12015798), its
+// mate's does: a socket housing's front is the mirror image of the front of the pin housing it plugs into.
+const APTIV = [
+  ['Metri-Pack 150, 2-way (sockets)', '12052641 12052644', 'A B', 'top'], ['Metri-Pack 150, 2-way (pins)', '12162000 12162343', 'A B', 'bottom'],
+  ['Metri-Pack 150, 3-way (sockets)', '12110293', 'A B C', 'bottom'], ['Metri-Pack 150, 3-way (pins)', '12129615', 'C B A', 'bottom'],
+  ['Metri-Pack 150, 4-way (sockets)', '12162144', 'A B C D', 'top'], ['Metri-Pack 150, 4-way (pins)', '12162102', 'A B C D', 'bottom'],
+  ['Metri-Pack 150, 6-way (sockets)', '12052848', 'A B C\nF E D', 'bottom'], ['Metri-Pack 150, 6-way (pins)', '12124107', 'C B A\nD E F', 'bottom'],
+  ['Metri-Pack 150, 8-way (sockets)', '12047937', 'A B C D\nH G F E', 'bottom'], ['Metri-Pack 150, 8-way (pins)', '12047931', 'D C B A\nE F G H', 'bottom'],
+  ['Metri-Pack 280, 2-way (sockets)', '15300027 12162694', 'A B', 'bottom'], ['Metri-Pack 280, 2-way (pins)', '15300002', 'B A', 'bottom'],
+  ['Weather Pack, 2-way tower', '12015792', 'B A', 'bottom'], ['Weather Pack, 2-way shroud', '12010973', 'B A', 'top'],
+  ['Weather Pack, 3-way tower', '12015793', 'C B A', 'bottom'], ['Weather Pack, 3-way shroud', '12010717', 'C B A', 'top'],
+  ['Weather Pack, 4-way tower, in a row', '12015797', 'D C B A', 'bottom'], ['Weather Pack, 4-way shroud, in a row', '12010974', 'D C B A', 'top'],
+  ['Weather Pack, 4-way tower, square', '12015798', 'B A\nC D', 'top'], ['Weather Pack, 4-way shroud, square', '12015024', 'A B\nD C', 'top'],
+  ['Weather Pack, 6-way tower', '12015799', 'F E D C B A', 'bottom'], ['Weather Pack, 6-way shroud', '12010975', 'F E D C B A', 'top'],
+  ['GT 150, 4-way (sockets)', '15354716 15439568', 'D C B A', 'top'],
+];
+// TE's AMPSEAL family drawing, C-2293782: the numbers are on the 23-way's cover, and all four sizes are three rows, the
+// middle one a pin short. Superseal 1.5: 1 to N molded beside the latch (C-282080 to C-282090, C-282104 to C-282108).
+// Bosch Kompakt 1: drawing A 928 000 452, sheets 4 and 10; the 3-way's numbers can't be read on ours, so it isn't here.
+const count = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i).join(' ');
+const ampseal = (n) => { // 8: 3 2 3, 14: 5 4 5, 23: 8 7 8, 35: 12 11 12
+  const top = (n + 1) / 3;
+  return [count(1, top), count(top + 1, 2 * top - 1), count(2 * top, n)].join('\n');
+};
+const down = (n) => count(1, n).split(' ').reverse().join(' ');
+const PLUGS = [
+  ...APTIV.map(([name, parts, rows, latch]) => ({ name, parts, rows, latch, side: 'mating', source: 'Aptiv\'s drawing' })),
+  ...[[8, '776286'], [14, '776273'], [23, '770680'], [35, '776164']].map(([n, part]) => ({ name: `AMPSEAL, ${n}-way plug`, parts: `${part}1 ${part}2 ${part}3 ${part}4 ${part}5 ${part}6`,
+    rows: ampseal(n), latch: 'top', side: 'wire', source: n === 23 ? 'TE\'s drawing' : 'TE\'s drawing of the family, which shows the numbers on the 23-way' })),
+  ...[[2, '282080', '282104'], [3, '282087', '282105'], [4, '282088', '282106'], [5, '282089', '282107'], [6, '282090', '282108']].flatMap(([n, plug, cap]) => [
+    { name: `Superseal 1.5, ${n}-way plug (sockets)`, parts: `${plug}1 ${plug}2`, rows: count(1, n), latch: 'top', side: 'mating', source: 'TE\'s drawing' },
+    { name: `Superseal 1.5, ${n}-way cap (tabs)`, parts: `${cap}1 ${cap}2 ${cap}3`, rows: down(n), latch: 'top', side: 'mating', source: 'TE\'s drawing' }]),
+  { name: 'Bosch Kompakt 1, 2-way', parts: '1928403137', rows: '1 2', latch: 'bottom', side: 'wire', source: 'Bosch\'s drawing' },
+  { name: 'Bosch Kompakt 1, 4-way', parts: '1928403112', rows: '1 2 3 4', latch: 'bottom', side: 'wire', source: 'Bosch\'s drawing' },
+];
+const PLUG_OF = new Map(PLUGS.flatMap((p) => p.parts.split(' ').map((part) => [part, p])));
+const cavities = (rows) => rows.split(/\s+/);
+
+// The face as the connector labels it: some people number the pins of a plug that has letters molded in.
+function asLabeled({ rows, latch, side, source }, labels) {
+  const inOrder = [...cavities(rows)].sort();
+  const numbered = /[A-Z]/.test(rows) && labels.length === inOrder.length && labels.every((l) => /^\d+$/.test(l) && l >= 1 && l <= inOrder.length);
+  return numbered ? { rows: rows.replace(/[A-Z]/g, (l) => inOrder.indexOf(l) + 1), latch, side, source: `${source}, where 1 is molded A, 2 is B and so on` } : { rows, latch, side, source };
+}
+
 const SUPERSEAL_PLUGS = { '4-1437290-0': 34, '4-1437290-1': 34, '3-1437290-7': 26, '1473416-1': 26 };
 export function builtInFace(partNumber, labels = []) {
   const part = String(partNumber || '').trim().toUpperCase();
   if (SUPERSEAL_PLUGS[part]) return { ...SUPERSEAL[SUPERSEAL_PLUGS[part]], source: 'Haltech\'s wire-side drawing' };
+  const listed = PLUG_OF.get(part.replace(/[\s.-]/g, ''));
+  if (listed) return asLabeled(listed, labels);
   const m = /^DT([MP]?)0([46])-0?(\d+)([PS])/.exec(part);
   if (!m || (m[2] === '6') !== (m[4] === 'S')) return null;
   const [, series, , ways] = m;
@@ -102,6 +149,7 @@ export function knownFaces(labels) {
   const list = [['Deutsch DT', 'DT'], ['Deutsch DTM', 'DTM'], ['Deutsch DTP', 'DTP']].flatMap(([name, series]) =>
     [['plug (06, sockets)', '06', 'S'], ['receptacle (04, pins)', '04', 'P']].map(([half, style, kind]) => [`${name} ${half}`, builtInFace(`${series}${style}-${n}${kind}`, labels)]));
   for (const [part, pins] of Object.entries(SUPERSEAL_PLUGS)) if (pins === n && part !== '1473416-1' && part !== '4-1437290-1') list.push([`Superseal 1.0, ${n}-way ECU plug`, builtInFace(part)]);
+  for (const plug of PLUGS) if (cavities(plug.rows).length === n) list.push([plug.name, asLabeled(plug, labels)]);
   return list.filter(([, face]) => face);
 }
 

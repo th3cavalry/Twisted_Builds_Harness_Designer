@@ -21,6 +21,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QPainter>
+#include <QPalette>
 #include <QPixmap>
 #include <QPointer>
 #include <QScreen>
@@ -215,8 +216,71 @@ void styleShell(QMainWindow *window, bool dark)
     window->setStyleSheet(style);
 }
 
+// How the app's own window looks before the page takes over, to be able to go back to it.
+struct Original {
+    QFont font;
+    QByteArray arrangement;
+};
+static Original g_original;
+static QFont g_pageFont;
+
+// The window's own menus, toolbars, tabs, status bar and panels: the page has its own of each.
+static void showOwnParts(QMainWindow *window, bool shown)
+{
+    // Not hidden: a hidden menu bar has no shortcuts, and which toolbar the app shows says which tools fit the current tab.
+    const auto flat = [shown](QWidget *widget) {
+        widget->setMinimumHeight(0);
+        widget->setMaximumHeight(shown ? QWIDGETSIZE_MAX : 0);
+    };
+    flat(window->menuBar());
+    for (QToolBar *bar : window->findChildren<QToolBar *>())
+        flat(bar);
+    window->statusBar()->setVisible(shown);
+    if (QTabWidget *tabs = tabsOf(window)) {
+        tabs->tabBar()->setVisible(shown);
+        if (QWidget *corner = tabs->cornerWidget(Qt::TopRightCorner))
+            corner->setVisible(shown);
+    }
+    for (QDockWidget *dock : window->findChildren<QDockWidget *>()) {
+        QWidget *title = dock->titleBarWidget();
+        dock->setTitleBarWidget(shown ? nullptr : new QWidget(dock));
+        delete title;
+        if (!shown)
+            dock->hide();
+    }
+}
+
+// Every part in the app's own colors of now, not in those a style sheet or the other theme left it.
+void takeAppColors(QMainWindow *window)
+{
+    for (QWidget *widget : QList<QWidget *>{window} + window->findChildren<QWidget *>())
+        widget->setPalette(QPalette());
+}
+
+void shellOriginal(QMainWindow *window, bool on)
+{
+    if (on) {
+        window->setStyleSheet(QString());
+        QApplication::setFont(g_original.font);
+        // Taking a style sheet away leaves its colors and font behind in what was styled. Bold titles stay bold.
+        for (QWidget *widget : QList<QWidget *>{window} + window->findChildren<QWidget *>()) {
+            QFont font = widget->font();
+            font.setResolveMask(font.resolveMask() & ~QFont::FamiliesResolved);
+            widget->setFont(font);
+        }
+        takeAppColors(window);
+        showOwnParts(window, true);
+        window->restoreState(g_original.arrangement);
+    } else {
+        g_original.arrangement = window->saveState(); // as the person left it
+        QApplication::setFont(g_pageFont);
+        showOwnParts(window, false);
+    }
+}
+
 void startShell(QMainWindow *window, const QByteArray &font)
 {
+    g_original = {QApplication::font(), window->saveState()};
     if (!font.isEmpty()) {
         const QStringList families =
             QFontDatabase::applicationFontFamilies(QFontDatabase::addApplicationFontFromData(font));
@@ -224,25 +288,15 @@ void startShell(QMainWindow *window, const QByteArray &font)
         if (!families.isEmpty())
             QApplication::setFont(QFont(families.constFirst(), 11));
     }
+    g_pageFont = QApplication::font();
     adopt(window, window->menuBar()->actions());
-    window->menuBar()->setFixedHeight(0);
-    window->statusBar()->hide();
-    // Not hidden: which one the app shows says which tools fit the current tab.
-    for (QToolBar *bar : window->findChildren<QToolBar *>())
-        bar->setFixedHeight(0);
-    if (QTabWidget *tabs = tabsOf(window)) {
-        tabs->tabBar()->hide();
-        if (QWidget *corner = tabs->cornerWidget(Qt::TopRightCorner))
-            corner->hide();
+    showOwnParts(window, false);
+    if (QTabWidget *tabs = tabsOf(window))
         tabs->setMinimumSize(1, 1);
-    }
     // A set minimum lets the window get as small as the page, whatever its contents would like.
     window->setMinimumSize(1, 1);
-    for (QDockWidget *dock : window->findChildren<QDockWidget *>()) {
-        dock->setTitleBarWidget(new QWidget(dock));
+    for (QDockWidget *dock : window->findChildren<QDockWidget *>())
         dock->setMinimumSize(1, 1);
-        dock->hide(); // the page has its own
-    }
     if (auto *properties = window->findChild<QDockWidget *>(QStringLiteral("propertiesDock"))) {
         slim(properties);
         window->resizeDocks({properties}, {400}, Qt::Horizontal);

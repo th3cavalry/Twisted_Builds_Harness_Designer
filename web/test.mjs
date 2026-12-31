@@ -361,9 +361,32 @@ for (const b of BUILT_IN) assert.ok(KINDS_OF_MODULE[b.kind] && b.data.connectors
   assert.equal(faceOf({ partNumber: 'DT06-2S', pins: [], face: { rows: '2 1' } }).from, 'own');
   assert.equal(faceOf({ partNumber: 'none', pins: [] }), null);
   const { knownFaces } = await import('./faces.js');
-  assert.deepEqual(knownFaces(Array(4).fill('1')).length, 6); // DT, DTM and DTP, both halves
+  const four = knownFaces(['1', '2', '3', '4']);
+  assert.deepEqual(four.slice(0, 6).map(([n]) => n.split(' ')[1]), ['DT', 'DT', 'DTM', 'DTM', 'DTP', 'DTP']); // both halves
+  assert.ok(four.some(([n]) => n === 'Bosch Kompakt 1, 4-way'));
   assert.deepEqual(knownFaces(Array(26).fill('1')).map(([n]) => n), ['Superseal 1.0, 26-way ECU plug']);
-  assert.deepEqual(knownFaces(Array(5).fill('1')), []);
+  assert.deepEqual(knownFaces(Array(7).fill('1')), []);
+  // Two halves that plug together are each other's mirror image from the front, once their latches point the same way
+  // (turned half a turn if they don't).
+  const turned = (g) => g.split('/').reverse().map((r) => r.split(' ').reverse().join(' ')).join('/');
+  const mirrored = (g) => g.split('/').map((r) => r.split(' ').reverse().join(' ')).join('/');
+  for (const [a, b] of [['12052641', '12162000'], ['12110293', '12129615'], ['12162144', '12162102'], ['12052848', '12124107'], ['12047937', '12047931'], ['15300027', '15300002'],
+    ['12015792', '12010973'], ['12015793', '12010717'], ['12015797', '12010974'], ['12015798', '12015024'], ['12015799', '12010975'],
+    ['282080-1', '282104-1'], ['282087-1', '282105-1'], ['282088-1', '282106-1'], ['282089-1', '282107-1'], ['282090-1', '282108-1']]) {
+    const [x, y] = [builtInFace(a), builtInFace(b)];
+    assert.equal(x.latch === y.latch ? front(b) : turned(front(b)), mirrored(front(a)), `${a} and ${b}`);
+  }
+  // As read off the drawings.
+  assert.equal(wire('770680-1'), '1 2 3 4 5 6 7 8/9 10 11 12 13 14 15/16 17 18 19 20 21 22 23');
+  assert.equal(wire('776164-1').split('/')[1], '13 14 15 16 17 18 19 20 21 22 23');
+  assert.equal(wire('776286-1'), '1 2 3/4 5/6 7 8');
+  assert.equal(wire('776273-1'), '1 2 3 4 5/6 7 8 9/10 11 12 13 14');
+  assert.equal(wire('282106-1'), '1 2 3 4'); // the cap, latch up, from the back
+  assert.equal(wire('15354716'), 'A B C D');
+  assert.equal(wire('1 928 403 112'), '1 2 3 4');
+  assert.equal(front('12052848', ['1', '2', '3', '4', '5', '6']), '1 2 3/6 5 4'); // numbered by hand
+  assert.match(builtInFace('12052848', ['1', '2', '3', '4', '5', '6']).source, /1 is molded A/);
+  assert.equal(front('12052848', ['A', 'B', 'C', 'D', 'E', 'F']), 'A B C/F E D');
 }
 
 // Templates: every wire end exists, nothing repeats, and no size is made up.

@@ -39,6 +39,9 @@ button:disabled { opacity: .4; cursor: default; }
 #history { display: flex; } #more { display: none; } #account { display: flex; align-items: center; gap: 6px; }
 #account button:not(.main, .menu button) { background: none; } #account button:not(.main):hover { background: var(--field); }
 
+/* The original Twisted Builds window: only its own menus and panels, under our bar. */
+.original :is(#menus, #tabs, #history, #more, #block-news, #report-corner) { display: none !important; } #our-look { margin-left: auto; background: var(--field); }
+
 /* Drawing */
 .editor main { flex: 1; min-height: 0; display: flex; position: relative; }
 #stage { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--sheet); }

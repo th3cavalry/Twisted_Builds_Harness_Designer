@@ -28,6 +28,7 @@ namespace {
 
 MainWindow *g_window = nullptr;
 Theme *g_theme = nullptr;
+bool g_originalLook = false;
 
 Document *document() { return g_window->findChild<Document *>(); }
 SelectionModel *selection() { return g_window->findChild<SelectionModel *>(); }
@@ -115,7 +116,20 @@ std::string addConnectors(const std::string &json)
 void setDark(bool dark)
 {
     g_theme->setMode(dark ? Theme::Mode::Dark : Theme::Mode::Light);
-    styleShell(g_window, dark);
+    if (g_originalLook)
+        takeAppColors(g_window);
+    else
+        styleShell(g_window, dark);
+}
+
+// The original Twisted Builds window instead of what the page draws.
+void original(bool on, bool dark)
+{
+    if (on != g_originalLook)
+        shellOriginal(g_window, on);
+    g_originalLook = on;
+    setDark(dark);
+    shellFit(g_window);
 }
 
 void start(const emscripten::val &font, bool dark)
@@ -159,6 +173,7 @@ EMSCRIPTEN_BINDINGS(tbh_web)
     emscripten::function("tbhAddConnectors", &tbh::app::web::addConnectors);
     emscripten::function("tbhShell", &tbh::app::web::start);
     emscripten::function("tbhDark", &tbh::app::web::setDark);
+    emscripten::function("tbhOriginal", &tbh::app::web::original);
     emscripten::function("tbhReady", &tbh::app::web::ready);
     emscripten::function("tbhDismiss", &tbh::app::web::dismiss);
     emscripten::function("tbhSelection", &tbh::app::web::selectionJson);

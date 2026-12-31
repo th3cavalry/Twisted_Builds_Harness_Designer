@@ -131,6 +131,13 @@ Tests: `node server/ai.test.mjs`, `python3 reader/test_reader.py`.
   and `agreements` holds the version and time. Change `TERMS` (and the date in `web/terms.html`) when the terms change in a
   way that matters, and everyone is asked again.
 
+## The original look
+
+View > Original Twisted Builds look (`setOriginal` in web/shell.js, `localStorage.look`) hides our page parts and calls
+`tbhOriginal(on, dark)`. `shellOriginal` in src/app/ui/WebShell.cpp then gives the original window back its menus, docks, toolbars,
+fonts and colors, or takes them away again. Both looks show the same open document, so there is nothing to convert.
+Below 760 px the original does not fit, so it is off there.
+
 ## Connector faces
 
 web/faces.js reads and draws a face (no page needed, tested in web/test.mjs), web/faceview.js is its part of the

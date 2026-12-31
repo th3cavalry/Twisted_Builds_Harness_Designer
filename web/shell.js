@@ -108,7 +108,9 @@ export async function startShell(app) {
         const plain = make('button', 'Simple view');
         plain.setAttribute('aria-checked', simple.on);
         plain.onclick = () => simple.set(!simple.on);
-        return [make('hr'), plain, ...['Schematic', 'Layout'].map((name) => {
+        const whole = make('button', 'Original Twisted Builds look');
+        whole.onclick = () => setOriginal(true);
+        return [make('hr'), ...(narrow ? [] : [whole]), plain, ...['Schematic', 'Layout'].map((name) => {
           const b = make('button', `Original ${name.toLowerCase()} view`);
           b.setAttribute('aria-checked', theirs.has(name));
           b.onclick = () => {
@@ -178,6 +180,32 @@ export async function startShell(app) {
       show();
     },
   });
+  // The original Twisted Builds window, whole, for those who know it or like it better. Not on a phone: it is laid out for a computer.
+  let original = false;
+  const LOOK = 'look';
+  const wantsOriginal = () => {
+    try {
+      return localStorage.getItem(LOOK) === 'original';
+    } catch {
+      return false;
+    }
+  };
+  function setOriginal(on, remember = true) {
+    if (on === original) return;
+    if (state()?.busy !== false) return say('Close the window that is open in the editor first.', true);
+    if (remember) try { localStorage.setItem(LOOK, on ? 'original' : 'ours'); } catch {}
+    original = on;
+    partsOpen = classic = false;
+    if (pins.open) pins.close();
+    app.tbhOriginal(on, theme.isDark());
+    document.body.classList.toggle('original', on);
+    $('our-look').hidden = !on;
+    last = '';
+    show();
+    place();
+    if (on) typeInDrawing();
+  }
+  $('our-look').onclick = () => setOriginal(false);
   addEventListener('showwire', ({ detail }) => {
     partsOpen = false;
     app.tbhShowWire(detail);
@@ -189,15 +217,15 @@ export async function startShell(app) {
     place();
   }
   function place() {
-    $('inspector').hidden = classic || !panel || partsOpen;
+    $('inspector').hidden = classic || original || !panel || partsOpen;
     $('parts').hidden || partsOpen || parts.show(false);
     if (partsOpen) parts.show(true);
     $('classic-done').hidden = !classic || partsOpen;
-    $('properties').hidden = partsOpen || classic;
+    $('properties').hidden = partsOpen || classic || original;
     $('properties').setAttribute('aria-pressed', panel);
     $('properties').querySelector('span').textContent = panel ? 'Close' : 'Properties';
     $('properties').setAttribute('aria-label', panel ? 'Hide properties' : 'Show properties');
-    $('tools').hidden = partsOpen;
+    $('tools').hidden = partsOpen || original;
     for (const { view } of Object.values(boards)) if (view !== board || partsOpen) view.show(false);
     if (!partsOpen) board?.show(true);
   }
@@ -212,6 +240,8 @@ export async function startShell(app) {
     const now = innerWidth <= 760;
     if (now === narrow) return;
     narrow = now;
+    if (now) setOriginal(false, false);
+    else if (wantsOriginal()) setOriginal(true);
     panel = !now;
     place();
   });
@@ -221,7 +251,7 @@ export async function startShell(app) {
     show();
   }
   function drawProblems(list) {
-    $('problems').hidden = !list.length || partsOpen;
+    $('problems').hidden = !list.length || partsOpen || original;
     $('problems').replaceChildren(mark('warn'), `${list.length} to check`);
     $('problems').onclick = () => ($('problem-list').hidden = !$('problem-list').hidden);
     if (!list.length) $('problem-list').hidden = true;
@@ -276,14 +306,14 @@ export async function startShell(app) {
     }
     // Their parts page has been replaced by ours.
     const bom = now.tabs.indexOf('BOM');
-    if (now.tab === bom && bom > 0) {
+    if (now.tab === bom && bom > 0 && !original) {
       partsOpen = true;
       app.tbhTab(0);
       return show();
     }
     const name = app.tbhName();
     const tab = now.tabs[now.tab];
-    board = theirs.has(tab) || classic ? null : boards[tab]?.view || null;
+    board = theirs.has(tab) || classic || original ? null : boards[tab]?.view || null;
     if (name !== lastName) for (const { view } of Object.values(boards)) view.reset();
     lastName = name;
     const text = JSON.stringify([!!board, board?.mode, now.tools, now.tabs, now.tab, name, window.tbhUnsaved, partsOpen]);
@@ -366,5 +396,9 @@ export async function startShell(app) {
   follow();
   show();
   place();
+  if (wantsOriginal() && !narrow) {
+    // Its first window may still be asking about unsaved work.
+    const wait = setInterval(() => state() && (clearInterval(wait), narrow || setOriginal(true)), 100);
+  }
   setInterval(show, 400);
 }
