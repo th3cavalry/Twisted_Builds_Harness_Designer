@@ -64,7 +64,10 @@ window.pageFiles = { version: document.currentScript.dataset.version };
   }
   addEventListener('error', (event) => {
     const { target } = event;
-    if (target instanceof HTMLScriptElement || target instanceof HTMLLinkElement) loadAgain((target.src || target.href).split('/').pop());
+    if (!(target instanceof HTMLScriptElement || target instanceof HTMLLinkElement)) return;
+    // Only our own files: Cloudflare or an extension may add others, which blockers rightly stop.
+    const file = new URL(target.src || target.href, location.href);
+    if (file.origin === location.origin && file.pathname.startsWith('/v/')) loadAgain(file.pathname.split('/').pop());
   }, true);
   addEventListener('load', () => {
     if (!pageFiles.waiting && !window.loadsMore) try { sessionStorage.removeItem('loadTries'); } catch {}

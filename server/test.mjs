@@ -507,6 +507,7 @@ for (const table of ['versions', 'bench']) assert.equal(rows(table), 0, table);
   for (const path of ['/edit?former', '/kit.js']) assert.equal(await (await ask(was + path)).text(), 'page');
   assert.equal((await ask(`${was}/api/me`)).status, 200, 'the page reader and old open tabs keep working');
   assert.equal(await (await ask(`${is}/`)).text(), 'page');
+  assert.match((await ask(`${is}/`)).headers.get('Cache-Control'), /no-transform/, 'nothing is added on the way');
   const start = await ask(`${is}/auth/github`);
   const to = new URL(start.headers.get('location'));
   assert.equal(to.searchParams.get('redirect_uri'), `${was}/auth/github/callback`);

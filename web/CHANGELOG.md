@@ -1,5 +1,7 @@
 ## 2026-12-31
 
+- **Fixed:** the site did not open for people whose blocker stops Cloudflare's visitor counter, which Cloudflare had added to our pages by itself. The counter is
+  gone, and only a missing file of our own can hold up a page.
 - **Fixed:** after an update, a page could say "The site is being updated" over and over and never open. An old file kept by the phone or the connection can no
   longer be mixed with new ones, and if a file still does not arrive, the page says which, and you can try again or open it anyway.
 
