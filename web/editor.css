@@ -248,3 +248,4 @@ dialog.whatchanged { width: min(820px, 100vw); max-width: none; max-height: 92vh
   body.printing-changes { display: block; height: auto; overflow: visible; background: #fff; color: #000; } body.printing-changes > * { display: none !important; }
   body.printing-changes > #printout { display: block !important; } #printout .shops, #printout .explain { display: none; } #printout .wirebar { print-color-adjust: exact; } #printout small, #printout .soft { color: #333; }
 }
+.starts[aria-busy=true] { opacity: .55; }

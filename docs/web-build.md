@@ -17,7 +17,7 @@ compressed as engine-HASH.wasm.gz (and in pieces, for connections that cut off l
   wasm-opt -Oz --strip-debug --strip-producers --enable-bulk-memory --enable-sign-ext
     --enable-mutable-globals --enable-nontrapping-float-to-int in.wasm -o out.wasm
 
-The published folder holds web/*.html, web/*.js, server/tbh.js and
+The published folder holds web/static/* (icons, manifests, robots.txt, the picture for shared links), web/*.html, web/*.js, server/tbh.js and
 server/prompt.js (all of server/*.js but the tests also goes beside worker.js), web/pinlist.js, changelog.html (written by
 `web/make-changelog.py`; add web changes to web/CHANGELOG.md), LICENSE (as LICENSE.txt), qtloader.js,
 twisted-harness-designer.js and the shrunk .wasm.

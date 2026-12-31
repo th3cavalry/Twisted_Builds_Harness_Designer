@@ -448,6 +448,7 @@ async function startAccount(app) {
   }
 
   // The choices on an empty harness (start.js).
+  addEventListener('startwith', (event) => event.preventDefault());
   addEventListener('startwith', ({ detail }) => report(async () => {
     await ready();
     if (detail === 'import') return importPins();
@@ -463,6 +464,7 @@ async function startAccount(app) {
     const { connectors, wires, splices, freeEnds, cables = [] } = template.make();
     addAll({ connectors, wires, splices, freeEnds, cables });
   })());
+  setTimeout(() => dispatchEvent(new Event('startready'))); // once the rest here is set up
   // Adds whole lists of a .tbh file. The first thing in a harness is tidied up; later ones leave what is there alone.
   function addAll(lists2) {
     const fresh = !Object.keys(JSON.parse(app.tbhSchematic())?.at || {}).length;

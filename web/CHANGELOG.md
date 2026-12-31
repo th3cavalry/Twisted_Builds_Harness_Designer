@@ -8,6 +8,9 @@
 - **Twenty-one more modules:** MoTeC M130 and M150, Link G4X FuryX, XtremeX and StormX, G5 Voodoo Pro, Neo 4 and Neo 6, FuelTech FT700, MicroSquirt V3, the
   Speeduino v0.4 board, Emtron SL8, power boxes MoTeC PDM15 and PDM30, AiM PDM08 and PDM32, Link Razor PDM and MaxxECU PDM20, dashes MoTeC C125 and C1212, and
   the Ecumaster GDI Driver. Each is from its maker's own pinout.
+- **Links show what they are:** a link to Loomwerks or to a public module shows its name and a picture where you paste it.
+- **On your phone:** add Loomwerks or the Bench view to the home screen and it gets its own icon. A wrong link now brings you to a page that says so.
+- **Fixed:** on the start screen of a new harness, a choice made in the first moment did nothing. It now waits until the editor is ready.
 - **What changed:** compare your harness with an earlier save or file. It lists the wires to add, take out, recut or move, the
   branches with a new length, changed plugs and pins, and what to buy. It says so if you had already cut a wire. Tap a wire to see it on the
   drawing, or copy or print the list. It is on the Build page, and under My projects > History.

@@ -38,3 +38,5 @@ dialog.module-ask { width: min(480px, 94vw); max-height: 88vh; overflow: auto; }
 .module-ask .differences { margin: 0 0 12px; padding: 0 0 0 20px; max-height: 26vh; overflow: auto; } .module-ask .differences li { display: list-item; padding: 2px 0; border: 0; }
 .module-ask .wrong:empty { display: none; } .module-ask .go { margin-top: 16px; }
 @media (max-width: 820px) { #module .columns { grid-template-columns: minmax(0, 1fr); } #module .sheet { padding: 16px; } }
+@media (pointer: coarse) { #module ul.plain button.link { padding: 9px 0; } }
+#lost { max-width: 60ch; margin: 12vh 0; } #lost h1 { font-size: 40px; margin: 0 0 10px; } #lost p { font-size: 18px; color: var(--quiet); }

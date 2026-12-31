@@ -86,6 +86,7 @@ section.shelf { margin-top: 38px; }
 .credit.legal { margin-top: 12px; }
 .terms-link { margin-left: 16px; color: var(--blue); }
 .report-link { min-height: 0; padding: 2px 0; background: none; border: 0; color: var(--blue); font: inherit; text-decoration: underline; cursor: pointer; }
+@media (pointer: coarse) { .report-link { padding: 8px 0; } }
 dialog.report { box-sizing: border-box; width: min(520px, 94vw); max-height: 90vh; }
 .report textarea { box-sizing: border-box; width: 100%; }
 .report small { display: block; margin: 10px 0; color: var(--quiet); white-space: pre-line; overflow-wrap: anywhere; }

@@ -121,7 +121,7 @@ const form = (about, file) => {
 const bring = (path, cookie, method, about, file) => call(path, { method, cookie, body: form(about, file) });
 
 // Those that come with the site are there without anyone doing anything, a few with each request, and only once.
-for (let n = 0; n < 12; n++) await seen();
+for (let n = 0; n < BUILT_IN.length / 3; n++) await seen();
 const site19 = await seen();
 assert.equal(site19.length, BUILT_IN.length);
 assert.deepEqual([...new Set(site19.map((m) => `${m.author} ${m.origin} ${m.official} ${m.revision} ${m.mine}`))], ['project2.build stock 1 1 0']);
@@ -488,6 +488,26 @@ for (const table of ['versions', 'bench']) assert.equal(rows(table), 0, table);
   assert.deepEqual([part.headers.get('Content-Type'), await part.text()], ['application/octet-stream', 'packed']);
   assert.equal((await ask('/engine-ffffffffffff.wasm')).status, 404);
   assert.equal((await ask('/engine-0123456789ab.wasm', 'POST')).status, 404);
+}
+// A wrong address gets a page of ours, still as 404; a missing file does not.
+{
+  const pages = { '/module': '<title>Module - Loomwerks</title><p>', '/404': 'nothing here' };
+  const ASSETS = { fetch: async (request) => { const body = pages[new URL(request.url).pathname]; return body ? new Response(body, { headers: { ETag: '"1"' } }) : new Response('', { status: 404 }); } };
+  const ask = (path) => worker.fetch(new Request(`https://loomwerks.project2.build${path}`), { ...env, ASSETS });
+  const lost = await ask('/no/such');
+  assert.deepEqual([lost.status, await lost.text(), lost.headers.get('ETag')], [404, 'nothing here', null]);
+  assert.equal(await (await ask('/no.js')).text(), '');
+  // A public module's link says what it is where it is pasted; a private or unknown one says nothing.
+  const row = (id, name, visibility) => env.DB.prepare("INSERT INTO modules (id, user_id, name, kind, fits, about, source, status, visibility, origin, plugs, pins, words, revision, created, updated, published) VALUES (?, 'nobody', ?, 'ecu', 'Any', 'First.', '', '', ?, 'stock', 1, 4, '', 1, 1, 86400, 1)").bind(id, name, visibility).run();
+  const [open, shut] = ['aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002'];
+  await row(open, '<b>"Box" & $& co', 'public');
+  await row(shut, 'Secret thing', 'private');
+  const said = await (await ask(`/module?id=${open}`)).text();
+  assert.ok(said.includes('<title>&lt;b&gt;&quot;Box&quot; &amp; $&amp; co - Loomwerks</title>') && said.includes('Any. 1 connector, 4 pins. First.') && !said.includes('<b>'), said);
+  for (const id of [shut, 'nonsense']) assert.equal(await (await ask(`/module?id=${id}`)).text(), pages['/module']);
+  const map = await (await ask('/sitemap.xml')).text();
+  assert.ok(map.includes(`module?id=${open}</loc><lastmod>1970-01-02<`) && !map.includes(shut));
+  await env.DB.prepare('DELETE FROM modules WHERE user_id = ?').bind('nobody').run();
 }
 // project2.build shows its own front page and the files that page needs, and nothing of Loomwerks.
 {

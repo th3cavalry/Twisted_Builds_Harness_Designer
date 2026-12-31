@@ -282,6 +282,7 @@ async function handle(request, env) {
     if (path === '/' && env.ASSETS) return page(env, new Request(new URL('/project2', url), request));
     if (!/^\/[\w./-]+\.(js|css|woff2|tbh|txt)$/.test(path)) return Response.redirect('https://project2.build/', 302);
   }
+  if (path === '/sitemap.xml') return sitemap(env);
   if (path === '/source') return Response.redirect(SOURCE, 302);
 
   const auth = path.match(/^\/auth\/(google|github)(\/callback)?$/);
@@ -380,13 +381,48 @@ async function engine(request, env) {
     'X-Content-Type-Options': 'nosniff' } });
 }
 
+const inHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// What a link to a public module shows where it is pasted: its name and what it is, instead of just "Module".
+async function moduleHead(env, id) {
+  const m = await env.DB.prepare("SELECT name, fits, about, plugs, pins FROM modules WHERE id = ? AND visibility = 'public'").bind(id).first();
+  if (!m) return '';
+  const title = inHtml(`${m.name} - Loomwerks`);
+  const says = [m.fits, `${m.plugs} ${m.plugs === 1 ? 'connector' : 'connectors'}, ${m.pins} pins`, m.about.split('\n')[0]].filter(Boolean).join('. ').replace(/\.\. /g, '. ').slice(0, 200);
+  return `<title>${title}</title>\n<meta name="description" content="${inHtml(says)}">\n<meta property="og:title" content="${title}">\n<meta property="og:description" content="${inHtml(says)}">\n`
+    + `<meta property="og:type" content="website">\n<meta property="og:url" content="https://${HOME}/module?id=${id}">\n<meta property="og:image" content="https://${HOME}/share.png">\n<meta name="twitter:card" content="summary_large_image">`;
+}
+
+// For search engines: the pages to read and every public module.
+async function sitemap(env) {
+  const { results } = await env.DB.prepare("SELECT id, updated FROM modules WHERE visibility = 'public' ORDER BY updated DESC LIMIT 5000").all();
+  const urls = ['/', '/bench', '/changelog', '/terms'].map((p) => `<url><loc>https://${HOME}${p}</loc></url>`)
+    .concat(results.map((m) => `<url><loc>https://${HOME}/module?id=${m.id}</loc><lastmod>${new Date(m.updated * 1000).toISOString().slice(0, 10)}</lastmod></url>`));
+  return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`, { headers: { 'Content-Type': 'application/xml', 'Cache-Control': 'public, max-age=3600' } });
+}
+
 // A page as it was published. Without no-transform Cloudflare adds its visitor counter (Web Analytics), and web/terms.html says
 // that there is none.
 async function page(env, request) {
+  const url = new URL(request.url);
+  const send = (body, from, status) => {
+    const sent = new Response(body, { status: status || from.status, headers: from.headers });
+    sent.headers.set('Cache-Control', 'public, max-age=0, must-revalidate, no-transform');
+    if (status || typeof body === 'string') for (const name of ['ETag', 'Content-Length']) sent.headers.delete(name); // no longer the published file
+    return sent;
+  };
+  const id = /^\/module$/.test(url.pathname) && url.searchParams.get('id');
+  if (request.method === 'GET' && id && /^[0-9a-f-]{36}$/.test(id) && env.DB) {
+    const head = await moduleHead(env, id).catch(() => '');
+    if (head) {
+      const whole = await env.ASSETS.fetch(new Request(request.url)); // whole: without If-None-Match
+      if (whole.status === 200) return send((await whole.text()).replace(/<title>[^<]*<\/title>/, () => head), whole);
+    }
+  }
   const found = await env.ASSETS.fetch(request);
-  const sent = new Response(found.body, found);
-  sent.headers.set('Cache-Control', 'public, max-age=0, must-revalidate, no-transform');
-  return sent;
+  if (found.status !== 404 || !['GET', 'HEAD'].includes(request.method) || !/\/[^.]*(\.html)?$/.test(url.pathname)) return send(found.body, found);
+  const lost = await env.ASSETS.fetch(new Request(new URL('/404', url)));
+  return lost.status === 200 ? send(lost.body, lost, 404) : send(found.body, found);
 }
 
 // A fault of ours is written down (server/errors.js) and answered plainly, instead of with Cloudflare's error page.

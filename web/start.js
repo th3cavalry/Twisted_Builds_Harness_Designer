@@ -4,7 +4,18 @@ import { el, icon } from './kit.js';
 import { TEMPLATES } from './templates.js';
 
 // web/account.js listens: it can add to the design, import and open files.
-const ask = (what) => dispatchEvent(new CustomEvent('startwith', { detail: what }));
+// It starts a moment after this screen shows, so a choice made before that waits for it.
+let early = '';
+const ask = (what) => {
+  if (!dispatchEvent(new CustomEvent('startwith', { detail: what, cancelable: true }))) return; // taken
+  early = what;
+  document.querySelector('.starts')?.setAttribute('aria-busy', 'true');
+};
+globalThis.addEventListener?.('startready', () => {
+  document.querySelector('.starts')?.removeAttribute('aria-busy');
+  if (early) ask(early);
+  early = '';
+});
 let listed = false; // the templates are open
 
 export function startScreen(add) {
