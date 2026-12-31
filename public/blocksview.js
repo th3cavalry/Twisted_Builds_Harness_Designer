@@ -272,4 +272,4 @@ export function setupBlocks(page) {
   return { list, save, start };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["blocksview.js"] = "c216650";
+;if (globalThis.pageFiles) pageFiles.seen["blocksview.js"] = "14ee080";

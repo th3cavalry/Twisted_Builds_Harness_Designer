@@ -14,6 +14,8 @@ import { readHarness } from './tbh.js';
 import { bodyOf, fail, isAdmin, json, now, octets, randomToken, readLimited, sha256, text } from './util.js';
 
 const SOURCE = 'https://github.com/th3cavalry/loomwerks'; // the one place to change it
+const HOME = 'loomwerks.project2.build';
+const FORMER = 'harness.project2.build'; // its address until 2026-12-30. Links to it still work.
 const MAX_BYTES = 1_500_000; // under D1's row limit
 const MAX_DESIGNS = 100;
 const SESSION_SECONDS = 30 * 24 * 3600;
@@ -70,6 +72,15 @@ function credentials(env, provider) {
   return id && secret ? { id, secret } : null;
 }
 
+// GitHub and Google were told the former address, and send people back only there. It passes them on (moved()).
+const returnsTo = (url, provider) => `${url.hostname === HOME ? `https://${FORMER}` : url.origin}/auth/${provider}/callback`;
+// Where a page of the former address is now, or null. Not the rest: the page reader still talks to the former address, and
+// /edit?former opens the editor there, since a browser keeps unsaved work and the parts library by address.
+function moved(request, url) {
+  if (url.hostname !== FORMER || request.method !== 'GET' || url.searchParams.has('former')) return null;
+  return url.pathname.startsWith('/auth/') || /^\/(\w*(\.html)?)$/.test(url.pathname) ? redirect(`https://${HOME}${url.pathname}${url.search}`) : null;
+}
+
 function login(env, url, provider) {
   const keys = credentials(env, provider);
   if (!keys) return fail(503, 'That sign-in is not set up yet.');
@@ -77,7 +88,7 @@ function login(env, url, provider) {
   const target = new URL(PROVIDERS[provider].authorize);
   target.search = new URLSearchParams({
     client_id: keys.id,
-    redirect_uri: `${url.origin}/auth/${provider}/callback`,
+    redirect_uri: returnsTo(url, provider),
     response_type: 'code',
     scope: PROVIDERS[provider].scope,
     state,
@@ -101,7 +112,7 @@ async function callback(request, env, url, provider) {
       client_secret: keys.secret,
       code,
       grant_type: 'authorization_code',
-      redirect_uri: `${url.origin}/auth/${provider}/callback`,
+      redirect_uri: returnsTo(url, provider),
     }),
   });
   const token = tokenReply.ok ? (await tokenReply.json()).access_token : null;
@@ -592,8 +603,10 @@ async function designs(request, env, user, url, id) {
 async function handle(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
+  const now = moved(request, url);
+  if (now) return now;
   if (url.hostname === 'project2.build') {
-    // The front page of the whole domain. Loomwerks itself lives at harness.project2.build.
+    // The front page of the whole domain. Loomwerks itself lives at HOME.
     if (path === '/' && env.ASSETS) return env.ASSETS.fetch(new Request(new URL('/project2', url), request));
     if (!/^\/[\w./-]+\.(js|css|woff2|tbh|txt)$/.test(path)) return Response.redirect('https://project2.build/', 302);
   }

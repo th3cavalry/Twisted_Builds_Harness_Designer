@@ -161,4 +161,4 @@ export function harnessPicture(design, { near = 0.55, lens = false } = {}) {
   return box;
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["picture.js"] = "c216650";
+;if (globalThis.pageFiles) pageFiles.seen["picture.js"] = "14ee080";

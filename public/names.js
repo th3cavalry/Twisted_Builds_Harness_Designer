@@ -60,4 +60,4 @@ export function byPins(wires, connectors) {
   return [...wires].sort((a, b) => at(a) - at(b));
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["names.js"] = "c216650";
+;if (globalThis.pageFiles) pageFiles.seen["names.js"] = "14ee080";

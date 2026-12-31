@@ -252,4 +252,4 @@ export function bring(design, copy, before, newest, difference) {
   return { change: { connectors, splices: marks('splices', difference.splice), freeEnds: marks('freeEnds', difference.free) }, kept };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["blocks.js"] = "c216650";
+;if (globalThis.pageFiles) pageFiles.seen["blocks.js"] = "14ee080";

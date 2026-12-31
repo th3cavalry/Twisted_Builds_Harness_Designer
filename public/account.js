@@ -162,7 +162,7 @@ async function startAccount(app) {
     const rows = designs.map((d) => {
       const factory = d.factory && JSON.parse(d.factory);
       const lines = [`${d.name} (${d.shared ? 'public' : 'private'}, ${new Date(d.updated * 1000).toLocaleDateString()})`];
-      if (design.takedown) lines.push(`Taken down after a copyright notice: ${design.takedown}. See the Terms page if that is wrong.`);
+      if (d.takedown) lines.push(`Taken down after a copyright notice: ${d.takedown}. See the Terms page if that is wrong.`);
       if (factory) lines.push(states[factory.state] + (factory.note ? `. Moderator: ${factory.note}` : ''));
       return row(
         lines.join('\n'),
@@ -659,4 +659,4 @@ async function startAccount(app) {
   if (query.has('import')) importPins();
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["account.js"] = "c216650";
+;if (globalThis.pageFiles) pageFiles.seen["account.js"] = "14ee080";

@@ -39,4 +39,4 @@ export async function take(token) {
   return null;
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["handoff.js"] = "c216650";
+;if (globalThis.pageFiles) pageFiles.seen["handoff.js"] = "14ee080";

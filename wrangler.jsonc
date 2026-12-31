@@ -5,13 +5,14 @@
   "workers_dev": false,
   "preview_urls": false,
   "routes": [
+    { "pattern": "loomwerks.project2.build", "custom_domain": true },
     { "pattern": "harness.project2.build", "custom_domain": true },
     { "pattern": "project2.build", "custom_domain": true }
   ],
   "assets": {
     "directory": "public", "binding": "ASSETS",
     // project2.build has its own front page: these pages go through worker.js, which looks at the address.
-    "run_worker_first": ["/", "/index*", "/edit*", "/bench*", "/readers*", "/changelog*", "/project2*"]
+    "run_worker_first": ["/", "/index*", "/edit*", "/bench*", "/readers*", "/changelog*", "/project2*", "/terms*", "/errors*"]
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "loomwerks", "database_id": "dbbedefa-9fd4-41ff-857d-189426f6da1f" }
