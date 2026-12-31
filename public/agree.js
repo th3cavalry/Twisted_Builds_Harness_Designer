@@ -52,4 +52,4 @@ function ask({ terms }) {
   });
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["agree.js"] = "c011a49";
+;if (globalThis.pageFiles) pageFiles.seen["agree.js"] = "c4090ae";

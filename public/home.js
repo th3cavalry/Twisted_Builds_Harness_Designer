@@ -88,4 +88,4 @@ if (user) {
   design('example.tbh').then((d) => $('hero-picture').append(harnessPicture(d, { near: 0.8, lens: true }))).catch(() => {});
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["home.js"] = "c011a49";
+;if (globalThis.pageFiles) pageFiles.seen["home.js"] = "c4090ae";

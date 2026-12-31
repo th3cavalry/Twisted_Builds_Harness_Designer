@@ -288,4 +288,4 @@ async function draw() {
   if (e.status !== 404) window.tellError?.(e, 'A module page');
 });
 
-;if (globalThis.pageFiles) pageFiles.seen["module.js"] = "c011a49";
+;if (globalThis.pageFiles) pageFiles.seen["module.js"] = "c4090ae";

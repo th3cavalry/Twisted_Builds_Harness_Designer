@@ -287,7 +287,7 @@ async function handle(request, env) {
   if (auth && request.method === 'GET')
     return auth[2] ? callback(request, env, url, auth[1]) : login(env, url, auth[1]);
 
-  if (/^\/engine-[0-9a-f]{12}\.wasm$/.test(path)) return engine(request, env);
+  if (/^\/engine-[0-9a-f]{12}(\.wasm|-\d+\.part)$/.test(path)) return engine(request, env);
   if (!path.startsWith('/api/')) return env.ASSETS ? env.ASSETS.fetch(request) : fail(404, 'Not found.');
 
   // The machine that reads pages signs in with its own key, not a cookie.
@@ -375,7 +375,7 @@ async function engine(request, env) {
   const kept = await env.ASSETS.fetch(new Request(`${request.url}.gz`, { method: request.method }));
   if (kept.status !== 200) return fail(404, 'Not found.');
   return new Response(kept.body, { encodeBody: 'manual', headers: {
-    'Content-Type': 'application/wasm', 'Content-Encoding': 'gzip', 'Cache-Control': 'public, max-age=31536000, immutable',
+    'Content-Type': request.url.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream', 'Content-Encoding': 'gzip', 'Cache-Control': 'public, max-age=31536000, immutable',
     'X-Content-Type-Options': 'nosniff' } });
 }
 

@@ -271,4 +271,4 @@ export function setupModules(page) {
   return { list, save, start };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["modulesview.js"] = "c011a49";
+;if (globalThis.pageFiles) pageFiles.seen["modulesview.js"] = "c4090ae";

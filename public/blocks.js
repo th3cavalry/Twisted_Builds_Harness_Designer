@@ -350,4 +350,4 @@ export function bring(design, copy, before, newest, difference) {
   return { change: { connectors, splices: marks('splices', difference.splice), freeEnds: marks('freeEnds', difference.free) }, kept };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["blocks.js"] = "c011a49";
+;if (globalThis.pageFiles) pageFiles.seen["blocks.js"] = "c4090ae";
