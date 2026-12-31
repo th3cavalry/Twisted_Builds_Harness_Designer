@@ -32,8 +32,10 @@ The published folder also needs example.tbh (example_harness/S10_harness_design.
 @fontsource/barlow-semi-condensed, SIL OFL, with the LICENSE), and barlow-400.ttf, the 400 file converted with
 fontTools for the drawing area.
 
-After copying the files to the published folder run `python3 web/stamp.py FOLDER VERSION`: web/load.js then reloads a
-page that got a mix of old and new files, which happens for a minute after each publish.
+After copying the files to the published folder run `python3 web/stamp.py FOLDER VERSION`: it puts the scripts and
+styles in `v/VERSION/`, which browsers may keep for good, points the pages there, and keeps the folder before it for pages that are
+still open. web/load.js, inside each page, tries again when a file does not arrive, as happens for a minute after each publish,
+and in the end names the file and notes it in the error log.
 
 ## project2.build
 web/project2.html is the front page of the whole domain. The same Worker serves both addresses: server/worker.js shows

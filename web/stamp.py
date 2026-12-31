@@ -3,6 +3,8 @@
 import gzip
 import hashlib
 import pathlib
+import re
+import shutil
 import sys
 
 folder, version = pathlib.Path(sys.argv[1]), sys.argv[2]
@@ -37,6 +39,33 @@ if editor.read_text().count("enginePieces = []") != 1:
     sys.exit("edit.html does not list the pieces once")
 editor.write_text(editor.read_text().replace(f"'{ENGINE}'", f"'{name}'").replace("enginePieces = []", f"enginePieces = {[len(p) for p in pieces]}"))
 print(f"{name}: {len(wasm):,} bytes, {len(packed):,} compressed")
-for script in folder.glob("*.js"):
-    # Workers and other places without a page have no pageFiles.
-    script.write_text(script.read_text() + f'\n;if (globalThis.pageFiles) pageFiles.seen["{script.name}"] = "{version}";\n')
+# Scripts, styles and what they import go into a folder of this version (web/load.js says why). The folder before it stays, for
+# pages that are still open.
+root = folder / "v"
+root.mkdir(exist_ok=True)
+older = sorted((d for d in root.iterdir() if d.name != version), key=lambda d: int((d / "made").read_text()) if (d / "made").exists() else 0)
+for old in older[:-1]:
+    shutil.rmtree(old)
+new = root / version
+shutil.rmtree(new, ignore_errors=True)
+new.mkdir()
+(new / "made").write_text(str(1 + max([int((d / "made").read_text()) for d in older if (d / "made").exists()], default=0)))
+for file in [*folder.glob("*.js"), *folder.glob("*.css")]:
+    text = file.read_text()
+    if file.suffix == ".css":
+        text = text.replace("url(fonts/", "url(../../fonts/")
+    (new / file.name).write_text(text)
+    file.unlink()
+for name in ("pdf", "yaml"):
+    if (folder / name).exists():
+        shutil.copytree(folder / name, new / name)
+        shutil.rmtree(folder / name)
+here = {f.name for f in new.iterdir()}
+def moved(match):
+    if match[2] not in here:
+        sys.exit(f"a page asks for {match[2]}, which is not there")
+    return f"{match[1]}v/{version}/{match[2]}"
+for page in folder.glob("*.html"):
+    text = re.sub(r'(\b(?:src|href)=")([\w-]+\.(?:js|css))(?=")', moved, page.read_text())
+    page.write_text(re.sub(r"((?:from |import\()'\./)([\w-]+\.js)(?=')", moved, text))
+(folder / "_headers").write_text("/v/*\n  Cache-Control: public, max-age=31536000, immutable\n")
