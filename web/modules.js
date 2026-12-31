@@ -703,10 +703,191 @@ const LIST = [
           + 'VVT|Injector 2|Injector 1' },
     ],
   },
+  {
+    id: 'motec-pdm15', kind: 'power', maker: 'MoTeC', name: 'PDM15',
+    note: 'Outputs 1 to 8 come out on two pins each: wire both for the full 20 A.',
+    source: ['PDM15 datasheet, 2023-06-07', 'https://cdn.shopify.com/s/files/1/0796/0503/9426/files/CDS14104_PDM15_Power_Distribution_Module.pdf'],
+    plugs: [
+      { label: 'A', partNumber: '', description: 'Superseal 34-pin, keying 1, MoTeC 65044', names: 'A', superseal: true,
+        pins: '20 A output 1|8 A output 9|20 A output 2|8 A output 10|20 A output 3|8 A output 11|'
+          + '20 A output 4|8 A output 12|20 A output 5|20 A output 1|8 A output 13|20 A output 2|'
+          + '8 A output 14|20 A output 3|8 A output 15|20 A output 4|20 A output 5|-|Digital in 2|-|'
+          + 'Digital in 4|-|Digital in 7|-|-|Battery negative|Digital in 1|0 V|Digital in 3|Digital in 5|'
+          + 'Digital in 6|Digital in 8|Digital in 9|Digital in 10' },
+      { label: 'B', partNumber: '', description: 'Superseal 26-pin, keying 1, MoTeC 65045', names: 'B', superseal: true,
+        pins: '-|-|20 A output 6|-|20 A output 7|-|20 A output 8|-|20 A output 6|-|20 A output 7|-|'
+          + '20 A output 8|-|Digital in 13|-|Digital in 15|Battery negative|-|Digital in 11|Digital in 12|'
+          + '0 V|Digital in 14|Digital in 16|CAN low|CAN high' },
+      { label: 'Stud', partNumber: '', description: 'M6 stud, eyelet and nut', names: 'C',
+        pins: 'Battery positive' },
+    ],
+  },
+  {
+    id: 'motec-pdm30', kind: 'power', maker: 'MoTeC', name: 'PDM30',
+    note: 'Outputs 1 to 8 come out on two pins each: wire both for the full 20 A.',
+    source: ['PDM30 datasheet, 2023-06-07', 'https://cdn.shopify.com/s/files/1/0796/0503/9426/files/CDS14103_PDM30_Power_Distribution_Module.pdf'],
+    plugs: [
+      { label: 'A', partNumber: '', description: 'Superseal 34-pin, keying 1, MoTeC 65044', names: 'A', superseal: true,
+        pins: '20 A output 1|8 A output 9|20 A output 2|8 A output 10|20 A output 3|8 A output 11|'
+          + '20 A output 4|8 A output 12|20 A output 5|20 A output 1|8 A output 13|20 A output 2|'
+          + '8 A output 14|20 A output 3|8 A output 15|20 A output 4|20 A output 5|8 A output 16|'
+          + 'Digital in 2|8 A output 17|Digital in 4|8 A output 18|Digital in 7|8 A output 19|8 A output 20|'
+          + 'Battery negative|Digital in 1|0 V|Digital in 3|Digital in 5|Digital in 6|Digital in 8|'
+          + 'Digital in 9|Digital in 10' },
+      { label: 'B', partNumber: '', description: 'Superseal 26-pin, keying 1, MoTeC 65045', names: 'B', superseal: true,
+        pins: '8 A output 21|8 A output 22|20 A output 6|8 A output 23|20 A output 7|8 A output 24|'
+          + '20 A output 8|8 A output 25|20 A output 6|8 A output 26|20 A output 7|8 A output 27|'
+          + '20 A output 8|8 A output 28|Digital in 13|8 A output 29|Digital in 15|Battery negative|'
+          + '8 A output 30|Digital in 11|Digital in 12|0 V|Digital in 14|Digital in 16|CAN low|CAN high' },
+      { label: 'Stud', partNumber: '', description: 'M6 stud, eyelet and nut', names: 'C',
+        pins: 'Battery positive' },
+    ],
+  },
+  {
+    id: 'motec-c125', kind: 'dash', maker: 'MoTeC', name: 'C125',
+    note: 'The analog inputs and aux outputs need MoTeC\'s I/O upgrade.',
+    source: ['MoTeC C125 product page', 'https://www.motec.com.au/products/C125'],
+    plugs: [
+      { label: '34-pin', partNumber: '', description: 'Superseal 34-pin, keying 1, MoTeC 65044', names: '', superseal: true,
+        pins: 'Ethernet transmit -|Ethernet transmit +|Analog voltage 1 (I/O upgrade)|'
+          + 'Analog voltage 2 (I/O upgrade)|Analog voltage 3 (I/O upgrade)|Analog voltage 4 (I/O upgrade)|'
+          + 'Sensor 8V|Sensor 5V|Sensor 0V|Ethernet receive -|Ethernet receive +|'
+          + 'Analog voltage 5 (I/O upgrade)|Analog voltage 6 (I/O upgrade)|Digital in 1|Digital in 2|'
+          + 'Analog temperature 1 (I/O upgrade)|Analog temperature 2 (I/O upgrade)|CAN 1 low|CAN 1 high|'
+          + 'RS232-1 transmit|Speed 1|Speed 2|Speed 3|Video in 1|RS232-2 receive|CAN 2 low / RS232 ground|'
+          + 'CAN 2 high / RS232 receive|RS232-1 receive|Aux output 1 (I/O upgrade)|'
+          + 'Aux output 2 (I/O upgrade)|Aux output 3 (I/O upgrade)|Aux output 4 (I/O upgrade)|'
+          + 'Battery positive|Battery negative' },
+    ],
+  },
+  {
+    id: 'motec-c1212', kind: 'dash', maker: 'MoTeC', name: 'C1212',
+    note: 'The analog inputs, aux outputs and video input need MoTeC\'s I/O upgrade.',
+    source: ['C1212 datasheet, 2016-06-28', 'https://cdn.shopify.com/s/files/1/0798/0249/files/18054_C1212_Display_Logger_Datasheet_1.pdf'],
+    plugs: [
+      { label: '34-pin', partNumber: '', description: 'Superseal 34-pin, keying 1, MoTeC 65044', names: '', superseal: true,
+        pins: 'Ethernet transmit -|Ethernet transmit +|Analog voltage 1 (I/O upgrade)|'
+          + 'Analog voltage 2 (I/O upgrade)|Analog voltage 3 (I/O upgrade)|Analog voltage 4 (I/O upgrade)|'
+          + 'Sensor 8V|Sensor 5V|Sensor 0V / video ground|Ethernet receive -|Ethernet receive +|'
+          + 'Analog voltage 5 (I/O upgrade)|Analog voltage 6 (I/O upgrade)|Digital in 1|Digital in 2|'
+          + 'Analog temperature 1 (I/O upgrade)|Analog temperature 2 (I/O upgrade)|CAN 1 low|CAN 1 high|'
+          + 'RS232-1 transmit|Speed 1|Speed 2|Speed 3|Video in 1 (I/O upgrade)|RS232-2 receive|'
+          + 'CAN 2 low / RS232 ground|CAN 2 high / RS232 receive|RS232-1 receive|Aux output 1 (I/O upgrade)|'
+          + 'Aux output 2 (I/O upgrade)|Aux output 3 (I/O upgrade)|Aux output 4 (I/O upgrade)|'
+          + 'Battery positive|Battery negative' },
+    ],
+  },
+  {
+    id: 'aim-pdm08', kind: 'power', maker: 'AiM', name: 'PDM08',
+    note: 'Power outs 1 and 8 have two pins each. Out 1 is rated up to 25 A, out 8 up to 20 A with a series diode inside. The display and USB sockets are not here.',
+    source: ['PDM08 technical sheet 1.15', 'https://dwls.aim-sportline.com/technical-sheets/aim_pdm08_tech_sheet.pdf'],
+    plugs: [
+      { label: '35-pin', partNumber: '776164-1', description: 'AMPSEAL 35-pin, black', names: '', like: '776164-1',
+        pins: 'Power out 1|Power out 2|CAN AiM high|Power out 3|CAN ECU low|Power out 4|Power out 5|'
+          + 'Channel in 1|Power out 6|Channel in 2|Power out 7|Power out 8|Power out 1|+Vb ext CAN|'
+          + 'CAN AiM low|CAN ECU high|Ground|CAN 2 low|CAN 2 high|Channel in 3|Channel in 4|+5V reference|'
+          + 'Power out 8|LIN|Ignition switch|+Vb out CAN|Ground|Speed 1|Speed 2|Channel in 5|+5V reference|'
+          + '+Vb out|Channel in 6|Ground|Ground' },
+      { label: 'Battery', partNumber: '', description: 'Amphenol Surlok, 100 A', names: '',
+        pins: 'Battery, 9 to 15 V' },
+    ],
+  },
+  {
+    id: 'aim-pdm32', kind: 'power', maker: 'AiM', name: 'PDM32',
+    note: 'High power out 1 has a series diode inside. The display, USB and video sockets are not here.',
+    source: ['PDM32 technical sheet 1.18', 'https://dwls.aim-sportline.com/technical-sheets/aim_pdm32_tech_sheet.pdf'],
+    plugs: [
+      { label: 'Black', partNumber: '776164-1', description: 'AMPSEAL 35-pin, black', names: '', like: '776164-1',
+        pins: 'High power out 1|Mid power out 1|Mid power out 2|Mid power out 3|Mid power out 4|'
+          + 'Mid power out 5|Mid power out 6|Mid power out 7|Mid power out 8|Ground|CAN AiM low|'
+          + 'High power out 2|High power out 1|Low power out 1|Low power out 2|Low power out 3|'
+          + 'Low power out 4|Low power out 5|Low power out 6|Low power out 7|Low power out 8|CAN AiM high|'
+          + 'High power out 2|High power out 3|High power out 3|Channel in 11|Channel in 12|CAN 2 high|'
+          + 'CAN 2 low|CAN ECU high / RS232 TX|CAN ECU low / RS232 RX|+Vb ext CAN|+Vb out CAN|'
+          + 'High power out 4|High power out 4' },
+      { label: 'Gray', partNumber: '776164-4', description: 'AMPSEAL 35-pin, gray', names: '', like: '776164-4',
+        pins: 'Half bridge out 1|Half bridge out 1|Low power out 9|Mid power out 9|Mid power out 10|'
+          + 'Low power out 10|Low power out 11|Mid power out 11|Mid power out 12|Low power out 12|'
+          + 'Half bridge out 2|Half bridge out 2|Power ground|Power ground|LIN|+5V analog reference|+Vb out|'
+          + 'Ground|Speed 2|Speed 1|Channel in 9|Channel in 10|Ignition switch|Half bridge out 3|'
+          + 'Half bridge out 3|Channel in 1|Channel in 2|Channel in 3|Channel in 4|Channel in 5|'
+          + 'Channel in 6|Channel in 7|Channel in 8|Half bridge out 4|Half bridge out 4' },
+      { label: 'Battery', partNumber: '', description: 'Amphenol Surlok, 120 A', names: '',
+        pins: 'Battery, 9 to 15 V' },
+    ],
+  },
+  {
+    id: 'link-razor-pdm', kind: 'power', maker: 'Link', name: 'Razor PDM',
+    note: 'Each high power output uses two pins. The two battery terminals are M6 studs and are not here.',
+    source: ['Link knowledge base, Razor PDM pinout', 'https://kb.linkecu.com/pdm-kb/latest/circuit-breaker-preset'],
+    plugs: [
+      { label: '26-pin', partNumber: '', description: 'Superseal 1.0, 26-pin, Link C plug', names: '', superseal: true,
+        pins: 'High power out 2|-|CAN high|Ignition switch|Sensor 5V|Sensor ground|High power out 3|'
+          + 'High power out 2|-|CAN low|Sensor 5V|Sensor ground|High power out 3|High power out 1|ADIO 2|'
+          + 'ADIO 4|ADIO 6|ADIO 8|High power out 4|High power out 1|ADIO 1|ADIO 3|ADIO 5|ADIO 7|-|'
+          + 'High power out 4' },
+    ],
+  },
+  {
+    id: 'maxxecu-pdm20', kind: 'power', maker: 'MaxxECU', name: 'PDM20',
+    note: 'MaxxECU allows 10 A a pin: wire all the pins of an output for its full current. Keep its sensor ground apart from the ECU\'s.',
+    source: ['MaxxECU PDM20 documentation', 'https://www.maxxecu.com/webhelp/wirings-maxxecu_pdm20.html'],
+    plugs: [
+      { label: '1', partNumber: '4-1437290-0', description: 'Superseal 1.0, 34-pin', names: '', like: '4-1437290-0',
+        pins: 'Out 1|Out 2|Out 3|Out 4|Out 5|Out 6|Out 7|Out 8|Out 19|Out 1|Out 2|Out 3|Out 4|Out 5|Out 6|'
+          + 'Out 7|Out 8|Out 1|Out 2|Out 3|Out 4|Out 5|Out 6|Out 7|Out 8|Chassis ground|Chassis ground|'
+          + 'Chassis ground|Chassis ground|Chassis ground|Out 20|Out 20|Out 18|Out 18' },
+      { label: '2', partNumber: '3-1437290-7', description: 'Superseal 1.0, 26-pin', names: '', like: '3-1437290-7',
+        pins: 'Out 9|Out 10|Out 11|Out 12|Out 13|Out 14|Out 15|Out 9|Out 10|Out 11|Out 12|Out 13|Out 14|'
+          + 'Analog in 1 (key in)|Analog in 2|Analog in 3|Analog in 4|CAN low|Out 16|Analog in 5|'
+          + 'Analog in 6|Analog in 7|+5V sensor supply|Sensor ground|CAN high|Out 17' },
+      { label: 'Battery', partNumber: '', description: 'M6 screw', names: '',
+        pins: 'Battery positive' },
+    ],
+  },
+  {
+    id: 'ecumaster-gdi-driver', kind: 'ecu', maker: 'Ecumaster', name: 'GDI Driver',
+    note: 'Ecumaster asks for 18 AWG on supply and power ground, and 20 AWG to the injectors and pumps.',
+    source: ['GDI Driver pinout v1.1, 2025-09-18', 'https://ecumaster.com/files/devices/GDIDriver/GDI_Driver_Pinout.pdf'],
+    plugs: [
+      { label: 'A', partNumber: '1473416-2', description: 'Superseal 1.0, 26-pin', names: 'A', superseal: true,
+        pins: 'Injectors C and D high side|Injectors A and B high side|Injector D low side|'
+          + 'Injector C low side|Injector B low side|Injector A low side|Pump 1 low side|Pump 1 control|'
+          + 'Injector D control|Injector C control|Injector B control|Injector A control|Pump 1 high side|'
+          + 'Power ground|Analog out 4|Analog out 3|Analog out 2|Analog out 1|+12V supply|Power ground|'
+          + '+5V source|Analog ground|Digital ground|SENT 1|SENT 2|+12V supply' },
+      { label: 'B', partNumber: '3-1437290-8', description: 'Superseal 1.0, 26-pin', names: 'B', superseal: true,
+        pins: 'Pump 2 low side|Injector E low side|Injector F low side|Injector G low side|'
+          + 'Injector H low side|Injectors E and F high side|Injectors G and H high side|Pump 2 high side|'
+          + 'Injector E control|Injector F control|Injector G control|Injector H control|Pump 2 control|'
+          + '+12V supply|Analog out 5|Analog out 6|Analog out 7|Analog out 8|Power ground|+12V supply|'
+          + 'SENT 3|SENT 4|CAN low|CAN high|+5V source|Power ground' },
+    ],
+  },
+  {
+    id: 'emtron-sl8', kind: 'ecu', maker: 'Emtron', name: 'SL8',
+    note: 'Ignition outputs are logic level. Emtron\'s drawing puts digital in 7 and 8 on A32 and A33, as here; its table says A33 and A34, but gives A34 to the aux supply as well. Ask Emtron before you use them.',
+    source: ['SL8 pin assignment template, April 2015', 'https://cdn.shopify.com/s/files/1/0786/6659/6669/files/sl8-ecu-pin-assignment-template.pdf'],
+    plugs: [
+      { label: 'A', partNumber: '', description: 'Superseal 1.0, 34-pin', names: 'A', superseal: true,
+        pins: 'Injector 1|Injector 2|Injector 3|Injector 4|Injector 5|Injector 6|Injector 7|Injector 8|'
+          + '+8V sensor supply|Aux 1|Aux 2|Aux 3|Aux 4|Aux 5|Aux 6|Aux 7|Aux 8|Aux 9|Aux 10|Digital in 1|'
+          + 'Digital in 2|Digital in 3|Digital in 4|Digital in 5|Digital in 6|Ignition 1|Ignition 2|'
+          + 'Ignition 3|Ignition 4|Ignition 5|Ignition 6|Ignition 7 / Digital in 7|'
+          + 'Ignition 8 / Digital in 8|Aux 9 and 10 supply' },
+      { label: 'B', partNumber: '', description: 'Superseal 1.0, 34-pin', names: 'B', superseal: true,
+        pins: 'ECU supply|+5V sensor supply|EFI relay|Ignition switch|Crank index +|Crank index -|'
+          + 'Sync sensor +|Sync sensor -|Shield ground|Sensor ground|Analog volt 1|Analog volt 2|'
+          + 'Analog volt 3|Analog volt 4|Analog volt 5|Knock 1 +|Knock 1 -|Ground|Analog volt 6|'
+          + 'Analog volt 7|Analog volt 8|Analog volt 9|Analog volt 10|Knock 2 +|Knock 2 -|Ground|CAN 1 high|'
+          + 'CAN 1 low|CAN 2 high|CAN 2 low|Ethernet transmit +|Ethernet transmit -|Ethernet receive +|'
+          + 'Ethernet receive -' },
+    ],
+  },
 ];
 
 // The same places with the module's own pin names: A1, not 1.
-const DRAWN = { Link: 'Link\'s wire-side drawing', FuelTech: 'FuelTech\'s diagram' }; // the others only name the plug
+const DRAWN = { Link: 'Link\'s wire-side drawing', FuelTech: 'FuelTech\'s diagram', Emtron: 'Emtron\'s drawing', Ecumaster: 'Ecumaster\'s drawing' }; // the others only name the plug
 const withFace = (face, letter, maker) => face && { face: { source: DRAWN[maker] || 'Haltech\'s wire-side drawing', ...face, rows: face.rows.replace(/\d+/g, (n) => letter + n) } };
 
 export const MODULES = LIST.map(({ plugs, ...m }) => ({

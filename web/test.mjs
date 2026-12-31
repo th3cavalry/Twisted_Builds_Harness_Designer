@@ -187,6 +187,8 @@ assert.deepEqual(sizes, {
   'motec-m130': [34, 26], 'motec-m150': [34, 26, 34, 26], 'link-g4x-furyx': [34, 34], 'link-g4x-xtremex': [34, 34], 'link-g4x-stormx': [34, 34],
   'link-g5-voodoo-pro': [34, 34, 26], 'link-g5-voodoo-neo-4': [34, 34, 4], 'link-g5-voodoo-neo-6': [34, 34, 4], 'fueltech-ft700': [34, 34, 26, 26, 14],
   'microsquirt-v3': [35], 'speeduino-v04': [40],
+  'motec-pdm15': [34, 26, 1], 'motec-pdm30': [34, 26, 1], 'motec-c125': [34], 'motec-c1212': [34], 'aim-pdm08': [35, 1], 'aim-pdm32': [35, 35, 1],
+  'link-razor-pdm': [26], 'maxxecu-pdm20': [34, 26, 1], 'ecumaster-gdi-driver': [26, 26], 'emtron-sl8': [34, 34],
 });
 for (const m of MODULES) {
   assert.ok(KINDS[m.kind] && m.source[1].startsWith('https://'), m.id);
@@ -202,7 +204,7 @@ for (const m of MODULES) {
     drawn++;
     assert.deepEqual(faceTrouble(face.rows, c.pins.map((p) => p.label)), { missing: [], unknown: [], twice: [] }, c.label);
   }
-  assert.equal(drawn, 44); // every Superseal 1.0 plug of the MoTeC, Link and FuelTech modules, the MicroSquirt's AMPSEAL, and 20 of the older ones
+  assert.equal(drawn, 60); // every Superseal 1.0 plug of the MoTeC, Link and FuelTech modules, the MicroSquirt's AMPSEAL, and 20 of the older ones
 }
 // On paper: from the wire side, one drawing for every plug of a part number, and only with a place for every pin.
 {
@@ -344,6 +346,15 @@ for (const m of MODULES) for (const c of m.connectors.filter((x) => x.face)) {
   assert.deepEqual([pin('fueltech-ft700', 'A', 'A34').circuit, pin('fueltech-ft700', 'B', 'B29').circuit, pin('fueltech-ft700', 'D', 'D26').circuit], ['+12V from relay', 'Sensor ground', 'O2 2 heater negative']);
   assert.equal(pin('fueltech-ft700', 'B', 'B1').notes, "Maker's loom: red, shielded");
   assert.equal(pin('microsquirt-v3', '35-pin', '28').circuit, '+5V for TPS');
+  assert.deepEqual(['A17', 'A25', 'A34'].map((l) => pin('motec-pdm30', 'A', l).circuit), ['20 A output 5', '8 A output 20', 'Digital in 10']);
+  assert.deepEqual([pin('motec-pdm15', 'A', 'A25').circuit, pin('motec-pdm15', 'B', 'B18').circuit, pin('motec-pdm30', 'B', 'B19').circuit], ['', 'Battery negative', '8 A output 30']);
+  assert.deepEqual(['9', '19', '27', '33'].map((l) => pin('motec-c125', '34-pin', l).circuit), ['Sensor 0V', 'CAN 1 high', 'CAN 2 high / RS232 receive', 'Battery positive']);
+  assert.deepEqual(['15', '23', '25'].map((l) => pin('aim-pdm08', '35-pin', l).circuit), ['CAN AiM low', 'Power out 8', 'Ignition switch']);
+  assert.deepEqual([pin('aim-pdm32', 'Black', '22').circuit, pin('aim-pdm32', 'Black', '30').circuit, pin('aim-pdm32', 'Gray', '23').circuit, pin('aim-pdm32', 'Gray', '33').circuit], ['CAN AiM high', 'CAN ECU high / RS232 TX', 'Ignition switch', 'Channel in 8']);
+  assert.deepEqual(['15', '16', '21', '24', '26'].map((l) => pin('link-razor-pdm', '26-pin', l).circuit), ['ADIO 2', 'ADIO 4', 'ADIO 1', 'ADIO 7', 'High power out 4']);
+  assert.deepEqual([pin('maxxecu-pdm20', '1', '9').circuit, pin('maxxecu-pdm20', '1', '25').circuit, pin('maxxecu-pdm20', '1', '33').circuit, pin('maxxecu-pdm20', '2', '18').circuit, pin('maxxecu-pdm20', '2', '26').circuit], ['Out 19', 'Out 8', 'Out 18', 'CAN low', 'Out 17']);
+  assert.deepEqual([pin('ecumaster-gdi-driver', 'A', 'A13').circuit, pin('ecumaster-gdi-driver', 'B', 'B24').circuit], ['Pump 1 high side', 'CAN high']);
+  assert.deepEqual([pin('emtron-sl8', 'A', 'A34').circuit, pin('emtron-sl8', 'B', 'B19').circuit, pin('emtron-sl8', 'B', 'B27').circuit], ['Aux 9 and 10 supply', 'Analog volt 6', 'CAN 1 high']);
   assert.equal(pin('speeduino-v04', 'IDC40', '25').circuit, 'Crank / VR1 +');
 }
 // Connector faces.
