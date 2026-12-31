@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- The front page of project2.build; server/worker.js shows it at that address. -->
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>project2.build: free tools for car projects</title><meta name="description" content="Free tools for car builds, starting with Loomwerks, a wiring harness designer for your browser.">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>project2.build: where projects become builds</title><meta name="description" content="Where projects become builds. Free tools for car projects, starting with Loomwerks, a wiring harness designer for your browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
 <script src="load.js" data-version="dev"></script>
 <script src="theme.js"></script><link rel="stylesheet" href="site.css">
@@ -14,6 +14,7 @@
   .say { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 20px 60px; align-items: end; padding: 14px 0 84px; }
   h1 { margin: 0; font: 400 clamp(46px, 8.2vw, 104px)/.95 Barlow; letter-spacing: -.045em; } h1 b { font-weight: 600; }
   .say p { margin: 0 0 6px; font-size: 20px; line-height: 1.45; color: var(--quiet); text-wrap: pretty; }
+  .say .slogan { margin: 0 0 10px; color: var(--ink); font: 500 30px/1.15 Barlow; letter-spacing: -.015em; text-wrap: balance; }
   .stage { border-top: 1px solid var(--line); padding: 44px 0 64px; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px 40px; } .stage h2 { margin: 0; font-size: 30px; } .stage header p { margin: 8px 0 0; color: var(--quiet); }
   .lead { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 34px; align-items: center; } .lead h3 { margin: 0; font-size: 44px; display: flex; align-items: center; gap: 13px; } .lead p { margin: 14px 0 20px; font-size: 17.5px; } .lead #shot .picture { height: 100%; } .lead #shot { height: 260px; overflow: hidden; border-radius: 10px; border: 1px solid var(--line); }
   .mark { width: 46px; height: 46px; fill: none; stroke-linecap: round; flex: none; }
@@ -24,7 +25,7 @@
 <div class="in top"><a class="word" href="./">project2.<b>build</b></a><nav><a href="https://github.com/th3cavalry/loomwerks">GitHub</a></nav><div data-theme-menu></div></div>
 <canvas id="harness" role="img" aria-label="Loose wires on the left gather into a finished, sleeved harness with a connector on the right"></canvas>
 <main class="in">
-  <div class="say"><h1>project2.<b>build</b></h1><p>Every build starts as a project. These are free tools for the part in between: the planning, the wiring and the late nights.</p></div>
+  <div class="say"><h1>project2.<b>build</b></h1><div><p class="slogan">Where projects become builds.</p><p>Free tools for the part in between: the planning, the wiring and the late nights.</p></div></div>
   <section class="stage"><header><h2>Builds</h2><p>Finished enough to use</p></header>
     <div class="lead"><div><h3><svg class="mark" viewBox="0 0 48 48"><path d="M4 9c12 0 12 11 23 13" stroke="#d62728" stroke-width="5"/><path d="M4 24h23" stroke="#f2b61b" stroke-width="5"/><path d="M4 39c12 0 12-11 23-13" stroke="#1f5fd6" stroke-width="5"/><path d="M29 24h13" stroke="currentColor" stroke-width="15" stroke-linecap="butt"/></svg>Loomwerks</h3>
       <p>Design a wiring harness in your browser. Lay it out like it sits in the car, and get cut lengths and a parts list.</p><div class="go"><a class="button main" href="https://harness.project2.build">Open Loomwerks</a></div></div><div id="shot"></div></div></section>
