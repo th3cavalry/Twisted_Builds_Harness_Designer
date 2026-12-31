@@ -196,4 +196,4 @@ export function startPins(box, engine) {
   return api;
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["pins.js"] = "86274fb";
+;if (globalThis.pageFiles) pageFiles.seen["pins.js"] = "c011a49";

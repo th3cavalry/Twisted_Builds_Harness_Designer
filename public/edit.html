@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width">
 <title>Editor - Loomwerks</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
-<script data-version="86274fb">
+<script data-version="c011a49">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // For a minute after a publish the servers can mix old and new files. This notices and loads the page again.
 // web/stamp.py puts it inside each published page and marks every script with the version it belongs to.
@@ -45,6 +45,7 @@ addEventListener('load', () => {
 <script src="report.js"></script>
 <script src="theme.js"></script>
 <link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="module.css">
 <link rel="stylesheet" href="editor.css">
 <style>
   dialog { box-sizing: border-box; width: min(640px, 94vw); max-height: 85vh; }
@@ -78,11 +79,9 @@ addEventListener('load', () => {
   #reading td.doubt { background: light-dark(#ffd54f, #6b5200); white-space: nowrap; }
   #reading td.doubt input { width: calc(100% - 2.2rem); }
   dialog label :is(input[type=radio], input[type=checkbox]) { display: inline; width: auto; }
-  dialog label.agree { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0; } dialog label.agree input { flex: none; margin-top: 4px; }
-  #share, #submit, #save-block { width: min(480px, 94vw); }
   #join-list label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 10px; align-items: center; padding: 6px 0; margin: 0; border-top: 1px solid var(--line); }
   #join-list select { margin: 0; }
-  #save-block-about, #join-open { white-space: pre-line; max-height: 30vh; overflow: auto; }
+  #join-open { white-space: pre-line; max-height: 30vh; overflow: auto; }
 </style>
 </head>
 <body class="editor">
@@ -119,34 +118,10 @@ addEventListener('load', () => {
   <h3 id="title">My projects</h3>
   <form id="search" hidden><input id="words"> <button>Search</button></form>
   <ul id="list"></ul>
-  <form id="comment" hidden>
-    <label>Connector and pin (optional) <input name="place" maxlength="60" placeholder="X60001 pin 12"></label>
-    <label>Comment <textarea name="text" rows="3" maxlength="1000" required></textarea></label>
-    <button>Add comment</button>
-  </form>
   <form method="dialog"><button>Close</button></form>
 </dialog>
-<dialog id="save-block">
-  <h3>Save as a block</h3>
-  <p id="save-block-about"></p>
-  <form id="save-block-form" method="dialog">
-    <label>Name <input name="name" maxlength="100" required placeholder="ZF 6HP28, M57 plug"></label>
-    <label>Kind <select name="kind" required></select></label>
-    <label>Fits <input name="fits" maxlength="200" placeholder="BMW E70 X5 35d, 2009-2013"></label>
-    <label>Checked how?
-      <select name="status" required>
-        <option value="">Choose...</option>
-        <option value="untested">Untested</option>
-        <option value="measured">Measured on the car</option>
-        <option value="verified">Verified and running</option>
-      </select></label>
-    <label>Where the pins come from <input name="source" maxlength="300" placeholder="My own harness, or a link to the maker's page"></label>
-    <label>Note <textarea name="note" rows="3" maxlength="1000"></textarea></label>
-    <button value="send">Save</button> <button value="" formnovalidate>Cancel</button>
-  </form>
-</dialog>
 <dialog id="news">
-  <h3>Newer versions of blocks you used</h3>
+  <h3>Newer versions of modules you used</h3>
   <p>Nothing changes until you press Update. It corrects the names and notes of pins that you have not changed yourself.
     Wires, plugs and pin numbers stay as they are; what is new about them is listed for you to do.</p>
   <ul id="news-list"></ul>
@@ -154,59 +129,12 @@ addEventListener('load', () => {
 </dialog>
 <dialog id="join">
   <h3>Join</h3>
-  <p>Each line is a connection point on the block. Pick where it goes. Only CAN wires on a bus that clearly matches are filled in for you.</p>
+  <p>Each line is a connection point on the module. Pick where it goes. Only CAN wires on a bus that clearly matches are filled in for you.</p>
   <p><strong>This matches names, not messages or currents.</strong> Two modules on the same CAN wires may still not understand each other, and a fuse has to suit the wire and the module.</p>
   <form method="dialog">
     <div id="join-list"></div>
     <p id="join-open"></p>
     <button value="join">Join them</button> <button value="">Leave it all open</button>
-  </form>
-</dialog>
-<dialog id="share">
-  <h3>Share publicly</h3>
-  <p>Anyone can download the whole file, including any names and notes in it, and your display name
-     is shown. Later online saves under this name
-     update the public copy.</p>
-  <form id="details" method="dialog">
-    <label>Vehicle <input name="vehicle" maxlength="80"></label>
-    <label>Engine <input name="engine" maxlength="80"></label>
-    <label>Checked how?
-      <select name="status" required>
-        <option value="">Choose...</option>
-        <option value="untested">Untested</option>
-        <option value="measured">Measured on the car</option>
-        <option value="verified">Verified and running</option>
-      </select></label>
-    <label>Description <textarea name="description" rows="4" maxlength="1000"></textarea></label>
-    <label class="agree"><input type="checkbox" name="facts" value="yes" required> <span>This is facts I looked up or measured, or my own work. It has no copied
-      pages, drawings or paragraphs from a manual. (<a href="terms.html" target="_blank">Terms</a>)</span></label>
-    <button value="send">Share</button> <button value="" formnovalidate>Cancel</button>
-  </form>
-</dialog>
-<dialog id="submit">
-  <h3>Submit as a factory harness</h3>
-  <p>For harnesses drawn as the factory built them. The moderator reviews a copy; once approved, anyone
-     can fork it, with credit to you. Later saves do not change it until you submit again. An approved
-     template stays listed if you delete the design; use Remove from list to withdraw it. Pin
-     numbers, colors and what a wire does are facts, so use the manual you have as your source and put them in your own words.</p>
-  <form id="factory-details" method="dialog">
-    <label>Make <input name="make" maxlength="60" required placeholder="BMW"></label>
-    <label>Model <input name="model" maxlength="60" placeholder="X5"></label>
-    <label>Chassis <input name="chassis" maxlength="60" placeholder="E70"></label>
-    <label>Engine <input name="engine" maxlength="60" placeholder="M57"></label>
-    <label>Years <input name="years" maxlength="60" placeholder="2009-2013"></label>
-    <label>Checked how?
-      <select name="status" required>
-        <option value="">Choose...</option>
-        <option value="untested">Untested</option>
-        <option value="measured">Measured on the car</option>
-        <option value="verified">Verified and running</option>
-      </select></label>
-    <label>Description: which harness, connector numbers, where the information came from
-      <textarea name="description" rows="4" maxlength="1000"></textarea></label>
-    <label class="agree"><input type="checkbox" name="facts" value="yes" required> <span>This is facts I looked up or measured, or my own work. It has no copied
-      pages, drawings or paragraphs from a manual. (<a href="terms.html" target="_blank">Terms</a>)</span></label>
-    <button value="send">Submit</button> <button value="" formnovalidate>Cancel</button>
   </form>
 </dialog>
 <dialog id="pinlist">
@@ -317,7 +245,7 @@ addEventListener('load', () => {
 <script src="account.js"></script>
 <script>
   window.loadsMore = true;
-  const engineFile = 'engine-81485d96c36b.wasm'; // web/stamp.py puts the published name here
+  const engineFile = 'engine-63f2bd121beb.wasm'; // web/stamp.py puts the published name here
   const status = document.querySelector('#status');
   // The app's own files are read first, so that they are in place when it starts.
   import('./keepfiles.js').then((keep) => keep.openKept()).then((restore) => qtLoad({ preRun: [restore], locateFile: (name) => (name.endsWith('.wasm') ? engineFile : name), qt: {

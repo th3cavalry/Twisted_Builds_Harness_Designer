@@ -302,4 +302,4 @@ export async function pdfRows(pdf, pages) {
   return rows.map((row) => [...row, ...Array(width - row.length).fill('')]);
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["pinlist.js"] = "86274fb";
+;if (globalThis.pageFiles) pageFiles.seen["pinlist.js"] = "c011a49";

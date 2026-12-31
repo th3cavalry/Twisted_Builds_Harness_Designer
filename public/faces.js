@@ -204,4 +204,4 @@ export function viewSide(set) {
   }
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["faces.js"] = "86274fb";
+;if (globalThis.pageFiles) pageFiles.seen["faces.js"] = "c011a49";

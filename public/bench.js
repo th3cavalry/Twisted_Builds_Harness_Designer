@@ -444,7 +444,10 @@ async function load(kind, id, name) {
   say('Loading...');
   const reply = await fetch(`/api/${kind}/${encodeURIComponent(id)}`);
   if (!reply.ok) throw new Error(reply.status === 401 ? 'Sign in in the designer first, then reload this page.' : 'That design was not found.');
-  await open(new Uint8Array(await reply.arrayBuffer()), name, `${kind} ${id}`, id);
+  const module = kind === 'modules' ? await reply.json() : null;
+  const file = module?.harness ? await fetch(`/api/modules/${id}/file`) : reply;
+  const source = module && !module.harness ? module.data : new Uint8Array(await file.arrayBuffer());
+  await open(source, name, `${kind} ${id}`, id);
 }
 
 guard(async () => {
@@ -460,7 +463,7 @@ guard(async () => {
     if (part) $(part).click();
     return;
   }
-  for (const kind of ['designs', 'factory', 'shared'])
+  for (const kind of ['designs', 'modules'])
     if (query.get(kind)) return load(kind, query.get(kind), query.get('name') || 'Harness');
   const reply = await fetch('/api/designs').catch(() => null);
   if (!reply?.ok) return say('Sign in in the designer to see your online designs here.');
@@ -476,4 +479,4 @@ guard(async () => {
   if (!designs.length) $('mine').textContent = 'Nothing saved online yet.';
 })();
 
-;if (globalThis.pageFiles) pageFiles.seen["bench.js"] = "86274fb";
+;if (globalThis.pageFiles) pageFiles.seen["bench.js"] = "c011a49";

@@ -44,9 +44,10 @@ export async function readText(bytes, wanted) {
 // The connectors as someone at the bench sees them: their pins with the wires on them.
 export const readHarness = async (bytes) => (await readDesign(bytes)).connectors;
 
-// The connectors, the wires with their end keys, and the layout.
-export async function readDesign(bytes) {
-  const list = async (name) => (await readEntry(bytes, name)) || [];
+// The connectors, the wires with their end keys, and the layout. Takes the lists of a module (server/library.js) as well.
+export async function readDesign(source) {
+  const entry = async (name) => (source instanceof Uint8Array ? readEntry(source, name) : source[name.replace('.json', '')]);
+  const list = async (name) => (await entry(name)) || [];
   const [connectors, wires, splices, freeEnds] = [
     await list('connectors.json'), await list('wires.json'), await list('splices.json'), await list('freeEnds.json'),
   ];
@@ -87,8 +88,8 @@ export async function readDesign(bytes) {
     })),
   }));
 
-  const layout = (await readEntry(bytes, 'layout.json')) || {};
-  const { units = 'in' } = (await readEntry(bytes, 'harness.json')) || {};
+  const layout = (await entry('layout.json')) || {};
+  const { units = 'in' } = (await entry('harness.json')) || {};
   const items = new Map([...splices, ...freeEnds].map((x) => [x.id, x.label || '']));
   const ids = new Set((layout.nodes || []).map((node) => node.id));
   return {

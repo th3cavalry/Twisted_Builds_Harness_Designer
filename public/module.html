@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Module - Loomwerks</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
+<script data-version="c011a49">
+// SPDX-License-Identifier: GPL-3.0-or-later
+// For a minute after a publish the servers can mix old and new files. This notices and loads the page again.
+// web/stamp.py puts it inside each published page and marks every script with the version it belongs to.
+window.pageFiles = { version: document.currentScript.dataset.version, seen: {} };
+window.loadAgain = () => {
+  if (pageFiles.waiting) return;
+  pageFiles.waiting = true;
+  let tries = 9; // no storage: never reload over and over
+  try {
+    tries = Number(sessionStorage.getItem('loadTries'));
+    sessionStorage.setItem('loadTries', tries + 1);
+  } catch {}
+  const again = tries < 6;
+  const show = () => {
+    const note = document.createElement('p');
+    note.id = 'load-note';
+    note.setAttribute('role', 'status');
+    note.style.cssText = 'position:fixed;inset:0;z-index:99;margin:0;padding:30vh 20px 0;text-align:center;font:18px system-ui;background:Canvas;color:CanvasText';
+    note.textContent = again ? 'The site is being updated. This page opens again in a few seconds.'
+      : 'Part of this page did not load. Check your connection, wait a minute, then reload the page.';
+    document.body.append(note);
+  };
+  if (document.body) show();
+  else addEventListener('DOMContentLoaded', show);
+  if (again) setTimeout(() => location.reload(), 6000);
+};
+window.filesMatch = () => Object.values(pageFiles.seen).every((v) => v === pageFiles.version);
+addEventListener('error', (event) => {
+  if (event.target instanceof HTMLScriptElement || event.target instanceof HTMLLinkElement) loadAgain();
+}, true);
+addEventListener('load', () => {
+  if (!filesMatch()) loadAgain();
+  if (!pageFiles.waiting && !window.loadsMore) try { sessionStorage.removeItem('loadTries'); } catch {}
+});
+</script>
+<script src="report.js"></script>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="module.css">
+</head>
+<body>
+<div class="page">
+  <header class="bar">
+    <a class="brand" href="./"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M2 4.5c6 0 6 5.5 11.5 6.5" stroke="#d62728"/><path d="M2 12h11.5" stroke="#f2b61b"/><path d="M2 19.5c6 0 6-5.5 11.5-6.5" stroke="#1f5fd6"/><path d="M14.5 12h7" stroke="currentColor" style="stroke-width:8;stroke-linecap:butt"/></svg>Loomwerks</a>
+    <nav><a href="./#modules">Modules</a><a href="bench.html">Bench view</a></nav>
+    <div data-theme-menu></div>
+    <div id="who"></div>
+  </header>
+  <main id="module" aria-live="polite"><p class="empty">Loading...</p></main>
+  <p class="credit legal">Check every pin, wire and fuse against your vehicle before you rely on it. What is written here is its owner's word.</p>
+  <p data-report></p>
+</div>
+<script type="module" src="module.js"></script>
+</body>
+</html>

@@ -12,7 +12,7 @@
   "assets": {
     "directory": "public", "binding": "ASSETS",
     // project2.build has its own front page: these pages go through worker.js, which looks at the address.
-    "run_worker_first": ["/", "/index*", "/edit*", "/bench*", "/readers*", "/changelog*", "/project2*", "/terms*", "/errors*"]
+    "run_worker_first": ["/", "/index*", "/edit*", "/bench*", "/readers*", "/changelog*", "/project2*", "/terms*", "/errors*", "/module", "/module.html"]
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "loomwerks", "database_id": "dbbedefa-9fd4-41ff-857d-189426f6da1f" }
