@@ -443,4 +443,23 @@ for (const table of ['factory', 'comments', 'votes', 'factory_connectors', 'vers
   assert.equal(await (await ask('/fonts/barlow-latin-400-normal.woff2')).text(), '/fonts/barlow-latin-400-normal.woff2');
   for (const path of ['/edit', '/api/me', '/auth/github']) assert.equal((await ask(path)).headers.get('Location'), 'https://project2.build/');
 }
+// The former address sends pages on, and people coming back from GitHub, who was only told that one.
+{
+  const ASSETS = { fetch: async () => new Response('page') };
+  const ask = (address, cookie, method = 'GET') => worker.fetch(new Request(address, { method, headers: cookie ? { cookie } : {} }), { ...env, ASSETS });
+  const [was, is] = ['https://harness.project2.build', 'https://loomwerks.project2.build'];
+  for (const path of ['/', '/edit?shared=1&name=a%20b', '/bench.html?designs=2', '/terms', '/auth/github', '/auth/github/callback?code=c&state=s'])
+    assert.equal((await ask(was + path)).headers.get('location'), is + path);
+  for (const path of ['/edit?former', '/kit.js']) assert.equal(await (await ask(was + path)).text(), 'page');
+  assert.equal((await ask(`${was}/api/me`)).status, 200, 'the page reader and old open tabs keep working');
+  assert.equal(await (await ask(`${is}/`)).text(), 'page');
+  const start = await ask(`${is}/auth/github`);
+  const to = new URL(start.headers.get('location'));
+  assert.equal(to.searchParams.get('redirect_uri'), `${was}/auth/github/callback`);
+  const through = await ask(`${was}/auth/github/callback?code=c&state=${to.searchParams.get('state')}`);
+  person = 5;
+  const done = await ask(through.headers.get('location'), start.headers.getSetCookie()[0].split(';')[0]);
+  assert.equal(done.headers.get('location'), '/');
+  assert.ok(done.headers.getSetCookie().some((c) => c.startsWith('__Host-session=')), 'signed in at the new address');
+}
 console.log('all server tests passed');

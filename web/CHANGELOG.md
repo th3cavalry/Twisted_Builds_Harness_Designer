@@ -1,5 +1,8 @@
 ## 2026-12-30
 
+- **New address: loomwerks.project2.build.** Links to the old one, harness.project2.build, still work. You sign in once more at
+  the new address. If you left something unsaved in this browser, open harness.project2.build/edit?former to get to it.
+- **Fixed:** My projects did not open once you had saved a project online.
 - **Agree to the Terms:** when you sign in, you are asked once to agree to them before you save or share. You are asked
   again only if they change in a way that matters. Without an account nothing changes.
 - **Terms, copyright and privacy:** one page in plain words, linked at the bottom of every page. It says what you can share,
