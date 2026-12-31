@@ -97,4 +97,4 @@ export function editFace(engine, c, face) {
   rows.focus();
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["faceview.js"] = "0dc49ba";
+;if (globalThis.pageFiles) pageFiles.seen["faceview.js"] = "c216650";

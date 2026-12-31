@@ -107,6 +107,9 @@ async function open(bytes, name, source, id = '') {
     for (const key of Object.keys(marks)) if (marks[key] === null) delete marks[key];
     storeLocally();
     send();
+    // Notes are only kept in the account once its owner has agreed to the Terms.
+    const me = await fetch('/api/me').then((r) => r.json()).catch(() => null);
+    import('./agree.js').then(({ agreed }) => agreed(me)).then((yes) => (yes ? send() : location.reload()));
   } else if (id && reply?.status !== 401) {
     unsent = fromStorage(`${storageKey} unsent`);
     account = `/api/bench/${id}`; // no connection right now
@@ -473,4 +476,4 @@ guard(async () => {
   if (!designs.length) $('mine').textContent = 'Nothing saved online yet.';
 })();
 
-;if (globalThis.pageFiles) pageFiles.seen["bench.js"] = "0dc49ba";
+;if (globalThis.pageFiles) pageFiles.seen["bench.js"] = "c216650";

@@ -85,4 +85,4 @@ export const TEMPLATES = [
   { id: 'injectors-8', name: 'Injectors, 8 cylinders', about: 'One plug to eight injectors', make: injectors(8, 12) },
 ];
 
-;if (globalThis.pageFiles) pageFiles.seen["templates.js"] = "0dc49ba";
+;if (globalThis.pageFiles) pageFiles.seen["templates.js"] = "c216650";

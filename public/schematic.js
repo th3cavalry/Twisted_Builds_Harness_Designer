@@ -1255,4 +1255,4 @@ export function startSchematic(box, engine, { changed }) {
   };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["schematic.js"] = "0dc49ba";
+;if (globalThis.pageFiles) pageFiles.seen["schematic.js"] = "c216650";

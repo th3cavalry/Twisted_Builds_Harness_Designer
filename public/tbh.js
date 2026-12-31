@@ -116,4 +116,4 @@ export async function readDesign(bytes) {
   };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["tbh.js"] = "0dc49ba";
+;if (globalThis.pageFiles) pageFiles.seen["tbh.js"] = "c216650";

@@ -90,6 +90,9 @@ dialog.report { box-sizing: border-box; width: min(520px, 94vw); max-height: 90v
 .report textarea { box-sizing: border-box; width: 100%; }
 .report small { display: block; margin: 10px 0; color: var(--quiet); white-space: pre-line; overflow-wrap: anywhere; }
 .report .go { margin-top: 12px; }
+.agree-terms ul { padding: 0 0 0 20px; margin: 0 0 12px; } .agree-terms li { display: list-item; padding: 0; border: 0; margin: 0 0 8px; line-height: 1.4; }
+.agree-terms button:disabled { opacity: .4; cursor: default; }
+.agree-terms label.agree { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0; } .agree-terms label.agree input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; }
 @media print { [data-report] { display: none; } }
 
 /* A connector's face (faces.js). --cells: how many cavities wide it is, so small plugs do not grow huge. */
