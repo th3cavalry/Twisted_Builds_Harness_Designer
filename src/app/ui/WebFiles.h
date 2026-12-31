@@ -8,6 +8,9 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QPointer>
 #include <QRegularExpression>
 #include <QString>
@@ -15,6 +18,9 @@
 #include <QTimer>
 #include <cstdlib>
 #include <functional>
+#include <vector>
+
+#include "model/Harness.h"
 
 namespace tbh::app::web {
 
@@ -24,6 +30,33 @@ inline QString scratchPath(const QString &fileName)
     const QString folder = QStringLiteral("/tmp/web-files");
     QDir().mkpath(folder);
     return folder + u'/' + QFileInfo(fileName).fileName();
+}
+
+// Where the cavities of each connector sit, worked out by the page (web/faces.js) for
+// print/PlugFace.h. Empty if the page has no answer.
+inline QJsonObject plugFaces(const std::vector<Connector> &connectors)
+{
+    QJsonArray list;
+    for (const Connector &c : connectors) {
+        QJsonArray pins;
+        for (const Pin &p : c.pins)
+            pins.append(QJsonObject{{QStringLiteral("label"), p.label}});
+        list.append(QJsonObject{{QStringLiteral("id"), c.id}, {QStringLiteral("partNumber"), c.partNumber},
+                                {QStringLiteral("face"), c.extra[u"face"]}, {QStringLiteral("pins"), pins}});
+    }
+    const QByteArray asked = QJsonDocument(list).toJson(QJsonDocument::Compact);
+    char *answer = static_cast<char *>(EM_ASM_PTR(
+        {
+            try {
+                return stringToNewUTF8(window.tbhFaces ? window.tbhFaces(UTF8ToString($0)) : "");
+            } catch (e) {
+                return stringToNewUTF8("");
+            }
+        },
+        asked.constData()));
+    const QJsonObject faces = QJsonDocument::fromJson(QByteArray(answer)).object();
+    std::free(answer);
+    return faces;
 }
 
 inline bool download(const QString &path)

@@ -201,6 +201,20 @@ for (const m of MODULES) {
   }
   assert.equal(drawn, 20); // EMU PRO 16: 4, PRO 8: 3, Elite 1500 and 2500: 4, MaxxECU: 2, Nexus R5: 5, PD16: 2
 }
+// On paper: from the wire side, one drawing for every plug of a part number, and only with a place for every pin.
+{
+  const { facesToPrint } = await import('./faces.js');
+  const pins = (...labels) => labels.map((label) => ({ label }));
+  const typed = { rows: '1 2', side: 'mating', latch: 'left' };
+  const f = facesToPrint([
+    { id: 'a', partNumber: 'X-1', face: typed, pins: pins('1', '2') }, { id: 'b', partNumber: 'X-1 ', pins: pins('1', '2') },
+    { id: 'c', partNumber: 'X-1', pins: pins('1', '2', '3') }, { id: 'd', partNumber: '', pins: pins('1') }, { id: 'e', partNumber: 'DTM06-4S', pins: pins('1', '2', '3', '4') },
+  ]);
+  assert.deepEqual(Object.keys(f), ['a', 'b', 'e']);
+  // Typed from the front, 1 is at the left; from the wire side it is at the right, and so is the latch.
+  assert.deepEqual(f.a, { cells: [['1', 1.5, 0.5, 1], ['2', 0.5, 0.5, 1]], w: 2, h: 1, round: false, latch: 'right' });
+  assert.deepEqual(f.e.cells.map((c) => c[0]), ['4', '1', '3', '2']);
+}
 // Spot checks against the makers' pages.
 const pinOf = (id, plug, label) => MODULES.find((m) => m.id === id).connectors[plug].pins.find((p) => p.label === label);
 for (const [id, plug, label, circuit] of [

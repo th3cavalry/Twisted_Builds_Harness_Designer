@@ -140,6 +140,9 @@ Properties panel and the window to type one. A face is the connector's extra fie
 connector with the same part number, and the connector and pin at each end of a picked wire. Built-in faces are only for
 arrangements seen on a maker's drawing; the comment above them names the drawings. Add no others without one.
 
+On paper: `MainWindow::exportPdf` asks the page (`window.tbhFaces`, web/shell.js) where the cavities of each connector are,
+and `src/app/print/PlugFace.*` draws them above the pinout tables. A face without a place for every pin is not printed.
+
 ## Starting, naming and building
 
 - web/start.js is the empty harness's screen and the simple view (body class `simple` hides `.deep`). Its buttons send a
