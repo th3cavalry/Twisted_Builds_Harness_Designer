@@ -17,7 +17,8 @@ function ask({ terms }) {
   const points = make('ul');
   for (const text of [
     'Pinouts and drawings here can be wrong. Check every pin, wire and fuse against your vehicle before you rely on it.',
-    'What you make public is yours to answer for: only facts and your own work, no copied pages, drawings or paragraphs from a manual.',
+    'What you make public is yours to answer for: only facts and your own work, no copied pages, drawings or paragraphs from a manual, and no manual or database copied in bit by bit.',
+    'Factory connectors come from other people, not from the vehicles\' makers. Never work on airbags, seat belts or high voltage because of what one says.',
     'The site comes without a warranty, and what its operator can owe you is limited.',
   ]) points.append(make('li', text));
   const tick = make('input', '', { type: 'checkbox', id: 'agree-tick' });

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The panel beside the drawing: what is selected, and its settings.
+import { shareConnector } from './shareplug.js';
 import { shopLinks } from './suppliers.js';
 import { plan, showPlan } from './twist.js';
 import { deep, simpleSwitch } from './start.js';
@@ -209,6 +210,7 @@ export function startInspector(box, engine, act) {
           const p = c.pins.find((x) => x.id === pin.id);
           p.wires.length ? engine.change({ op: 'select', kind: 'wire', id: p.wires[0].id }) : act.editPins(c.id);
         } }),
+        firmware(c),
         el('section.pinlist', {}, el('div.label', {}, el('h3', {}, 'Pins'), el('button.small', { type: 'button', onclick: () => act.editPins(c.id) }, icon('grow'), 'Edit pins')),
           el('ol', {}, lines.map((p) => {
             const trouble = Object.values(p.warnings).join(' ');
@@ -220,7 +222,8 @@ export function startInspector(box, engine, act) {
           row('Boot', input('bootPartNumber', { options: () => engine.choices({ what: 'boots', id: c.id }) })), row('Backshell', input('backshellPartNumber')), row('Strain relief', input('strainReliefPartNumber'))),
         deep(fold('On the schematic', row('Pin leads', select('schematicPinSide', { both: 'Both sides', left: 'Left side', right: 'Right side' }, { empty: 'both' })), toggle('schematicReverseRows', 'Last pin at the top')), c.schematicReverseRows),
         section(null, row('Notes', input('notes', { area: true })), deep(toggle('factory', 'Factory connector', 'Already in the vehicle: not built or counted'), c.factory)),
-        deep(more('Pin label patterns and pins per sheet'))];
+        deep(more('Pin label patterns and pins per sheet')),
+        el('button.more', { type: 'button', onclick: () => shareConnector(c) }, 'Share it as a factory connector')];
     },
     splice([s]) {
       const covering = s.covering || { kind: 'none' };
@@ -300,6 +303,16 @@ export function startInspector(box, engine, act) {
   const wireList = (wires) => el('ul.wires', {}, wires.map((w) => el('li', {}, el('button', { type: 'button', onclick: () => engine.change({ op: 'select', kind: 'wire', id: w.id }) }, dot(w.base, w.stripe), el('span', {}, w.text)))));
   const points = () => (data.points.length ? section('Joins', el('ul.wires', {}, data.points.map((p) => el('li', {}, el('button', { type: 'button', disabled: !p.wire, onclick: () => engine.change({ op: 'select', kind: 'wire', id: p.wire.id }) },
     p.wire ? dot(p.wire.base, p.wire.stripe) : el('span.dot.empty'), el('span', {}, p.wired || 'Open', p.circuit ? el('small', {}, p.circuit) : null)))))) : null);
+
+  // A module can do more with later firmware (web/blocks.js). Picking one changes what its pins are called.
+  function firmware(c) {
+    const { block } = c;
+    if (!block?.firmwares?.length) return null;
+    const pick = el('select', { 'data-key': 'firmware' }, el('option', { value: '' }, 'Baseline, or not sure'), block.firmwares.map((f) => el('option', { value: f }, `${f} or later`)));
+    pick.value = block.firmware || '';
+    pick.onchange = () => dispatchEvent(new CustomEvent('pickfirmware', { detail: { block, firmware: pick.value } }));
+    return section(null, row('Firmware', pick, `Of the ${block.name}`));
+  }
 
   // Several loose wires can become one cable.
   function group(items) {

@@ -214,3 +214,52 @@ CREATE TABLE IF NOT EXISTS errors (
   fixed TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS errors_last ON errors (last);
+-- Corrections and additions for a module or a factory connector that wait for whoever put it there. data: JSON, for a module
+-- what a later firmware adds ({name, source, pins, after}), for a connector the whole of it as it should be.
+CREATE TABLE IF NOT EXISTS ideas (
+  id TEXT PRIMARY KEY,
+  item_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  data TEXT NOT NULL,
+  note TEXT NOT NULL,
+  state TEXT NOT NULL,        -- open, accepted or declined
+  reply TEXT NOT NULL DEFAULT '',
+  created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ideas_item ON ideas (item_id);
+-- Factory connectors: the plugs vehicles come with, one row for each, and what each is found on (server/factory.js).
+CREATE TABLE IF NOT EXISTS factory (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  name TEXT NOT NULL,         -- what it plugs into
+  code TEXT NOT NULL,         -- what the maker's diagrams call it
+  part_number TEXT NOT NULL,
+  manufacturer TEXT NOT NULL,
+  gender TEXT NOT NULL,
+  notes TEXT NOT NULL,
+  face TEXT NOT NULL,         -- JSON: where the pins sit (web/faces.js), or empty
+  pins TEXT NOT NULL,         -- JSON: [{label, circuit, base, stripe, size, notes}]
+  pin_count INTEGER NOT NULL,
+  known TEXT NOT NULL,        -- measured or manual
+  source TEXT NOT NULL,
+  safety INTEGER NOT NULL,    -- 1: airbags, belts or high voltage
+  hidden INTEGER NOT NULL DEFAULT 0, -- 1: taken down by the moderator
+  notice TEXT NOT NULL DEFAULT '',
+  created INTEGER NOT NULL,
+  updated INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS factory_user ON factory (user_id);
+CREATE TABLE IF NOT EXISTS factory_fits (
+  item_id TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  make TEXT NOT NULL,
+  model TEXT NOT NULL,
+  year_from INTEGER NOT NULL,
+  year_to INTEGER NOT NULL,
+  engine TEXT NOT NULL,       -- empty: any
+  trans TEXT NOT NULL,
+  drive TEXT NOT NULL,        -- FWD, RWD, AWD, 4x4 or empty
+  market TEXT NOT NULL,
+  PRIMARY KEY (item_id, position)
+);
+CREATE INDEX IF NOT EXISTS factory_fits_car ON factory_fits (make, model);

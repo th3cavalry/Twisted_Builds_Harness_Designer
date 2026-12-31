@@ -1,5 +1,14 @@
 ## 2026-12-31
 
+- **Factory connectors:** a place for the plugs vehicles come with, by make, model and year, then engine, transmission and drive. Each shows which pin does
+  what, the wire colors, and how it is known. Say whether it matches your car, send a correction to the person who shared it, or add it to your
+  harness, where it counts as already in the vehicle. Share your own from a form or from the panel of any connector in the editor. Only typed facts go in, one connector at a time, and
+  anything to do with airbags, seat belts or high voltage carries a warning. The Terms say more, so you are asked to agree to them again.
+- **Firmware on modules:** a module can now say what later firmware adds to its pins. Pick yours when you add it, or later in the panel of its connector, and
+  the pins follow. A wire on a pin that needs newer firmware than you picked shows under "to check". Anyone can suggest what a newer version does; it goes to the owner of the
+  module, who decides. The Haltech iC-7 is the first to have it.
+- **Ten CAN boards for your own gateway:** LILYGO T-2CAN (and FD) and T-CAN485, Waveshare ESP32-S3-RS485-CAN and ESP32-S3-CAN-2CH, RejsaCAN v3 and v6, MeatPi WiCAN USB, OBD and
+  PRO, and Macchina A0, each from its maker's own pinout.
 - **The original look, if you want it:** View > Original Twisted Builds look shows the same harness with Twisted Builds' own menus, panels and
   tools. One button takes you back. Nothing about the harness changes, undo keeps working, and the editor remembers which look you
   chose. It needs a screen wider than a phone.

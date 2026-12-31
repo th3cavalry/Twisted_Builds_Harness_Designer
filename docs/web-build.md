@@ -82,7 +82,13 @@ was cut out, and the .tbh file itself when it is a whole harness.
 - **In the editor** (web/modulesview.js) and in harness files a module is called a block, its older name: items carry `block: {id, name,
   revision, copy, item}`, which the engine keeps as an unknown field. Engine operations: `join`, `takeOut`, `updateBlock` (WebData.cpp).
   web/modulekit.js is shared with the home page and web/module.html.
-- `server/blocks.js` is a link to web/blocks.js. The published Worker needs copies of blocks.js, modules.js and faces.js beside it.
+- `server/blocks.js` and `server/cars.js` are links to the files in web/. The published Worker needs copies of them and of modules.js and faces.js beside it.
+- Firmware: a module's data can have `firmware`, a list of what each later version adds to the pins (withFirmware() in web/blocks.js). A copy in a harness says
+  which was picked in its `block`. An empty pin that a later version uses says "With firmware X or later: Y" in its notes, and problemsData() in WebData.cpp warns when it has a
+  wire. Additions by others wait in the table `ideas` for the module's owner. Those to our own modules survive a change of web/modules.js (keepFirmware()).
+- Factory connectors: web/connectors.html and .js, server/factory.js, and web/cars.js with what may be said about one. They go through the Worker for
+  link previews: `/connectors` and `/connectors.html` have to be in `run_worker_first`. Safeguards: typed facts only, a limit a day, no VINs, a warning on airbag and high
+  voltage plugs, votes, reports and take-downs that count against the person (server/notices.js).
 - To moderate, set the Worker variable ADMIN_USER to your `users.id`: you see reports, and can make a module private or take it down.
 - server/schema.sql only adds what is missing. Run it on the live database before publishing a change to it. Tests: `node server/test.mjs`.
 

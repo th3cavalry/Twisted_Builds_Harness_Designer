@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Run with: node web/test.mjs
-import { KINDS_OF_MODULE, BUILT_IN, bring, changed, compare, cutOut, inWords, joins, used, matches, regain, signalOf, toInsert } from './blocks.js';
+import { KINDS_OF_MODULE, BUILT_IN, bring, changed, compare, cutOut, inWords, joins, used, matches, regain, signalOf, toInsert, addFirmware, checkedFirmware, keepFirmware, withFirmware, withoutFirmware } from './blocks.js';
+import { checkedConnector, differences, isSafety, makeName } from './cars.js';
 import { KINDS, MODULES, findModules } from './modules.js';
 import { plan } from './twist.js';
 import assert from 'node:assert/strict';
@@ -189,6 +190,8 @@ assert.deepEqual(sizes, {
   'microsquirt-v3': [35], 'speeduino-v04': [40],
   'motec-pdm15': [34, 26, 1], 'motec-pdm30': [34, 26, 1], 'motec-c125': [34], 'motec-c1212': [34], 'aim-pdm08': [35, 1], 'aim-pdm32': [35, 35, 1],
   'link-razor-pdm': [26], 'maxxecu-pdm20': [34, 26, 1], 'ecumaster-gdi-driver': [26, 26], 'emtron-sl8': [34, 34], 'haltech-ic-7': [34],
+  'lilygo-t-2can': [2, 4, 4], 'lilygo-t-can485': [2, 3, 3], 'waveshare-esp32-s3-rs485-can': [2, 2, 2], 'waveshare-esp32-s3-can-2ch': [2, 2, 2], 'rejsacan-v3': [2, 2], 'rejsacan-v6': [6],
+  'meatpi-wican-usb': [4], 'meatpi-wican-obd': [16], 'meatpi-wican-pro': [16], 'macchina-a0': [16],
 });
 for (const m of MODULES) {
   assert.ok(KINDS[m.kind] && m.source[1].startsWith('https://'), m.id);
@@ -636,4 +639,49 @@ console.log('all page tests passed');
   pairOf.lists.wires.push({ ...pairOf.lists.wires[0], id: 'x2' });
   r = changesBetween(pairOf, version());
   assert.equal(of(r, 'Wires to take out').length, 1);
+}
+
+// Firmware: a later version keeps what an earlier one added, and an empty pin says what is to come.
+{
+  const dash = BUILT_IN.find((m) => m.id === 'haltech-ic-7').data;
+  const at = (data, label) => data.connectors[0].pins.find((p) => p.label === label);
+  assert.equal(at(withFirmware(dash, ''), 'A26').notes, 'Not listed by the maker\nWith firmware Phase One or later: DPO 1');
+  assert.deepEqual([at(withFirmware(dash, 'Phase One'), 'A26').circuitText, at(withFirmware(dash, 'Phase One'), 'A26').notes], ['DPO 1', '']);
+  assert.equal(at(withFirmware(dash, 'Phase One'), 'A25').circuitText, 'AVI 8 (high beam, 12 V)');
+  const ref = (label) => ({ connectorId: 'module-0', pinId: at(dash, label).id });
+  const two = { ...dash, firmware: addFirmware(dash.firmware, { name: 'Phase Two', source: 's', pins: [{ ...ref('A26'), text: 'PWM 1' }, { ...ref('A25'), text: 'High beam or AVI 8' }] }) };
+  assert.deepEqual(two.firmware.map((f) => f.name), ['Phase One', 'Phase Two']);
+  assert.deepEqual(['A26', 'A27', 'A25'].map((l) => at(withFirmware(two, 'Phase Two'), l).circuitText), ['PWM 1', 'DPO 2', 'High beam or AVI 8']);
+  assert.equal(at(withFirmware(two, 'Phase One'), 'A25').notes, '', 'a pin that works already has no warning');
+  assert.equal(addFirmware(two.firmware, { name: 'Beta', source: '', pins: [] }, '')[0].name, 'Beta');
+  assert.equal(addFirmware(two.firmware, { name: 'phase one', source: 'x', pins: [{ ...ref('A5'), text: 'y' }] }).length, 2, 'the same version once');
+  // Out of a harness and back into the module, the baseline is what it was, but for what a person wrote.
+  const cut = withFirmware(two, 'Phase One');
+  at(cut, 'A28').circuitText = 'Fan';
+  const back = withoutFirmware(cut, two, 'Phase One');
+  assert.deepEqual(['A26', 'A27', 'A28'].map((l) => at(back, l).circuitText), ['', '', 'Fan']);
+  assert.equal(at(back, 'A26').notes, 'Not listed by the maker');
+  // Picking another firmware changes the pins of the copy, not those a person named.
+  const block = { id: 'm', name: 'Dash', revision: 1, firmware: '', data: withFirmware(dash, '') };
+  const design = structuredClone(toInsert(block, 'copy'));
+  assert.deepEqual([design.connectors[0].block.firmware, design.connectors[0].block.firmwares], ['', ['Phase One']]);
+  at(design, 'A27').circuitText = 'My fan';
+  const next = { ...block, firmware: 'Phase One', data: withFirmware(dash, 'Phase One') };
+  const { change, kept } = bring(design, 'copy', block.data, next, compare(block.data, next.data));
+  assert.equal(change.connectors[0].block.firmware, 'Phase One');
+  assert.ok(change.connectors[0].pins.some((p) => p.circuitText === 'DPO 1' && p.notes === ''));
+  assert.equal(kept.length, 1);
+  assert.match(inWords(dash, compare(dash, two)).join(), /Firmware Phase Two: pin A26: PWM 1/);
+  assert.equal(changed(dash, two), false);
+  assert.equal(checkedFirmware([{ name: 'a', pins: [] }, { name: 'A', pins: [] }], dash), null);
+  assert.deepEqual(keepFirmware({ ...dash, firmware: undefined }, two).firmware.map((f) => f.name), ['Phase One', 'Phase Two']);
+}
+// Factory connectors.
+{
+  assert.deepEqual(['chevy', 'VW', ' mercedes ', 'land rover', 'bmw', 'Zastava'].map(makeName), ['Chevrolet', 'Volkswagen', 'Mercedes-Benz', 'Land Rover', 'BMW', 'Zastava']);
+  assert.deepEqual(['Left airbag', 'SRS module', 'Seat belt pretensioner', 'HV battery', 'Headlight', 'Horn'].map((t) => isSafety(t)), [true, true, true, true, false, false]);
+  const c = { name: 'Horn', known: 'manual', source: 'Workshop manual', fits: [{ make: 'ford', model: 'F-150', from: 2010 }], pins: [{ label: '1', circuit: 'Horn +' }] };
+  const { connector } = checkedConnector(c);
+  assert.deepEqual(connector.fits[0], { make: 'Ford', model: 'F-150', from: 2010, to: 2010, engine: '', trans: '', drive: '', market: '' });
+  assert.deepEqual(differences(connector, checkedConnector({ ...c, pins: [{ label: '1', circuit: 'Horn +', base: 'GRN' }, { label: '2', circuit: 'Ground' }] }).connector), ['Pin 1: "Horn +" becomes "Horn +, GRN".', 'New pin 2: Ground.']);
 }

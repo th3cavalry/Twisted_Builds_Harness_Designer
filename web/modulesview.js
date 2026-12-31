@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Library > Modules in the editor: saving a selection or the whole harness as a module, and adding or swapping one in.
 import { readEntry } from './tbh.js';
-import { bring, compare, cutOut, inWords, joins, matches, regain, signalName, signalOf, toInsert, used, withPorts } from './blocks.js';
+import { bring, compare, cutOut, inWords, joins, matches, regain, signalName, signalOf, toInsert, used, withFirmware, withPorts, withoutFirmware } from './blocks.js';
 import { CHECKED, PUBLIC_OR_PRIVATE, aboutFields, askFor, count, facts, formOf, pageOf, standing, tags } from './modulekit.js';
 
 const make = (tag, text = '', className = '') => {
@@ -40,6 +40,22 @@ export function setupModules(page) {
     const m = await (await api(`/api/modules/${id}${revision ? `?revision=${revision}` : ''}`)).json();
     return { ...m, id };
   };
+
+  // The change that brings a copy in the harness from module version `was` to `now`, each with the firmware it has picked.
+  function bringTo(now2, { copy, firmware = '' }, was, now, next = firmware) {
+    const picked = now.data.firmware?.some((f) => f.name === next) ? next : '';
+    const [before, after] = [withFirmware(was.data, firmware), withFirmware(now.data, picked)];
+    const difference = compare(before, after);
+    return { difference, ...bring(now2, copy, before, { ...now, data: after, firmware: picked }, difference) };
+  }
+  // Another firmware picked for a module, in the panel of one of its connectors.
+  addEventListener('pickfirmware', ({ detail: { block, firmware } }) => report(async () => {
+    await ready();
+    const was = await full(block.id, block.revision).catch(() => full(block.id));
+    const { change, kept } = bringTo(await design(), block, was, was, firmware);
+    edit({ op: 'updateBlock', ...change });
+    if (kept.length) alert(`These pins have a name of your own, so they were left:\n${kept.join('\n')}`);
+  })());
 
   // Saves what is picked, or the whole harness if nothing is (or `whole`), as a new module or a newer version of one.
   async function save(whole = false) {
@@ -94,8 +110,8 @@ export function setupModules(page) {
     // Plugs that came from this module get back the ids they have in it, so a renamed plug is still the same plug.
     const mark = [...data.connectors, ...data.splices, ...data.freeEnds].find((x) => x.block?.id === origin)?.block;
     const was = mark && (origin === m.id && mark.revision === m.revision ? m : await full(origin, mark.revision).catch(() => null));
-    const next = m.harness && !some ? data : withPorts(was ? regain(data, was.data, origin) : data, m.data);
-    const difference = inWords(m.data, compare(m.data, next));
+    const next = m.harness && !some ? data : withPorts(was ? withoutFirmware(regain(data, was.data, origin), was.data, mark.firmware) : data, m.data);
+    const difference = inWords(m.data, compare(m.data, { ...next, firmware: m.data.firmware })); // which the server keeps
     const lines = document.createElement('ul');
     lines.className = 'differences';
     lines.append(...(difference.length ? difference : ['Nothing in its pins and wires']).slice(0, 60).map((t) => make('li', t)));
@@ -107,7 +123,7 @@ export function setupModules(page) {
     // The copy in this harness is the newest version now.
     if (mark && was) {
       const fresh = await full(m.id);
-      const { change } = bring(await design(), mark.copy, was.data, fresh, compare(was.data, fresh.data));
+      const { change } = bringTo(await design(), mark, was, fresh);
       edit({ op: 'updateBlock', ...change });
     }
     done(`Saved version ${revision} of "${m.name}".${changed ? ' It differs from the original, so it is marked modified.' : ''}`, m.id);
@@ -120,7 +136,16 @@ export function setupModules(page) {
   }
 
   // Puts a module in the open design, in place of what is picked if `swap`, then offers what it could join to.
-  async function put(block, swap) {
+  async function put(whole, swap) {
+    let block = whole;
+    if (whole.data.firmware?.length) { // some pins only do something with later firmware
+      const names = whole.data.firmware.map((f) => f.name);
+      const answer = await askFor('Which firmware is on it?', 'Later firmware gives some pins a function they did not have. You can change this later in the panel of its connector.',
+        [['firmware', 'Firmware', { required: true, value: '-', options: [['-', 'Baseline, or not sure'], ...names.map((n) => [`=${n}`, `${n} or later`])] }]], 'Add');
+      if (!answer) return;
+      const firmware = answer.firmware.slice(1);
+      block = { ...whole, firmware, data: withFirmware(whole.data, firmware) };
+    }
     await ready();
     let loose = [];
     if (swap) {
@@ -212,10 +237,10 @@ export function setupModules(page) {
       ]);
       const head = `${b.name}: you have version ${b.revision}, the newest is ${now.revision}.\nThe owner says: ${now.versions[0].change}`;
       if (!was) return row(`${head}\nYour version is too old to compare. Add the module again to get the new one.`);
-      const difference = compare(was.data, now.data);
-      return row([head, ...inWords(was.data, difference)].join('\n'), button('Update', async () => {
+      const { difference } = bringTo(await design(), b, was, now);
+      return row([head, ...inWords(withFirmware(was.data, b.firmware), difference)].join('\n'), button('Update', async () => {
         await ready();
-        const { change, kept } = bring(await design(), b.copy, was.data, now, difference);
+        const { change, kept } = bringTo(await design(), b, was, now);
         edit({ op: 'updateBlock', ...change });
         const left = [...kept, ...difference.other];
         const rest = await look();

@@ -539,4 +539,88 @@ for (const table of ['versions', 'bench']) assert.equal(rows(table), 0, table);
   assert.equal(done.headers.get('location'), '/');
   assert.ok(done.headers.getSetCookie().some((c) => c.startsWith('__Host-session=')), 'signed in at the new address');
 }
+// Firmware: what a later version adds to a module's pins. The owner's goes in; anyone else's waits for the owner.
+{
+  person = 20;
+  const owner = await signIn('github');
+  person = 21;
+  const other = await signIn('github');
+  const pin = (id, circuitText) => ({ id, label: id, circuitText });
+  const plug = (pins) => ({ connectors: [{ id: 'c', label: 'Dash', pins }], wires: [], splices: [], freeEnds: [], ports: [] });
+  const form = (about) => { const f = new FormData(); f.append('about', JSON.stringify(about)); return f; };
+  const about = { name: 'My dash', kind: 'dash', fits: '', about: '', source: '', status: 'measured', visibility: 'public', origin: 'stock' };
+  const { id } = await (await call('/api/modules', { method: 'POST', cookie: owner, body: form({ ...about, data: plug([pin('1', 'Ground'), pin('2', ''), pin('3', '')]) }) })).json();
+  const at = `/api/modules/${id}`;
+  const add = (cookie, name, text, more = {}) => status(`${at}/firmware`, cookie, 'POST', { name, source: 'release notes', pins: [{ connectorId: 'c', pinId: '2', text }], ...more });
+  assert.equal(await add(undefined, '2', 'Output 1'), 401);
+  assert.equal(await add(owner, '', 'Output 1'), 400);
+  assert.equal(await add(owner, '2', ''), 400, 'says what the pin does');
+  assert.equal(await add(owner, '2', 'Output 1', { source: '' }), 400, 'says where it is from');
+  assert.equal(await add(owner, '2', 'Output 1', { pins: [{ connectorId: 'c', pinId: '9', text: 'x' }] }), 400, 'a pin that is there');
+  assert.equal(await add(owner, '2', 'Output 1'), 200);
+  assert.equal(await add(other, '3', 'Output 1b', { note: 'Seen on mine' }), 200);
+  let m = await reply(at, other);
+  assert.deepEqual([m.revision, m.data.firmware.map((f) => f.name), m.ideas.length, m.ideas[0].yours], [2, ['2'], 1, 1]);
+  assert.equal((await reply(at)).ideas.length, 0, 'nobody else sees it');
+  assert.equal((await reply('/api/me', owner)).suggestions, 1);
+  const idea = (await reply(at, owner)).ideas[0].id;
+  assert.equal(await status(`${at}/ideas/${idea}/accept`, other, 'POST'), 403);
+  assert.equal(await status(`${at}/ideas/${idea}/accept`, owner, 'POST'), 200);
+  assert.equal(await status(`${at}/ideas/${idea}/accept`, owner, 'POST'), 404, 'once');
+  m = await reply(at);
+  assert.deepEqual(m.data.firmware.map((f) => f.name), ['2', '3']);
+  assert.match(m.versions[0].change, /^Person 21 added firmware 3: pin 2: Output 1b$/);
+  // The owner saves from the editor, which does not know about firmware: it stays, but not for a pin that is gone.
+  assert.equal((await call(at, { method: 'PUT', cookie: owner, body: form({ change: 'x', data: plug([pin('1', 'Ground'), pin('2', 'Spare')]) }) })).status, 200);
+  assert.deepEqual((await reply(at)).data.firmware.map((f) => f.name), ['2', '3']);
+  assert.equal((await call(at, { method: 'PUT', cookie: owner, body: form({ change: 'y', data: plug([pin('1', 'Ground')]) }) })).status, 200);
+  assert.equal((await reply(at)).data.firmware, undefined);
+  assert.equal(await status(`${at}/firmware`, other, 'POST', { remove: '2' }), 403);
+
+  // Factory connectors.
+  const car = { make: 'chevy', model: 'Colorado', from: 2015, to: 2019, engine: '', trans: 'Automatic', drive: '4x4', market: '' };
+  const light = { name: 'Left headlight', code: 'X101', part: '1355-123', known: 'measured', source: 'My own', agree: true, fits: [car], pins: [{ label: '1', circuit: 'Low beam', base: 'YEL', stripe: 'BLK' }, { label: '2', circuit: 'Ground', base: 'BLK' }] };
+  const share = (cookie, more) => status('/api/factory', cookie, 'POST', { ...light, ...more });
+  assert.equal(await share(undefined), 401);
+  for (const wrong of [{ name: '' }, { pins: [] }, { fits: [] }, { known: 'guess' }, { source: '' }, { agree: false }, { fits: [{ ...car, from: 15 }] }, { fits: [{ ...car, from: 2020 }] },
+    { pins: [{ label: '1', circuit: 'a' }, { label: '1', circuit: 'b' }] }, { notes: 'From 1GCGTEEN5J1123456' }]) assert.equal(await share(owner, wrong), 400, JSON.stringify(wrong));
+  assert.equal(await share(owner), 200);
+  assert.equal(await share(other), 409, 'it is there already');
+  const find = async (query, cookie) => (await reply(`/api/factory?${query}`, cookie)).connectors.map((c) => c.name);
+  const all = ['Left headlight'];
+  for (const [query, found] of [['', all], ['make=Chevrolet&model=colorado&year=2016', all], ['year=2020', []], ['make=Ford', []], ['trans=Manual', []], ['trans=automatic', all], ['drive=4x4', all], ['drive=RWD', []], ['engine=2.5', all], ['q=headlight chevrolet', all], ['q=1355123', all], ['q=x102', []], ['from=mine', []]])
+    assert.deepEqual(await find(query), found, query);
+  assert.deepEqual((await reply('/api/factory/cars')).cars, [{ make: 'Chevrolet', model: 'Colorado', first: 2015, last: 2019, n: 1 }]);
+  assert.equal((await reply('/api/connectors?q=x101')).factory.length, 1);
+  const plugId = (await reply('/api/factory')).connectors[0].id;
+  const one2 = `/api/factory/${plugId}`;
+  assert.equal(await status(`${one2}/vote`, owner, 'POST', { value: 1 }), 403);
+  assert.equal(await status(`${one2}/vote`, other, 'POST', { value: 1 }), 200);
+  assert.equal(await status(`${one2}/comments`, other, 'POST', { text: 'Same on mine' }), 200);
+  assert.equal(await status(one2, other, 'PUT', { ...light, name: 'Headlight, left', why: 'Clearer' }), 200);
+  assert.equal((await reply(one2)).name, 'Left headlight', 'it waits for the owner');
+  assert.equal((await reply('/api/me', owner)).factory, 1);
+  const fix2 = (await reply(one2, owner)).ideas[0];
+  assert.equal(await status(`${one2}/ideas/${fix2.id}/accept`, other, 'POST'), 403);
+  assert.equal(await status(`${one2}/ideas/${fix2.id}/accept`, owner, 'POST'), 200);
+  assert.deepEqual([(await reply(one2)).name, (await reply(one2)).up], ['Headlight, left', 1]);
+  // Airbags and high voltage are marked whether or not anyone says so.
+  assert.equal(await share(owner, { name: 'Seat plug', code: '', pins: [{ label: '1', circuit: 'Side airbag +' }] }), 200);
+  assert.equal((await reply('/api/factory?q=seat')).connectors[0].safety, 1);
+  // A new account shares five in a day.
+  for (let i = 0; i < 3; i++) assert.equal(await share(owner, { code: `Y${i}` }), 200);
+  assert.equal(await share(owner, { code: 'Y9' }), 429);
+  // Taken down, it is gone for everyone but its owner, and cannot be changed back.
+  assert.equal(await status(`${one2}/remove`, other, 'POST', { reason: 'x' }), 403);
+  env.ADMIN_USER = sqlite.prepare("SELECT id FROM users WHERE name = 'Person 21'").get().id;
+  assert.equal(await status(`${one2}/remove`, other, 'POST', { copyright: 'Notice from X' }), 200);
+  delete env.ADMIN_USER;
+  assert.equal(await status(one2, other), 404);
+  assert.match((await reply(one2, owner)).notice, /copyright notice/);
+  assert.equal(await status(one2, owner, 'PUT', light), 403);
+  assert.equal(rows('takedowns', `item = '${plugId}'`), 1);
+  assert.equal(await status('/api/account', owner, 'DELETE'), 200);
+  assert.equal(rows('factory') + rows('factory_fits'), 0);
+  assert.equal(rows('ideas', 'item_id NOT IN (SELECT id FROM modules)'), 0);
+}
 console.log('all server tests passed');

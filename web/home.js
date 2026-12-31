@@ -78,7 +78,8 @@ $('module-words').oninput = () => {
 showModules().catch(failed);
 
 if (new URLSearchParams(location.search).get('signin') === 'failed') alert('Sign-in did not work. Please try again.');
-const { user } = await whoIs($('who'));
+const { user, factory } = await whoIs($('who'));
+if (factory) $('factory-news').append(make('a', `${factory} correction${factory === 1 ? '' : 's'} to yours to look at`, { href: 'connectors.html?from=mine' }));
 if (user) {
   $('mine').hidden = $('module-from').hidden = false;
   const { designs } = await (await get('/api/designs')).json();

@@ -3,6 +3,8 @@
 // published pinout, linked in `source`. To add one, copy an entry: `pins` lists the names in pin order,
 // split by |, with - for an empty pin and =COLOR for the maker's loom color. `superseal: true` on a plug whose maker says it
 // is a Superseal 1.0, or draws it as one, shows where its pins are. `like` does that with the picture of another part number.
+// `names` can also be a list, for terminals that are marked and not numbered. `firmware` lists what later firmware adds to
+// the pins above, oldest first: { name, source, pins: { A26: 'DPO 1' } }, by the name of the pin.
 import { builtInFace, SUPERSEAL } from './faces.js';
 
 export const KINDS = { ecu: 'Engine ECUs', tcu: 'Transmission controllers', power: 'Power distribution', can: 'CAN gateways', dash: 'Dashes and displays' };
@@ -886,16 +888,109 @@ const LIST = [
   },
   {
     id: 'haltech-ic-7', kind: 'dash', maker: 'Haltech', name: 'iC-7 dash',
-    note: 'Functions as Haltech\'s own harness HT-060300 uses them. Its guide leaves pins 26 to 29, 31 and 32 empty: those outputs and inputs came with a later firmware, by Haltech\'s website, so check yours has it. The dash does not ground the engine.',
+    note: 'Functions as Haltech\'s own harness HT-060300 uses them. Pins its guide leaves empty get a function with later firmware: choose yours when you add the module. The dash does not ground the engine.',
     source: ['HT-060300 quick start guide, page 10', 'https://cdn.shopify.com/s/files/1/0018/4257/7517/files/HT-060300_QSG_ONLINE.pdf'],
     plugs: [
       { label: '34-pin', partNumber: '', description: 'Superseal 34-pin', names: 'A', superseal: true,
         pins: 'CAN high|CAN low|+12V switched=R|Battery ground=B|+5V sensor supply (200 mA)|-|-|-|-|-|-|-|-|-|-|-|'
           + 'AVI 9 (parking light, 12 V)|AVI 1 (oil pressure)|AVI 2 (fuel pressure)|AVI 3 (coolant temp)|'
           + 'AVI 4 (fuel level)|AVI 5 (left turn, 12 V)|AVI 6 (right turn, 12 V)|AVI 7 (handbrake, to ground)|'
-          + 'AVI 8 (high beam, 12 V)|DPO 1 (later firmware)|DPO 2 (later firmware)|DPO 3 (later firmware)|'
-          + 'DPO 4 (later firmware)|Sensor ground|DPI 3 (later firmware)|DPI 2 (later firmware)|'
+          + 'AVI 8 (high beam, 12 V)|-|-|-|-|Sensor ground|-|-|'
           + 'DPI 1 (vehicle speed)|Tacho in' },
+    ],
+    firmware: [{ name: 'Phase One', source: 'https://www.haltech.com/?p=7206929', pins: { A26: 'DPO 1', A27: 'DPO 2', A28: 'DPO 3', A29: 'DPO 4', A31: 'DPI 3', A32: 'DPI 2' } }],
+  },
+  {
+    id: 'lilygo-t-2can', kind: 'can', maker: 'LILYGO', name: 'T-2CAN and T-2CAN FD', short: 'T-2CAN',
+    note: 'ESP32-S3 with two CAN buses. Both versions have the same terminals; on the FD version only CAN A can do CAN FD. Each bus has a 120 ohm resistor that has no switch: remove it if the board is not at an end of the bus.',
+    source: ['T-2CAN pin map', 'https://wiki.lilygo.cc/products/industrial-series/t-2can-fd/'],
+    plugs: [
+      { label: 'power', partNumber: '', description: 'Screw terminal, 2 places', names: ['12-24V', 'GND'], pins: '+12V in (12 to 24 V)|Ground' },
+      { label: 'CAN A', partNumber: '', description: 'Screw terminal, 4 places', names: ['DGND', 'CANH', 'CANL', 'SGND'], pins: 'Bus reference DGND (isolated)|CAN A high|CAN A low|Bus reference SGND (isolated)' },
+      { label: 'CAN B', partNumber: '', description: 'Screw terminal, 4 places', names: ['DGND', 'CANH', 'CANL', 'SGND'], pins: 'Bus reference DGND (isolated)|CAN B high|CAN B low|Bus reference SGND (isolated)' },
+    ],
+  },
+  {
+    id: 'lilygo-t-can485', kind: 'can', maker: 'LILYGO', name: 'T-CAN485',
+    note: 'ESP32 with one CAN bus. The maker allows 5 to 12 V on its power terminal, and a running car makes over 14 V: use a regulator, such as a 5 V one. A 120 ohm resistor is fixed on the CAN bus. The board says CAN_A for high and CAN_B for low.',
+    source: ['T-CAN485 schematic, 2026-01-23', 'https://github.com/Xinyuan-LilyGO/T-CAN485/blob/main/project/T-CAN485.pdf'],
+    plugs: [
+      { label: 'power', partNumber: '', description: 'Screw terminal, 2 places', names: '', pins: 'Power in + (5 to 12 V, not straight from a car)|Ground' },
+      { label: 'CAN', partNumber: '', description: 'Screw terminal, 3 places', names: '', pins: 'CAN low, marked B|Ground|CAN high, marked A' },
+      { label: 'RS485', partNumber: '', description: 'Screw terminal, 3 places', names: '', pins: 'RS485 A|Ground|RS485 B' },
+    ],
+  },
+  {
+    id: 'waveshare-esp32-s3-rs485-can', kind: 'can', maker: 'Waveshare', name: 'ESP32-S3-RS485-CAN',
+    note: 'One isolated CAN bus. Its 120 ohm resistor is off until you fit the jumper.',
+    source: ['Waveshare documentation', 'https://docs.waveshare.com/ESP32-S3-RS485-CAN'],
+    plugs: [
+      { label: 'power', partNumber: '', description: 'Screw terminal, 2 places', names: ['+', '-'], pins: '+12V in (7 to 36 V)|Ground' },
+      { label: 'RS485', partNumber: '', description: 'Screw terminal, 2 places', names: ['A+', 'B-'], pins: 'RS485 A+|RS485 B-' },
+      { label: 'CAN', partNumber: '', description: 'Screw terminal, 2 places', names: ['H', 'L'], pins: 'CAN high|CAN low' },
+    ],
+  },
+  {
+    id: 'waveshare-esp32-s3-can-2ch', kind: 'can', maker: 'Waveshare', name: 'ESP32-S3-CAN-2CH',
+    note: 'Two isolated CAN buses. The 120 ohm resistor of each is off until you fit its jumper.',
+    source: ['Waveshare documentation', 'https://docs.waveshare.com/ESP32-S3-CAN-2CH'],
+    plugs: [
+      { label: 'power', partNumber: '', description: 'Screw terminal, 2 places', names: ['+', '-'], pins: '+12V in (7 to 36 V)|Ground' },
+      { label: 'CAN 1', partNumber: '', description: 'Screw terminal, 2 places', names: ['H', 'L'], pins: 'CAN 1 high|CAN 1 low' },
+      { label: 'CAN 2', partNumber: '', description: 'Screw terminal, 2 places', names: ['H', 'L'], pins: 'CAN 2 high|CAN 2 low' },
+    ],
+  },
+  {
+    id: 'rejsacan-v3', kind: 'can', maker: 'RejsaCAN', name: 'v3.4 (ESP32-S3)', short: 'RejsaCAN v3',
+    note: 'One CAN bus. It switches itself off when the engine stops charging, unless its jumper says otherwise. A jumper turns on its 120 ohm resistor.',
+    source: ['RejsaCAN v3.4 schematic', 'https://github.com/MagnusThome/RejsaCAN-ESP32/tree/main/Schematics'],
+    plugs: [
+      { label: 'power', partNumber: '', description: 'Solder pads, 2 places', names: '', pins: '+12V in|Ground' },
+      { label: 'CAN', partNumber: '', description: 'Solder pads, 2 places', names: '', pins: 'CAN high|CAN low' },
+    ],
+  },
+  {
+    id: 'rejsacan-v6', kind: 'can', maker: 'RejsaCAN', name: 'v6.0 (ESP32-C6, two buses)', short: 'RejsaCAN v6',
+    note: 'Two CAN buses. A jumper turns on the 120 ohm resistor of each.',
+    source: ['RejsaCAN v6.0 schematic', 'https://github.com/MagnusThome/RejsaCAN-ESP32/tree/main/Schematics'],
+    plugs: [
+      { label: 'J1', partNumber: '', description: 'Solder pads, 6 places', names: '', pins: '+12V in|Ground|CAN 1 high|CAN 1 low|CAN 0 high|CAN 0 low' },
+    ],
+  },
+  {
+    id: 'meatpi-wican-usb', kind: 'can', maker: 'MeatPi', name: 'WiCAN USB',
+    note: 'Leave VIN open when USB powers it. Earlier boards have a fifth place, TR: join it to CANH to turn on the 120 ohm resistor.',
+    source: ['MeatPi documentation', 'https://docs.meatpi.com/wican-usb/hardware/pinout/'],
+    plugs: [
+      { label: 'terminal', partNumber: '', description: 'Screw terminal, 4 places', names: ['VIN', 'GND', 'CANL', 'CANH'], pins: '+12V in (7.5 to 36 V)|Ground|CAN low|CAN high' },
+    ],
+  },
+  {
+    id: 'meatpi-wican-obd', kind: 'can', maker: 'MeatPi', name: 'WiCAN OBD',
+    note: 'It plugs into an OBD-II socket, so this is the socket to wire for it.',
+    source: ['MeatPi documentation', 'https://docs.meatpi.com/wican-obd/hardware/pinout/'],
+    plugs: [
+      { label: 'OBD socket', partNumber: '', description: 'OBD-II socket (SAE J1962), 16-pin', names: '',
+        pins: '-|-|-|-|Ground|CAN high|-|-|-|-|-|-|-|CAN low|-|Battery +12V' },
+    ],
+  },
+  {
+    id: 'meatpi-wican-pro', kind: 'can', maker: 'MeatPi', name: 'WiCAN PRO',
+    note: 'It plugs into an OBD-II socket, so this is the socket to wire for it.',
+    source: ['MeatPi documentation', 'https://docs.meatpi.com/wican-pro/hardware/pinout/'],
+    plugs: [
+      { label: 'OBD socket', partNumber: '', description: 'OBD-II socket (SAE J1962), 16-pin', names: '',
+        pins: 'Single-wire CAN (GM)|J1850 +|Medium speed CAN high|Ground|Ground|High speed CAN high|K line|-|-|J1850 -|'
+          + 'Medium speed CAN low|CAN high (GM, pins 12 and 13)|CAN low (GM, pins 12 and 13)|High speed CAN low|L line|Battery +12V' },
+    ],
+  },
+  {
+    id: 'macchina-a0', kind: 'can', maker: 'Macchina', name: 'A0',
+    note: 'It plugs into an OBD-II socket, so this is the socket to wire for it.',
+    source: ['Macchina reference', 'https://docs.macchina.cc/a0-docs/detailed-reference'],
+    plugs: [
+      { label: 'OBD socket', partNumber: '', description: 'OBD-II socket (SAE J1962), 16-pin', names: '',
+        pins: '-|-|-|Chassis ground|Ground|CAN high|-|-|-|-|-|-|-|CAN low|-|Battery +12V' },
     ],
   },
 ];
@@ -911,7 +1006,7 @@ export const MODULES = LIST.map(({ plugs, ...m }) => ({
     pins: pins.split('|').map((text, i) => {
       const [circuit, wire = ''] = text.split(/=(?=[A-Z/]+(?:, shielded)?$)/);
       return {
-        label: NAMES[names] ? NAMES[names](i) : `${names}${i + 1}`, circuit: circuit === '-' ? '' : circuit,
+        label: Array.isArray(names) ? names[i] : NAMES[names] ? NAMES[names](i) : `${names}${i + 1}`, circuit: circuit === '-' ? '' : circuit,
         notes: circuit === '-' ? 'Not listed by the maker' : wire && `Maker's loom: ${color(wire)}`,
       };
     }),
@@ -938,4 +1033,8 @@ export const moduleJson = (m) => JSON.stringify({
     pins: c.pins.map((p, j) => ({ id: `module-${i}-${j}`, label: p.label, circuitText: p.circuit, notes: p.notes })),
   })),
   wires: [], splices: [], freeEnds: [],
+  ...(m.firmware && { firmware: m.firmware.map(({ name, source, pins }) => ({ name, source, pins: Object.entries(pins).map(([label, text]) => {
+    const [i, j] = m.connectors.flatMap((c, n) => c.pins.map((p, k) => [n, k, p.label])).find((p) => p[2] === label);
+    return { connectorId: `module-${i}`, pinId: `module-${i}-${j}`, text };
+  }) })) }),
 });

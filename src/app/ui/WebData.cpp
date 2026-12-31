@@ -628,6 +628,25 @@ QJsonArray problemsData(const Document *document, const HarnessModel *model)
             continue;
         list.append(QJsonObject{{u"kind"_s, int(p.kind)}, {u"id"_s, p.itemId}, {u"text"_s, p.message}, {u"error"_s, p.error}});
     }
+    // A pin that only does something with later firmware than the module has: web/blocks.js writes that in its notes.
+    static const QRegularExpression later(u"^With firmware (.+?) or later: (.*)$"_s, QRegularExpression::MultilineOption);
+    for (const Connector &c : h.connectors) {
+        const QJsonObject block = c.extra[u"block"].toObject();
+        if (!block.contains("firmware"_L1))
+            continue;
+        for (const Pin &pin : c.pins) {
+            const QRegularExpressionMatch m = later.match(pin.notes);
+            if (!m.hasMatch())
+                continue;
+            const PinRef here{c.id, pin.id};
+            const auto onPin = [&here](const WireEnd &end) { const auto *ref = std::get_if<PinRef>(&end); return ref && *ref == here; };
+            if (std::none_of(h.wires.begin(), h.wires.end(), [&onPin](const Wire &w) { return onPin(w.endA) || onPin(w.endB); }))
+                continue;
+            list.append(QJsonObject{{u"text"_s, Tr::tr("%1 pin %2 has a wire, but does nothing before firmware %3 (%4). If yours has it, pick it in the panel of the connector.")
+                                                    .arg(c.label, pin.label, m.captured(1), m.captured(2))},
+                                    {u"error"_s, false}, {u"pick"_s, QJsonObject{{u"kind"_s, u"connector"_s}, {u"id"_s, c.id}}}});
+        }
+    }
     // One question for each bus: pairs that meet at a splice or pin are the same one.
     QSet<QString> settled; // the points of buses that are answered or asked about
     std::vector<std::pair<const Cable *, QSet<QString>>> pairs;

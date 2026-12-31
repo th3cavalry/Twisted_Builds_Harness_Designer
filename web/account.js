@@ -141,11 +141,40 @@ async function startAccount(app) {
     if (error) throw new Error(error);
   }
 
+  // A factory connector (connectors.html). It is in the vehicle already, so it is not built or counted.
+  async function addFactory(c) {
+    await ready();
+    const { SAFETY, fitText } = await import('./cars.js');
+    const { colorName } = await import('./kit.js');
+    if (c.safety && !confirm(`${SAFETY}\n\nAdd it to the drawing?`)) return;
+    const wire = (p) => [colorName(p.base, p.stripe), p.size].filter(Boolean).join(', ');
+    const error = app.tbhAddConnectors(JSON.stringify([{
+      id: 'factory', label: c.name, factoryCode: c.code, partNumber: c.part, manufacturer: c.manufacturer, gender: c.gender, factory: true, description: c.fits.slice(0, 3).map(fitText).join('; '),
+      ...(c.face && { face: c.face }), notes: [c.safety && SAFETY, c.notes, `From Loomwerks factory connectors, shared by ${c.author}. Check it against your vehicle.`].filter(Boolean).join('\n'),
+      pins: c.pins.map((p, i) => ({ id: `factory-${i}`, label: p.label, circuitText: p.circuit, notes: [wire(p) && `Factory wire: ${wire(p)}`, p.notes].filter(Boolean).join('\n') })),
+    }]));
+    if (error) throw new Error(error);
+  }
+
   async function showConnectors() {
     const query = words.value.trim();
-    const { connectors } = query
+    const { connectors, factory = [] } = query
       ? await (await api(`/api/connectors?q=${encodeURIComponent(query)}`)).json()
       : { connectors: [] };
+    const { fitText } = await import('./cars.js');
+    const plugs = factory.map((c) => {
+      const item = row([`${[c.name, c.code, c.part].filter(Boolean).join(', ')}, factory connector, ${c.pins.length} pins`, c.fits.slice(0, 2).map(fitText).join('; ') + (c.fits.length > 2 ? `, and ${c.fits.length - 2} more` : '')].join('\n'),
+        button('Add to my design', async () => {
+          dialog.close();
+          await addFactory(c);
+        }));
+      const page = document.createElement('a');
+      page.textContent = 'Its page';
+      page.href = `connectors.html?id=${c.id}`;
+      page.target = '_blank';
+      item.append(page);
+      return item;
+    });
     const rows = connectors.map((c) => {
       const lines = [
         [c.label, c.code, c.part_number, c.manufacturer].filter(Boolean).join(', '),
@@ -176,8 +205,8 @@ async function startAccount(app) {
       return item;
     });
     words.placeholder = kinds.connectors.hint;
-    show(kinds.connectors.title, true, rows,
-      query ? 'No connector in a public module matches.' : 'Searches the plugs of every public module.');
+    show(kinds.connectors.title, true, [...plugs, ...rows],
+      query ? 'No connector matches. Try fewer words.' : 'Searches the factory connectors and the plugs of every public module.');
   }
 
   const { setupModules } = await import('./modulesview.js');
@@ -437,7 +466,7 @@ async function startAccount(app) {
           await refresh();
         }),
         button('Delete account', async () => {
-          if (!confirm('Delete your account, every project and module of yours, and your votes and comments? Forks that others made stay theirs. This cannot be undone.')) return;
+          if (!confirm('Delete your account, every project, module and factory connector of yours, and your votes and comments? Forks that others made stay theirs. This cannot be undone.')) return;
           await api('/api/account', { method: 'DELETE' });
           await forgetMine();
           await refresh();
@@ -483,6 +512,7 @@ async function startAccount(app) {
   if (['designs', 'module', 'import'].some((k) => query.has(k)))
     while (app.tbhReady() !== true) await new Promise((done) => setTimeout(done, 200));
   if (query.get('designs')) await download(`/api/designs/${query.get('designs')}`, query.get('name') || 'Harness').catch((e) => alert(e.message));
+  if (query.get('connector')) report(async () => addFactory(await (await api(`/api/factory/${encodeURIComponent(query.get('connector'))}`)).json()))();
   if (query.get('module')) report(() => modules.start(query.get('module')))();
   if (query.has('import')) importPins();
 }

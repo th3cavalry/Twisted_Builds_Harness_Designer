@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A module's own page: what it is, its pins, its versions and forks, and what others say about it.
-import { KINDS_OF_MODULE, compare, inWords } from './blocks.js';
+import { KINDS_OF_MODULE, compare, firmwareInWords, firmwareNames, inWords, withFirmware } from './blocks.js';
 import { drawFace, faceOf } from './faces.js';
 import { colorName, paint } from './kit.js';
 import { CHECKED, aboutFields, api, askFor, count, day, facts, forkIt, make, pageOf, post, standing, tags, votes, whoIs } from './modulekit.js';
@@ -41,7 +41,8 @@ const again = async () => {
   await draw();
 };
 
-function pins(design) {
+function pins(design, news = new Set()) { // `news`: pins the firmware picked gives a function, as "connector pin"
+
   return design.connectors.map((c) => {
     const box = make('details', '', { className: 'plug', open: design.connectors.length < 4 });
     const title = make('summary', [c.label || 'Connector', c.factoryCode].filter(Boolean).join(', '));
@@ -57,7 +58,7 @@ function pins(design) {
       const table = make('table');
       const body = make('tbody');
       for (const p of c.pins) {
-        const row = make('tr');
+        const row = make('tr', '', news.has(`${c.id} ${p.id}`) ? 'fresh' : '');
         const does = make('td', p.circuit || '-');
         if (p.notes) does.append(make('small', p.notes));
         const wires = make('td', '', 'wire');
@@ -120,8 +121,108 @@ async function forkNotice() {
   return box;
 }
 
+// ---- firmware ----
+let firmware = ''; // the version the pins are shown for
+// Pins with a choice of firmware above them. A whole harness shows its own file, which is the baseline.
+function pinSheet(design) {
+  const names = firmwareNames(m.data);
+  const box = sheet('Pins');
+  const show = async () => {
+    const data = withFirmware(m.data, firmware);
+    const at = names.indexOf(firmware);
+    const news = new Set((m.data.firmware || []).slice(0, at + 1).flatMap((f) => f.pins.map((p) => `${p.connectorId} ${p.pinId}`)));
+    box.querySelectorAll('details.plug').forEach((d) => d.remove());
+    box.append(...pins(firmware ? await readDesign(data) : names.length && !m.harness ? await readDesign(data) : design, news));
+  };
+  if (names.length) {
+    const pick = make('select');
+    pick.append(new Option('Baseline', ''), ...names.map((n) => new Option(n, n)));
+    pick.value = firmware;
+    pick.onchange = () => {
+      firmware = pick.value;
+      show().catch(tell);
+    };
+    const line = make('label', 'Firmware ', 'firmware');
+    line.append(pick);
+    box.append(line);
+  }
+  show().catch(tell);
+  const add = me.user && button(m.mine ? 'Add a firmware version' : 'Suggest a firmware version', addFirmware, { className: 'link' });
+  if (add) box.append(add);
+  return box;
+}
+
+async function addFirmware() {
+  const names = firmwareNames(m.data);
+  const rows = make('div', '', 'pin-rows');
+  const all = m.data.connectors.flatMap((c) => c.pins.map((p) => [`${c.id} ${p.id}`, `${m.data.connectors.length > 1 ? `${c.label} ` : ''}pin ${p.label}, ${p.circuitText || 'empty'}`]));
+  const row = () => {
+    const line = make('div');
+    const which = make('select', '', { required: true });
+    which.setAttribute('aria-label', 'Pin');
+    which.append(new Option('Pin...', ''), ...all.map(([v, t]) => new Option(t, v)));
+    const text = make('input', '', { maxLength: 200, required: true, placeholder: 'What it does then' });
+    text.setAttribute('aria-label', 'What it does with this firmware');
+    line.append(which, text, button('Remove', () => rows.children.length > 1 && line.remove()));
+    return line;
+  };
+  rows.append(row());
+  const answers = await askFor(m.mine ? 'Add a firmware version' : 'Suggest a firmware version', [
+    `Only what this version adds or changes. Everything else stays as it is.${m.mine ? '' : ` It goes to ${m.author}, who owns this module and decides.`}`,
+    make('h4', 'Pins it changes'), rows, button('Another pin', () => rows.append(row()))],
+  [['name', 'Firmware version', { max: 60, required: true, hint: 'As the maker writes it, such as 2.10' }],
+    ...(names.length ? [['after', 'It came after', { value: names.at(-1), required: true, options: [['\u0000', 'The baseline'], ...names.map((n) => [n, n])] }]] : []),
+    ['source', 'Where is this from?', { max: 300, required: true, hint: 'A link to the maker\'s release notes, or how you tested it' }],
+    ...(m.mine ? [] : [['note', `Anything ${m.author} should know (optional)`, { max: 1000, rows: 2 }]])], m.mine ? 'Add' : 'Send');
+  if (!answers) return;
+  const changed = [...rows.children].map((line) => {
+    const [connectorId, pinId] = line.children[0].value.split(' ');
+    return { connectorId, pinId, text: line.children[1].value };
+  });
+  await post(path('/firmware'), { ...answers, ...(answers.after && { after: answers.after === '\u0000' ? '' : answers.after }), pins: changed });
+  if (m.mine) firmware = answers.name.trim();
+  else alert(`Sent to ${m.author}. Their answer will show here.`);
+  await again();
+}
+const saysFirmware = (f) => list(firmwareInWords(m.data, f).map((t) => make('li', t)), 'differences');
+function firmwareList() {
+  if (!m.data.firmware?.length) return [];
+  return [make('h2', 'Firmware'), list(m.data.firmware.map((f) => {
+    const row = entry(make('strong', f.name), saysFirmware(f));
+    if (f.source) row.append(/^https:\/\/\S+$/.test(f.source) ? make('a', new URL(f.source).hostname, { href: f.source, rel: 'noopener nofollow' }) : make('small', f.source));
+    if (m.mine) row.append(button('Remove', async () => {
+      if (!confirm(`Remove firmware ${f.name}? Harnesses that have it picked keep their pins.`)) return;
+      await post(path('/firmware'), { remove: f.name });
+      firmware = '';
+      await again();
+    }, { className: 'link' }));
+    return row;
+  }), 'plain')];
+}
+
 async function suggestions() {
-  if (!m.suggested.length) return null;
+  if (!m.suggested.length && !m.ideas?.length) return null;
+  const ideas = (m.ideas || []).map((i) => {
+    const words = { open: 'Waiting for an answer', accepted: 'Taken', declined: 'Not taken' }[i.state];
+    const row = entry(make('strong', `Firmware ${i.data.name}`), make('small', `${i.yours ? 'You' : i.author}, ${day(i.created)}. ${words}${i.reply ? `: ${i.reply}` : ''}`), saysFirmware(i.data));
+    if (i.state !== 'open') return row;
+    row.append(make('small', `From: ${i.data.source}`));
+    if (i.note) row.append(make('p', i.note));
+    if (!m.mine) return row;
+    const buttons = make('div', '', 'actions');
+    buttons.append(button('Take it', async () => {
+      await post(path(`/ideas/${i.id}/accept`));
+      firmware = i.data.name;
+      await again();
+    }, { className: 'main' }), button('Decline', async () => {
+      const reply = prompt('Why not? They see this.');
+      if (reply === null) return;
+      await post(path(`/ideas/${i.id}/decline`), { reply });
+      await again();
+    }));
+    row.append(buttons);
+    return row;
+  });
   const rows = await Promise.all(m.suggested.map(async (s) => {
     const words = { open: 'Waiting for an answer', accepted: 'Taken', declined: 'Not taken' }[s.state];
     const row = entry(make('strong', s.note), make('small', `${s.yours ? 'You' : s.author}, ${day(s.created)}. ${words}${s.reply ? `: ${s.reply}` : ''}`));
@@ -144,7 +245,7 @@ async function suggestions() {
     row.append(buttons);
     return row;
   }));
-  return sheet('Suggested fixes', list(rows, 'plain'));
+  return sheet('Suggestions', list([...ideas, ...rows], 'plain'));
 }
 
 async function comments() {
@@ -226,7 +327,7 @@ async function draw() {
   if (asked) main.append(asked);
   if (m.harness && design.layout.segments.length) main.append(harnessPicture(design));
   if (m.about) main.append(sheet('About', make('p', m.about, 'about-text')));
-  main.append(sheet('Pins', ...pins(design)), ...talk);
+  main.append(pinSheet(design), ...talk);
 
   const side = make('aside');
   const dl = make('dl');
@@ -242,6 +343,7 @@ async function draw() {
   if (!me.user || m.mine) fact('Votes', votes(m));
   side.append(make('h2', 'Details'), dl);
 
+  side.append(...firmwareList());
   side.append(make('h2', 'Versions'), list(m.versions.map((v, i) => {
     const row = entry(make('strong', `Version ${v.revision}`), make('small', [day(v.updated), v.change].filter(Boolean).join('. ')));
     const before = m.versions[i + 1];

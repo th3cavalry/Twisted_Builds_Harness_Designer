@@ -363,6 +363,24 @@ private slots:
         QVERIFY(!model()->harness().connectors[0].extra.contains(u"block"));
     }
 
+    void warnsOfLaterFirmware()
+    {
+        const auto warnings = [this] {
+            int n = 0;
+            for (const QJsonValue &p : web::selectionData(m_document, m_selection)[u"problems"].toArray())
+                n += p[u"text"].toString().contains(u"does nothing before firmware 2.0 (DPO 1)"_s);
+            return n;
+        };
+        Harness h = small();
+        h.connectors[0].pins[0].notes = u"Not listed by the maker\nWith firmware 2.0 or later: DPO 1"_s; // has wire w1
+        h.connectors[0].pins[1].notes = h.connectors[0].pins[0].notes;                                      // has none
+        model()->reset(h);
+        QCOMPARE(warnings(), 0); // a note a person wrote, not a module's
+        h.connectors[0].extra = {{u"block"_s, QJsonObject{{u"id"_s, u"x"_s}, {u"firmware"_s, QString()}}}};
+        model()->reset(h);
+        QCOMPARE(warnings(), 1);
+    }
+
     void takesOut()
     {
         model()->reset(small());

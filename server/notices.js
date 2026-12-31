@@ -4,7 +4,7 @@
 
 import { bodyOf, fail, isAdmin, json, now, text } from './util.js';
 
-export const TERMS = '2026-12-30.2'; // change it when web/terms.html changes in a way that matters: everyone is asked again
+export const TERMS = '2026-12-31'; // change it when web/terms.html changes in a way that matters: everyone is asked again
 export const STRIKES = 3; // notices that stood, after which an account cannot share. Also said in web/terms.html.
 
 const whoIs = (user) => `${user.provider}:${user.provider_id}`; // still the same person after deleting the account
