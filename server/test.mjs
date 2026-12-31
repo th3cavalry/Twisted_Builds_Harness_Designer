@@ -478,12 +478,14 @@ for (const table of ['versions', 'bench']) assert.equal(rows(table), 0, table);
 }
 // The app is stored compressed and sent as it is.
 {
-  const ASSETS = { fetch: async (request) => new URL(request.url).pathname === '/engine-0123456789ab.wasm.gz' ? new Response('packed') : new Response('', { status: 404 }) };
+  const ASSETS = { fetch: async (request) => new URL(request.url).pathname in { '/engine-0123456789ab.wasm.gz': 1, '/engine-0123456789ab-2.part.gz': 1 } ? new Response('packed') : new Response('', { status: 404 }) };
   const ask = (path, method = 'GET') => worker.fetch(new Request(site + path, { method }), { ASSETS });
   const sent = await ask('/engine-0123456789ab.wasm');
   assert.equal(sent.headers.get('Content-Encoding'), 'gzip');
   assert.equal(sent.headers.get('Content-Type'), 'application/wasm');
   assert.equal(await sent.text(), 'packed');
+  const part = await ask('/engine-0123456789ab-2.part');
+  assert.deepEqual([part.headers.get('Content-Type'), await part.text()], ['application/octet-stream', 'packed']);
   assert.equal((await ask('/engine-ffffffffffff.wasm')).status, 404);
   assert.equal((await ask('/engine-0123456789ab.wasm', 'POST')).status, 404);
 }

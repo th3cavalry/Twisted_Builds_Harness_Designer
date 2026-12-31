@@ -10,6 +10,7 @@
 - **Find a connector** looks through every public module.
 - **New address: loomwerks.project2.build.** Links to the old one, harness.project2.build, still work. You sign in once more at
   the new address. If you left something unsaved in this browser, open harness.project2.build/edit?former to get to it.
+- **Fixed:** the editor did not open on connections that cut off large downloads, such as some phones with a VPN, ad blocker or data saver.
 - **Fixed:** the original editor showed for a moment before ours when the editor opened.
 - **Fixed:** My projects did not open once you had saved a project online.
 - **Plug pictures on paper:** the pinout sheets of the PDF show each plug as it looks from the wire side, with every cavity

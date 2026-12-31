@@ -210,10 +210,12 @@
 <script src="account.js"></script>
 <script>
   window.loadsMore = true;
-  const engineFile = 'twisted-harness-designer.wasm'; // web/stamp.py puts the published name here
+  const engineFile = 'twisted-harness-designer.wasm'; // web/stamp.py puts the published name here, and the sizes of its pieces
+  const enginePieces = [];
   const status = document.querySelector('#status');
   // The app's own files are read first, so that they are in place when it starts.
-  import('./keepfiles.js').then((keep) => keep.openKept()).then((restore) => qtLoad({ preRun: [restore], locateFile: (name) => (name.endsWith('.wasm') ? engineFile : name), qt: {
+  Promise.all([import('./keepfiles.js').then((keep) => keep.openKept()), import('./appfile.js')]).then(([restore, { appFile }]) => qtLoad({ preRun: [restore], locateFile: (name) => (name.endsWith('.wasm') ? engineFile : name), qt: {
+    module: appFile(engineFile, enginePieces),
     onExit: (exit) => { window.tellError?.(new Error(exit?.text || `code ${exit?.code}`), 'The app closed'); status.textContent = 'The app closed. Reload the page to start again.'; status.style.display = 'block'; },
     entryFunction: window.twisted_harness_designer_entry,
     containerElements: [document.querySelector('#screen')],
@@ -224,8 +226,9 @@
   })).catch(async (e) => {
     console.error(e);
     window.tellError?.(e, 'The app could not start');
-    status.textContent = 'The app could not start in this browser.';
+    status.textContent = e?.plain || 'The app could not start in this browser.';
     status.style.display = 'block';
+    if (e?.plain) return;
     // A script that did not arrive, not a browser that cannot run the app.
     const there = await fetch(engineFile, { method: 'HEAD' }).then((r) => r.ok, () => false);
     if (!there || /import|module script|fetch/i.test(e?.message)) loadAgain();
