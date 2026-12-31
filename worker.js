@@ -7,6 +7,7 @@
 
 import { ai, forgetReadings, reader, tidy } from './ai.js';
 import { errors, record } from './errors.js';
+import { factory, findFactory, removeFactory } from './factory.js';
 import { OFFICIAL, findConnectors, modules, removeModules } from './library.js';
 import { agree, mustAgree, notices, termsFor } from './notices.js';
 import { promptFor, SCHEMA } from './prompt.js';
@@ -282,6 +283,7 @@ async function handle(request, env) {
     if (path === '/' && env.ASSETS) return page(env, new Request(new URL('/project2', url), request));
     if (!/^\/[\w./-]+\.(js|css|woff2|tbh|txt)$/.test(path)) return Response.redirect('https://project2.build/', 302);
   }
+  if (path === '/sitemap.xml') return sitemap(env);
   if (path === '/source') return Response.redirect(SOURCE, 302);
 
   const auth = path.match(/^\/auth\/(google|github)(\/callback)?$/);
@@ -307,24 +309,34 @@ async function handle(request, env) {
   if (path === '/api/modules/versions') return modules(request, env, user, url, undefined, 'versions');
   const module = path.match(/^\/api\/modules(?:\/([0-9a-f-]{36})(?:\/([a-z]+)(?:\/([0-9a-f-]{36})(?:\/(accept|decline))?)?)?)?$/);
   if (module) return modules(request, env, user, url, ...module.slice(1));
+  if (path === '/api/factory/cars') return factory(request, env, user, url);
+  const plug = path.match(/^\/api\/factory(?:\/([0-9a-f-]{36})(?:\/([a-z]+)(?:\/([0-9a-f-]{36})\/(accept|decline))?)?)?$/);
+  if (plug) return factory(request, env, user, url, ...plug.slice(1));
   if (path === '/api/ai' || path.startsWith('/api/ai/')) return ai(request, env, user, path.slice('/api/ai'.length + 1));
   if (path === '/api/prompt' && request.method === 'GET') return json({ prompt: promptFor(), schema: SCHEMA });
-  if (path === '/api/connectors' && request.method === 'GET')
-    return json({ connectors: await findConnectors(env, text(url.searchParams.get('q'), 200)) });
+  if (path === '/api/connectors' && request.method === 'GET') {
+    const q = text(url.searchParams.get('q'), 200);
+    return json({ connectors: await findConnectors(env, q), factory: q ? (await findFactory(env, user, { q })).filter((c) => !c.hidden) : [] });
+  }
   if (path === '/api/me' && request.method === 'GET') {
     const waiting = isAdmin(env, user) && (await env.DB.prepare(
       "SELECT (SELECT COUNT(DISTINCT design_id) FROM reports) AS reports, (SELECT COUNT(*) FROM errors WHERE fixed = '') AS problems",
     ).first());
     // Fixes that others suggested to this person's modules.
     const asked = user && (await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM suggestions JOIN modules ON modules.id = module_id WHERE state = 'open' AND (modules.user_id = ? OR (? AND modules.user_id = ?))",
+      "SELECT COUNT(*) AS n FROM suggestions JOIN modules ON modules.id = module_id WHERE state = 'open' AND (modules.user_id = ?1 OR (?2 AND modules.user_id = ?3))",
+    ).bind(user.id, isAdmin(env, user) ? 1 : 0, OFFICIAL).first());
+    const ideas = user && (await env.DB.prepare(
+      `SELECT (SELECT COUNT(*) FROM ideas JOIN modules ON modules.id = item_id WHERE state = 'open' AND (modules.user_id = ?1 OR (?2 AND modules.user_id = ?3))) AS modules,
+         (SELECT COUNT(*) FROM ideas JOIN factory ON factory.id = item_id WHERE state = 'open' AND factory.user_id = ?1) AS factory`,
     ).bind(user.id, isAdmin(env, user) ? 1 : 0, OFFICIAL).first());
     return json({
       user: user ? { name: user.name, provider: user.provider } : null,
       terms: user ? termsFor(user) : null,
       admin: isAdmin(env, user),
       reports: waiting ? waiting.reports : 0,
-      suggestions: asked ? asked.n : 0,
+      suggestions: asked ? asked.n + ideas.modules : 0,
+      factory: ideas ? ideas.factory : 0, // corrections to the factory connectors of this person
       problems: waiting ? waiting.problems : 0,
       providers: Object.keys(PROVIDERS).filter((p) => credentials(env, p)),
     });
@@ -342,11 +354,12 @@ async function handle(request, env) {
   }
   if (path === '/api/account' && request.method === 'DELETE') {
     await removeModules(env, 'user_id = ?', user.id);
+    await removeFactory(env, 'user_id = ?', user.id);
     await removeDesigns(env, 'user_id = ?', user.id);
     await forgetReadings(env, user);
     await env.DB.batch(
       ['DELETE FROM reports WHERE user_id = ?', 'DELETE FROM votes WHERE user_id = ?',
-        'DELETE FROM comments WHERE user_id = ?', 'DELETE FROM suggestions WHERE user_id = ?', 'DELETE FROM bench WHERE user_id = ?', 'DELETE FROM account_ages WHERE user_id = ?', 'DELETE FROM agreements WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM users WHERE id = ?']
+        'DELETE FROM comments WHERE user_id = ?', 'DELETE FROM suggestions WHERE user_id = ?', 'DELETE FROM ideas WHERE user_id = ?', 'DELETE FROM bench WHERE user_id = ?', 'DELETE FROM account_ages WHERE user_id = ?', 'DELETE FROM agreements WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM users WHERE id = ?']
         .map((sql) => env.DB.prepare(sql).bind(user.id)),
     );
     const reply = json({});
@@ -380,13 +393,62 @@ async function engine(request, env) {
     'X-Content-Type-Options': 'nosniff' } });
 }
 
+const inHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// What a link to a public module shows where it is pasted: its name and what it is, instead of just "Module".
+async function moduleHead(env, id) {
+  const m = await env.DB.prepare("SELECT name, fits, about, plugs, pins FROM modules WHERE id = ? AND visibility = 'public'").bind(id).first();
+  if (!m) return '';
+  const title = inHtml(`${m.name} - Loomwerks`);
+  const says = [m.fits, `${m.plugs} ${m.plugs === 1 ? 'connector' : 'connectors'}, ${m.pins} pins`, m.about.split('\n')[0]].filter(Boolean).join('. ').replace(/\.\. /g, '. ').slice(0, 200);
+  return `<title>${title}</title>\n<meta name="description" content="${inHtml(says)}">\n<meta property="og:title" content="${title}">\n<meta property="og:description" content="${inHtml(says)}">\n`
+    + `<meta property="og:type" content="website">\n<meta property="og:url" content="https://${HOME}/module?id=${id}">\n<meta property="og:image" content="https://${HOME}/share.png">\n<meta name="twitter:card" content="summary_large_image">`;
+}
+
+// The same for a factory connector.
+async function plugHead(env, id) {
+  const c = (await env.DB.prepare(`SELECT c.name, code, pin_count, (SELECT group_concat(make || ' ' || model || ' ' || year_from || CASE WHEN year_to > year_from THEN '-' || year_to ELSE '' END, ', ')
+    FROM (SELECT * FROM factory_fits WHERE item_id = c.id ORDER BY position LIMIT 4)) AS cars FROM factory AS c WHERE id = ? AND hidden = 0`).bind(id).first());
+  if (!c) return '';
+  const title = inHtml(`${[c.name, c.code].filter(Boolean).join(', ')} - Loomwerks`);
+  const says = inHtml(`${c.pin_count}-pin factory connector: ${c.cars}`.slice(0, 200));
+  return `<title>${title}</title>\n<meta name="description" content="${says}">\n<meta property="og:title" content="${title}">\n<meta property="og:description" content="${says}">\n`
+    + `<meta property="og:type" content="website">\n<meta property="og:url" content="https://${HOME}/connectors?id=${id}">\n<meta property="og:image" content="https://${HOME}/share.png">\n<meta name="twitter:card" content="summary_large_image">`;
+}
+
+// For search engines: the pages to read and every public module and factory connector.
+async function sitemap(env) {
+  const { results } = await env.DB.prepare("SELECT id, updated FROM modules WHERE visibility = 'public' ORDER BY updated DESC LIMIT 5000").all();
+  const plugs = (await env.DB.prepare('SELECT id, updated FROM factory WHERE hidden = 0 ORDER BY updated DESC LIMIT 20000').all()).results;
+  const entry = (page) => (m) => `<url><loc>https://${HOME}/${page}?id=${m.id}</loc><lastmod>${new Date(m.updated * 1000).toISOString().slice(0, 10)}</lastmod></url>`;
+  const urls = ['/', '/connectors', '/bench', '/changelog', '/terms'].map((p) => `<url><loc>https://${HOME}${p}</loc></url>`)
+    .concat(results.map(entry('module')), plugs.map(entry('connectors')));
+  return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`, { headers: { 'Content-Type': 'application/xml', 'Cache-Control': 'public, max-age=3600' } });
+}
+
 // A page as it was published. Without no-transform Cloudflare adds its visitor counter (Web Analytics), and web/terms.html says
 // that there is none.
 async function page(env, request) {
+  const url = new URL(request.url);
+  const send = (body, from, status) => {
+    const sent = new Response(body, { status: status || from.status, headers: from.headers });
+    sent.headers.set('Cache-Control', 'public, max-age=0, must-revalidate, no-transform');
+    if (status || typeof body === 'string') for (const name of ['ETag', 'Content-Length']) sent.headers.delete(name); // no longer the published file
+    return sent;
+  };
+  const [, kind] = url.pathname.match(/^\/(module|connectors)$/) || [];
+  const id = kind && url.searchParams.get('id');
+  if (request.method === 'GET' && id && /^[0-9a-f-]{36}$/.test(id) && env.DB) {
+    const head = await (kind === 'module' ? moduleHead : plugHead)(env, id).catch(() => '');
+    if (head) {
+      const whole = await env.ASSETS.fetch(new Request(request.url)); // whole: without If-None-Match
+      if (whole.status === 200) return send((await whole.text()).replace(/<title>[^<]*<\/title>/, () => head), whole);
+    }
+  }
   const found = await env.ASSETS.fetch(request);
-  const sent = new Response(found.body, found);
-  sent.headers.set('Cache-Control', 'public, max-age=0, must-revalidate, no-transform');
-  return sent;
+  if (found.status !== 404 || !['GET', 'HEAD'].includes(request.method) || !/\/[^.]*(\.html)?$/.test(url.pathname)) return send(found.body, found);
+  const lost = await env.ASSETS.fetch(new Request(new URL('/404', url)));
+  return lost.status === 200 ? send(lost.body, lost, 404) : send(found.body, found);
 }
 
 // A fault of ours is written down (server/errors.js) and answered plainly, instead of with Cloudflare's error page.

@@ -6,7 +6,10 @@
 <meta name="viewport" content="width=device-width">
 <title>Changelog - Loomwerks</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
-<script data-version="2ffb2e3">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/loomwerks.webmanifest">
+<meta name="description" content="What is new in Loomwerks, the wiring harness designer for your browser.">
+<script data-version="695cd82">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Gets a page going again when one of its files does not arrive: the site was updated a moment ago, or the connection
 // dropped it. web/stamp.py puts this inside each published page. All scripts and styles of a version are in one folder, so an
@@ -83,9 +86,9 @@ window.pageFiles = { version: document.currentScript.dataset.version };
   });
 })();
 </script>
-<script src="v/2ffb2e3/report.js"></script>
-<script src="v/2ffb2e3/theme.js"></script>
-<link rel="stylesheet" href="v/2ffb2e3/site.css">
+<script src="v/695cd82/report.js"></script>
+<script src="v/695cd82/theme.js"></script>
+<link rel="stylesheet" href="v/695cd82/site.css">
 <style>
   body { max-width: 46rem; margin: 0 auto; padding: 1rem; line-height: 1.5;
          overflow-wrap: anywhere; }
@@ -103,6 +106,35 @@ window.pageFiles = { version: document.currentScript.dataset.version };
 <p>What we changed. Please do not report problems with these to Twisted Builds LLC.</p>
 <h2>2026-12-31</h2>
 <ul>
+<li><strong>Free, and staying free:</strong> the home page and the Terms now say so. No paid plans, no paywall, no ads, and your data is never sold.</li>
+<li><strong>Factory connectors:</strong> a place for the plugs vehicles come with, by make, model and year, then engine, transmission and drive. Each shows which pin does
+  what, the wire colors, and how it is known. Say whether it matches your car, send a correction to the person who shared it, or add it to your
+  harness, where it counts as already in the vehicle. Share your own from a form or from the panel of any connector in the editor. Only typed facts go in, one connector at a time, and
+  anything to do with airbags, seat belts or high voltage carries a warning. The Terms say more, so you are asked to agree to them again.</li>
+<li><strong>Firmware on modules:</strong> a module can now say what later firmware adds to its pins. Pick yours when you add it, or later in the panel of its connector, and
+  the pins follow. A wire on a pin that needs newer firmware than you picked shows under "to check". Anyone can suggest what a newer version does; it goes to the owner of the
+  module, who decides. The Haltech iC-7 is the first to have it.</li>
+<li><strong>Ten CAN boards for your own gateway:</strong> LILYGO T-2CAN (and FD) and T-CAN485, Waveshare ESP32-S3-RS485-CAN and ESP32-S3-CAN-2CH, RejsaCAN v3 and v6, MeatPi WiCAN USB, OBD and
+  PRO, and Macchina A0, each from its maker's own pinout.</li>
+<li><strong>The original look, if you want it:</strong> View &gt; Original Twisted Builds look shows the same harness with Twisted Builds' own menus, panels and
+  tools. One button takes you back. Nothing about the harness changes, undo keeps working, and the editor remembers which look you
+  chose. It needs a screen wider than a phone.</li>
+<li><strong>More plugs show where their pins are:</strong> Metri-Pack 150 and 280, Weather Pack, GT 150 4-way, AMPSEAL, Superseal 1.5 and Bosch Kompakt 1 (2 and
+  4-way), each read off its maker's drawing. A plug you numbered 1, 2, 3 where the maker molded A, B, C is matched for you.</li>
+<li><strong>Twenty-two more modules:</strong> MoTeC M130 and M150, Link G4X FuryX, XtremeX and StormX, G5 Voodoo Pro, Neo 4 and Neo 6, FuelTech FT700, MicroSquirt V3, the
+  Speeduino v0.4 board, Emtron SL8, power boxes MoTeC PDM15 and PDM30, AiM PDM08 and PDM32, Link Razor PDM and MaxxECU PDM20, dashes MoTeC C125 and C1212 and Haltech iC-7, and
+  the Ecumaster GDI Driver. Each is from its maker's own pinout.</li>
+<li><strong>Links show what they are:</strong> a link to Loomwerks or to a public module shows its name and a picture where you paste it.</li>
+<li><strong>On your phone:</strong> add Loomwerks or the Bench view to the home screen and it gets its own icon. A wrong link now brings you to a page that says so.</li>
+<li><strong>Fixed:</strong> on the start screen of a new harness, a choice made in the first moment did nothing. It now waits until the editor is ready.</li>
+<li><strong>Fixed:</strong> a module with one plug, opened in a new harness, could land half out of view.</li>
+<li><strong>What changed:</strong> compare your harness with an earlier save or file. It lists the wires to add, take out, recut or move, the
+  branches with a new length, changed plugs and pins, and what to buy. It says so if you had already cut a wire. Tap a wire to see it on the
+  drawing, or copy or print the list. It is on the Build page, and under My projects &gt; History.</li>
+<li><strong>Bench view without internet:</strong> open a harness once and it opens again with no signal. Your ticks stay on the device and
+  go to your account when you are back online. The Bench view's own page lists what is on the device, and signing out removes your
+  own online harnesses from it.</li>
+<li><strong>Shop links:</strong> part numbers on the Build page, in Properties and in the Bench view have links that search DigiKey, Mouser and Waytek.</li>
 <li><strong>Fixed:</strong> www.project2.build now goes to project2.build.</li>
 <li><strong>Fixed:</strong> the site did not open for people whose blocker stops Cloudflare's visitor counter, which Cloudflare had added to our pages by itself. The counter is
   gone, and only a missing file of our own can hold up a page.</li>

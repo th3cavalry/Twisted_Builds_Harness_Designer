@@ -3,8 +3,9 @@
 // modified, and anyone can fork a public one, keep up with the original and suggest a fix to it.
 // Bindings: DB (D1), tables modules, module_versions, module_files, module_connectors, suggestions, stock.
 
-import { BUILT_IN, KINDS_OF_MODULE, changed, withPorts } from './blocks.js';
+import { BUILT_IN, KINDS_OF_MODULE, addFirmware, changed, checkedFirmware, firmwareInWords, firmwareNames, keepFirmware, withPorts } from './blocks.js';
 import { barred, noteTakedown } from './notices.js';
+import { MAX_OPEN, ideaOf, ideasOf, said, sendIdea, settleIdea, talk, waitingIdeas } from './talk.js';
 import { readEntry, readHarness } from './tbh.js';
 import { bodyOf, fail, isAdmin, json, now, octets, readLimited, sha256, text } from './util.js';
 
@@ -15,8 +16,6 @@ const MAX_FILE = 1_500_000; // bytes of its .tbh file, if it is a whole harness
 const MAX_MODULES = 100; // per person
 const MAX_STORED = 40_000_000; // per person, earlier versions included
 const MAX_PUBLISHED = 20; // made public per person in a day
-const MAX_OPEN = 10; // suggestions waiting, per person
-const COMMENTS_PER_HOUR = 20;
 const KEEP = 20; // versions of each module
 const PAGE = 100;
 export const OFFICIAL = 'project2'; // users.id of project2.build, who owns the modules in web/modules.js
@@ -37,7 +36,9 @@ export function checkedParts(data) {
   for (const w of data.wires) if (!named(w) || !there(w.endA) || !there(w.endB)) return null;
   for (const p of data.ports) if (!p || typeof p.name !== 'string' || !there(p.end)) return null;
   if (!data.connectors.length) return null;
-  return { ...Object.fromEntries(LISTS.map((l) => [l, data[l]])), cables: Array.isArray(data.cables) ? data.cables : [] };
+  const firmware = data.firmware ? checkedFirmware(data.firmware, data) : [];
+  if (!firmware) return null;
+  return { ...Object.fromEntries(LISTS.map((l) => [l, data[l]])), cables: Array.isArray(data.cables) ? data.cables : [], ...(firmware.length && { firmware }) };
 }
 
 // The same lists out of a .tbh file. A pin that carries something shared and has no wire is where other things join.
@@ -143,6 +144,8 @@ async function stockSome(env) {
     const key = await sha256(`module ${m.id}`);
     const id = [key.slice(0, 8), key.slice(8, 12), key.slice(12, 16), key.slice(16, 20), key.slice(20, 32)].join('-');
     const there = await env.DB.prepare('SELECT revision FROM modules WHERE id = ?').bind(id).first();
+    // Firmware that people added to it stays.
+    const data = there && was?.hash !== hash ? keepFirmware(m.data, JSON.parse((await stored(env, id, there.revision)) || 'null')) : m.data;
     await env.DB.batch([
       env.DB.prepare("INSERT INTO users (id, provider, provider_id, name, created) VALUES (?, 'site', ?, 'project2.build', ?) ON CONFLICT DO NOTHING").bind(OFFICIAL, OFFICIAL, now()),
       env.DB.prepare(
@@ -150,7 +153,7 @@ async function stockSome(env) {
          VALUES (?1, ?2, ?3, ?4, '', ?5, ?6, 'maker', 'public', 'stock', 0, 0, '', 0, ?7, ?7, ?7)
          ON CONFLICT (id) DO UPDATE SET name = excluded.name, kind = excluded.kind, about = excluded.about, source = excluded.source`,
       ).bind(id, OFFICIAL, m.name, m.kind, m.note, m.source, now()),
-      ...(was?.hash === hash ? [] : await put(env, id, (there?.revision || 0) + 1, m.data, packed, null, there ? "Corrected from the maker's pinout" : '')),
+      ...(was?.hash === hash ? [] : await put(env, id, (there?.revision || 0) + 1, data, JSON.stringify(data), null, there ? "Corrected from the maker's pinout" : '')),
       env.DB.prepare('INSERT INTO stock (slug, hash, about) VALUES (?, ?, ?) ON CONFLICT (slug) DO UPDATE SET hash = excluded.hash, about = excluded.about').bind(m.id, hash, aboutHash),
     ]);
   }
@@ -167,7 +170,7 @@ const COLUMNS = `m.id, m.name, m.kind, m.fits, m.about, m.source, m.status, m.vi
   ${count('votes WHERE item_id = m.id AND value = 1')} AS up, ${count('votes WHERE item_id = m.id AND value = -1')} AS down,
   ${count('comments WHERE item_id = m.id')} AS comments,
   COALESCE((SELECT value FROM votes WHERE item_id = m.id AND user_id = ?1), 0) AS vote,
-  CASE WHEN m.user_id = ?1 OR (?2 AND m.user_id = '${OFFICIAL}') THEN ${count("suggestions WHERE module_id = m.id AND state = 'open'")} ELSE 0 END AS suggestions,
+  CASE WHEN m.user_id = ?1 OR (?2 AND m.user_id = '${OFFICIAL}') THEN ${count("suggestions WHERE module_id = m.id AND state = 'open'")} + ${count("ideas WHERE item_id = m.id AND state = 'open'")} ELSE 0 END AS suggestions,
   CASE WHEN ?2 THEN ${count('reports WHERE design_id = m.id')} ELSE 0 END AS reports
   FROM modules AS m JOIN users ON users.id = m.user_id
     LEFT JOIN modules AS o ON o.id = m.fork_of AND (o.visibility = 'public' OR o.user_id = ?1)`;
@@ -228,7 +231,7 @@ export function removeModules(env, where, ...args) {
   const from = (table, key) => env.DB.prepare(`DELETE FROM ${table} WHERE ${key} IN (${ids})`).bind(...args);
   return env.DB.batch([
     ...[['votes', 'item_id'], ['comments', 'item_id'], ['bench', 'item_id'], ['reports', 'design_id'], ['module_versions', 'module_id'], ['module_files', 'module_id'],
-      ['module_connectors', 'module_id'], ['suggestions', 'module_id'], ['suggestions', 'fork_id']].map((t) => from(...t)),
+      ['module_connectors', 'module_id'], ['suggestions', 'module_id'], ['suggestions', 'fork_id'], ['ideas', 'item_id']].map((t) => from(...t)),
     env.DB.prepare(`DELETE FROM modules WHERE ${where}`).bind(...args),
   ]);
 }
@@ -302,29 +305,23 @@ export async function modules(request, env, user, url, id, action, other, answer
         : await db.prepare('SELECT data, change FROM module_versions WHERE module_id = ? AND revision = ?').bind(id, wanted).first();
       return row ? json({ id, name: m.name, revision: wanted, change: row.change, data: JSON.parse(row.data) }) : fail(404, 'That version is no longer kept.');
     }
-    const [module, versions, forks, suggestions, data] = await Promise.all([
+    const [module, versions, forks, suggestions, ideas, data] = await Promise.all([
       db.prepare(`SELECT ${COLUMNS} WHERE m.id = ?3`).bind(me, admin ? 1 : 0, id).first(),
       db.prepare('SELECT revision, change, updated FROM module_versions WHERE module_id = ? AND revision > 0 ORDER BY revision DESC').bind(id).all(),
       db.prepare(`SELECT f.id, f.name, users.name AS author, f.origin, f.changed FROM modules AS f JOIN users ON users.id = f.user_id
         WHERE f.fork_of = ? AND (f.visibility = 'public' OR f.user_id = ?) ORDER BY f.updated DESC LIMIT 50`).bind(id, me).all(),
       user ? db.prepare(`SELECT s.id, s.note, s.state, s.reply, s.created, users.name AS author, s.user_id = ?2 AS yours FROM suggestions AS s JOIN users ON users.id = s.user_id
         WHERE s.module_id = ?1 AND (?3 OR s.user_id = ?2) ORDER BY s.state = 'open' DESC, s.created DESC LIMIT 50`).bind(id, me, mine ? 1 : 0).all() : { results: [] },
+      ideasOf(env, user, id, mine),
       stored(env, id, m.revision),
     ]);
-    return json({ ...module, versions: versions.results, forked: forks.results, suggested: suggestions.results, data: JSON.parse(data) });
+    return json({ ...module, versions: versions.results, forked: forks.results, suggested: suggestions.results, ideas, data: JSON.parse(data) });
   }
   if (method === 'GET' && action === 'file') {
     const file = await fileOf(env, id, m.revision);
     return file ? octets(file) : fail(404, 'That module has no harness file of its own.');
   }
-  if (method === 'GET' && action === 'comments') {
-    const { results } = await db.prepare(
-      `SELECT comments.id, place, text, comments.created, users.name AS author, comments.user_id = ? OR ? AS removable
-       FROM comments JOIN users ON users.id = comments.user_id WHERE item_id = ? ORDER BY comments.created DESC LIMIT 200`,
-    ).bind(me, admin ? 1 : 0, id).all();
-    const reports = admin ? (await db.prepare('SELECT reason FROM reports WHERE design_id = ? ORDER BY created DESC LIMIT 50').bind(id).all()).results.map((r) => r.reason) : [];
-    return json({ comments: results, reports });
-  }
+  if (method === 'GET' && action === 'comments') return said(env, user, id);
   // What a suggestion would change, for the two people it is between.
   const suggestion = action === 'suggestions' && other && user
     && (await db.prepare('SELECT * FROM suggestions WHERE id = ? AND module_id = ? AND (user_id = ? OR ?)').bind(other, id, me, mine ? 1 : 0).first());
@@ -342,11 +339,13 @@ export async function modules(request, env, user, url, id, action, other, answer
   // A newer version from its owner. Public ones reach everyone at once.
   if (!action && method === 'PUT') {
     if (!own) return fail(403, 'Only the owner can change it. Fork it, or suggest a fix.');
-    const { body, data, packed, file, error } = await sent(request);
+    const { body, data: sentIn, file, error } = await sent(request);
     if (error) return error;
     const change = text(body.change, 500);
     if (!change) return fail(400, 'Say what changed, so people know whether it matters to them.');
     const before = await stored(env, id, m.revision);
+    const data = keepFirmware(sentIn, JSON.parse(before)); // the editor does not send it
+    const packed = JSON.stringify(data);
     if (packed === before && !file) return fail(400, 'Nothing is different from the version you have.');
     const no = m.visibility === 'public' ? await barred(env, user, id) : null;
     if (no) return no;
@@ -437,7 +436,7 @@ export async function modules(request, env, user, url, id, action, other, answer
     if (!note) return fail(400, 'Say what you fixed and how you know.');
     if ((await stored(env, id, m.revision)) === (await stored(env, id, 0))) return fail(409, 'Your fork is the same as the original, so there is nothing to suggest.');
     const { waiting } = await db.prepare("SELECT COUNT(*) AS waiting FROM suggestions WHERE user_id = ? AND state = 'open' AND fork_id != ?").bind(me, id).first();
-    if (waiting >= MAX_OPEN) return fail(429, `You can have ${MAX_OPEN} suggestions waiting for an answer.`);
+    if (waiting + (await waitingIdeas(env, user)) >= MAX_OPEN) return fail(429, `You can have ${MAX_OPEN} suggestions waiting for an answer.`);
     await db.batch([
       db.prepare("DELETE FROM suggestions WHERE fork_id = ? AND state = 'open'").bind(id),
       db.prepare("INSERT INTO suggestions (id, module_id, user_id, fork_id, fork_version, revision, note, state, created) VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?)")
@@ -456,11 +455,12 @@ export async function modules(request, env, user, url, id, action, other, answer
     }
     if (answer !== 'accept') return fail(405, 'Method not allowed.');
     if (suggestion.revision !== m.revision) return fail(409, 'You changed the module after this was suggested, so taking it would undo that. Ask them to bring their fork up to date and suggest it again.');
-    const [packed, file, from] = await Promise.all([
+    const [sentPacked, file, from] = await Promise.all([
       stored(env, suggestion.fork_id, suggestion.fork_version), fileOf(env, suggestion.fork_id, suggestion.fork_version),
       db.prepare('SELECT modules.revision, users.name FROM modules JOIN users ON users.id = user_id WHERE modules.id = ?').bind(suggestion.fork_id).first(),
     ]);
-    if (!packed || !from) return fail(404, 'That suggestion is no longer there.');
+    if (!sentPacked || !from) return fail(404, 'That suggestion is no longer there.');
+    const packed = JSON.stringify(keepFirmware(JSON.parse(sentPacked), JSON.parse(await stored(env, id, m.revision))));
     const next = m.revision + 1;
     const base = m.fork_name ? JSON.parse(await stored(env, id, 0)) : null; // this module may be a fork too
     const differs = base ? changed(base, JSON.parse(packed)) : false;
@@ -476,6 +476,47 @@ export async function modules(request, env, user, url, id, action, other, answer
     ]);
     return json({});
   }
+  // What a later firmware adds to the pins. Its owner's goes straight in; anyone else's waits for the owner.
+  if (action === 'firmware') {
+    const body = await bodyOf(request);
+    const data = JSON.parse(await stored(env, id, m.revision));
+    const publish = async (list, change) => {
+      const { firmware, ...rest } = data;
+      const next = list.length ? { ...rest, firmware: list } : rest;
+      await db.batch([...(await put(env, id, m.revision + 1, next, JSON.stringify(next), await fileOf(env, id, m.revision), change)), ...trim(env, m.user_id)]);
+      return json({ revision: m.revision + 1 });
+    };
+    if (body.remove !== undefined) {
+      if (!mine) return fail(403, 'Only the owner can change it.');
+      if (!firmwareNames(data).includes(body.remove)) return fail(404, 'It has no such firmware.');
+      return publish(data.firmware.filter((f) => f.name !== body.remove), `Firmware ${body.remove} removed`);
+    }
+    const [entry] = checkedFirmware([body], data) || [];
+    if (!text(body.name, 60)) return fail(400, 'Say which firmware version it is.');
+    if (!entry || entry.pins.some((p) => !p.text)) return fail(400, 'Pick at least one pin and say what it does with that firmware.');
+    if (!entry.source) return fail(400, 'Say where the information is from.');
+    const after = body.after === undefined ? undefined : text(body.after, 60);
+    if (after && !firmwareNames(data).includes(after)) return fail(409, 'The firmware versions have changed. Reload the page.');
+    const note = text(body.note, 1000);
+    if (!mine) return sendIdea(env, user, id, { ...entry, after }, note);
+    const no = own && m.visibility === 'public' ? await barred(env, user, id) : null;
+    if (no) return no;
+    return publish(addFirmware(data.firmware, entry, after), `Firmware ${entry.name}: ${firmwareInWords(data, entry).join(', ')}`.slice(0, 1000));
+  }
+  if (action === 'ideas') {
+    const idea = await ideaOf(env, id, other);
+    if (!idea) return fail(404, 'That suggestion is no longer there.');
+    if (!mine) return fail(403, 'Only the owner can answer it.');
+    if (answer === 'decline') return settleIdea(env, idea, 'declined', text((await bodyOf(request)).reply, 500));
+    if (answer !== 'accept') return fail(405, 'Method not allowed.');
+    const data = JSON.parse(await stored(env, id, m.revision));
+    const asked = JSON.parse(idea.data);
+    const [entry] = checkedFirmware([asked], data) || [];
+    if (!entry) return fail(409, 'The pins it is about are no longer in the module. Decline it and say so.');
+    const next = { ...data, firmware: addFirmware(data.firmware, entry, asked.after) };
+    await db.batch(await put(env, id, m.revision + 1, next, JSON.stringify(next), await fileOf(env, id, m.revision), `${idea.author} added firmware ${entry.name}: ${firmwareInWords(data, entry).join(', ')}`.slice(0, 1000)));
+    return settleIdea(env, idea, 'accepted', '');
+  }
   // The moderator takes it off the public lists; it stays its owner's. A copyright notice also counts against them.
   if (action === 'remove') {
     if (!admin) return fail(403, 'Only the moderator can do that.');
@@ -488,38 +529,5 @@ export async function modules(request, env, user, url, id, action, other, answer
     ]);
     return json({});
   }
-  if (action === 'clear') {
-    if (!admin) return fail(403, 'Only the moderator can do that.');
-    await db.prepare('DELETE FROM reports WHERE design_id = ?').bind(id).run();
-    return json({});
-  }
-  const body = await bodyOf(request);
-  if (action === 'report') {
-    const reason = text(body.reason, 500);
-    if (!reason) return fail(400, 'Say what is wrong with it.');
-    await db.prepare(
-      `INSERT INTO reports (design_id, user_id, reason, created) VALUES (?, ?, ?, ?)
-       ON CONFLICT (design_id, user_id) DO UPDATE SET reason = excluded.reason, created = excluded.created`,
-    ).bind(id, me, reason, now()).run();
-    return json({});
-  }
-  if (action === 'vote') {
-    if (mine) return fail(403, 'You cannot vote on your own module.');
-    if (![1, 0, -1].includes(body.value)) return fail(400, 'That is not a vote.');
-    await (body.value
-      ? db.prepare('INSERT INTO votes (item_id, user_id, value) VALUES (?, ?, ?) ON CONFLICT (item_id, user_id) DO UPDATE SET value = excluded.value').bind(id, me, body.value)
-      : db.prepare('DELETE FROM votes WHERE item_id = ? AND user_id = ?').bind(id, me)
-    ).run();
-    return json({});
-  }
-  if (action === 'comments') {
-    const comment = text(body.text, 1000);
-    if (!comment) return fail(400, 'Write a comment first.');
-    const { recent } = await db.prepare('SELECT COUNT(*) AS recent FROM comments WHERE user_id = ? AND created > ?').bind(me, now() - 3600).first();
-    if (recent >= COMMENTS_PER_HOUR) return fail(429, 'That is a lot of comments. Try again in an hour.');
-    await db.prepare('INSERT INTO comments (id, item_id, user_id, place, text, created) VALUES (?, ?, ?, ?, ?, ?)')
-      .bind(crypto.randomUUID(), id, me, text(body.place, 60), comment, now()).run();
-    return json({});
-  }
-  return fail(405, 'Method not allowed.');
+  return (await talk(request, env, user, id, action, mine)) || fail(405, 'Method not allowed.');
 }

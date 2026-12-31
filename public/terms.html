@@ -6,8 +6,10 @@
 <meta name="viewport" content="width=device-width">
 <title>Terms, copyright and privacy - Loomwerks</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/loomwerks.webmanifest">
 <meta name="description" content="What you can share on Loomwerks, how to report a copyright problem, and what the site keeps.">
-<script data-version="2ffb2e3">
+<script data-version="695cd82">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Gets a page going again when one of its files does not arrive: the site was updated a moment ago, or the connection
 // dropped it. web/stamp.py puts this inside each published page. All scripts and styles of a version are in one folder, so an
@@ -84,9 +86,9 @@ window.pageFiles = { version: document.currentScript.dataset.version };
   });
 })();
 </script>
-<script src="v/2ffb2e3/report.js"></script>
-<script src="v/2ffb2e3/theme.js"></script>
-<link rel="stylesheet" href="v/2ffb2e3/site.css">
+<script src="v/695cd82/report.js"></script>
+<script src="v/695cd82/theme.js"></script>
+<link rel="stylesheet" href="v/695cd82/site.css">
 <style>
   main { max-width: 68ch; line-height: 1.55; font-size: 17px; }
   main h1 { font-size: 34px; margin: 28px 0 8px; } main h2 { font-size: 26px; margin: 44px 0 8px; scroll-margin-top: 16px; } main h3 { font-size: 18px; margin: 22px 0 4px; }
@@ -99,11 +101,13 @@ window.pageFiles = { version: document.currentScript.dataset.version };
   <header class="bar"><a class="brand" href="./">Loomwerks</a><div data-theme-menu></div></header>
   <main>
     <h1>Terms, copyright and privacy</h1>
-    <p>Last changed 30 December 2026. By using Loomwerks you agree to these terms. When you sign in, you are asked to agree to them, and asked again if they change in a way that matters.</p>
+    <p>Last changed 31 December 2026. By using Loomwerks you agree to these terms. When you sign in, you are asked to agree to them, and asked again if they change in a way that matters.</p>
     <p class="on-page"><a href="#terms">Terms</a><a href="#sharing">What you can share</a><a href="#copyright">Copyright notices</a><a href="#privacy">Privacy</a></p>
 
     <h2 id="terms">Terms</h2>
     <p>Loomwerks is a free, noncommercial, open source project. It helps people learn about, repair and modify vehicles they own or work on.</p>
+    <p>It is free and open source, and will stay that way: no paid plans, no features behind a paywall, no ads, and your data is never sold. If the site ever has to close, the code stays public and we'll give you time to download your work. The built-in page reader
+      costs money to run, so it can have limits or be closed, but it will not have a price.</p>
     <h3>Check everything against your vehicle</h3>
     <p><strong>Information here is for reference only. It is not professional engineering advice, and it may be wrong. Check every pin, wire and fuse against your vehicle before you
       rely on it.</strong> Loomwerks draws and lists what it is given. It does not approve a design, and nobody here has checked that yours is safe.</p>
@@ -125,6 +129,12 @@ window.pageFiles = { version: document.currentScript.dataset.version };
       modules are not checked before they appear. "Stock" and "modified" are the owner's word; a fork is marked modified by the site once its wiring differs from the original. A complaint
       about a module is about that module and its owner.</p>
     <p>Modules by "project2.build" are put there by this site, from pinouts that their makers publish. The makers have not checked them.</p>
+    <p>Whoever has a module can also be sent corrections and additions, such as what a newer firmware does. The owner decides about them, and answers for the module as it is after that.</p>
+    <h3>Factory connectors</h3>
+    <p>The <a href="connectors.html">factory connectors</a> are typed in by the people who use this site. They are not from the vehicles' makers, who have not checked, approved or licensed them, and this site does
+      not check them before they appear. Each belongs to the person who shared it, who answers for it. When you share one, or send a correction to one, you let this site show it and let anyone use, copy and correct it. Votes such as "Matches my car" are
+      what people say, not proof. Vehicles differ by market, option and build date, even within a year.</p>
+    <p><strong>Airbags, seat belts and high voltage can injure or kill.</strong> A connector that seems to belong to them is shown with a warning, but one without a warning can belong to them too. Do not work on them on the strength of what is written here.</p>
     <h3>Using the site fairly</h3>
     <p>Do not break the law with it, try to get into other people's accounts, get around its limits, or copy it in bulk with a program. The moderator can remove what is shared, and
       can stop an account from sharing. You must be at least 13 years old to have an account.</p>
@@ -142,20 +152,22 @@ window.pageFiles = { version: document.currentScript.dataset.version };
       <li>paragraphs copied from one, such as test steps, descriptions or warnings</li>
       <li>large parts of a paid database, even as a plain list</li>
       <li>anything you agreed to keep private</li>
+      <li>a VIN, or anything else that leads to a person</li>
     </ul>
+    <p>Factory connectors are shared one at a time, in a form that takes only typed facts: no pictures and no files. There is a limit for each day. Do not use it to copy a manual or a database in piece by piece, by hand or with a program.</p>
     <p>Say where your information is from in the description, such as "measured on my car" or "read from the 2011 workshop manual".</p>
 
     <h2 id="copyright">Copyright notices</h2>
     <p>If something shared here copies your work, write to <a href="mailto:help@project2.build?subject=Copyright%20notice">help@project2.build</a> with "Copyright notice" as the subject. Include:</p>
     <ol>
       <li>the work that was copied</li>
-      <li>the address of the page here, or the name of the module and its owner</li>
+      <li>the address of the page here, or the name of the module or connector and its owner</li>
       <li>your name, address, telephone number and email address</li>
       <li>a statement that you believe in good faith that the use is not allowed by the owner, its agent or the law</li>
       <li>a statement that the notice is accurate and, under penalty of perjury, that you are the owner or may act for the owner</li>
       <li>your signature; typing your full name is enough</li>
     </ol>
-    <p>We take down the modules that a valid notice names promptly, and tell their owners. Forks are separate modules: name each one the notice is about. They may be sent a copy of the notice.</p>
+    <p>We promptly take down the modules and connectors that a valid notice names, and tell their owners. Forks are separate modules: name each one the notice is about. They may be sent a copy of the notice.</p>
     <h3>If yours was taken down by mistake</h3>
     <p>Write to the same address with "Counter-notice" as the subject. Include what was taken down and where it was; a statement under penalty of perjury that you believe in good
       faith it was a mistake or a mix-up; your name, address and telephone number; that you accept the jurisdiction of the federal district court for your address (or, outside the
@@ -166,13 +178,15 @@ window.pageFiles = { version: document.currentScript.dataset.version };
     <p>A knowingly false notice or counter-notice can make its sender liable for damages.</p>
 
     <h2 id="privacy">Privacy</h2>
-    <p>No ads and no tracking, and nothing is sold.</p>
+    <p>No ads and no tracking, and nothing is sold. Links that search a shop for a part number are plain links: the shop sees what its own site sees, and this site earns nothing from them.</p>
     <h3>Without an account</h3>
     <p>Your work stays in your browser. Files you import, including manuals, are read there and are not uploaded.</p>
+    <p>The Bench view keeps itself and the last 30 harnesses you opened in it on your device, so that they open without internet. You can remove them there, and signing out removes
+      those of your account. On a computer you share, sign out when you are done.</p>
     <h3>With an account</h3>
     <ul>
       <li>From Google or GitHub the site keeps your display name, your account number there, and when that account was made if they say so. It gets no password, and keeps no email address.</li>
-      <li>It keeps the projects you save online with their last 10 versions, your modules with their last 20 versions, your notes, votes, comments, suggested fixes and reports. Your display name is shown on what you share or write.</li>
+      <li>It keeps the projects you save online with their last 10 versions, your modules with their last 20 versions, the factory connectors you share, your notes, votes, comments, suggestions and reports. Your display name is shown on what you share or write.</li>
       <li>It keeps which version of these terms you agreed to, and when.</li>
       <li>One cookie keeps you signed in, for up to 30 days.</li>
     </ul>

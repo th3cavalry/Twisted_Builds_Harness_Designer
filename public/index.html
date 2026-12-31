@@ -6,8 +6,16 @@
 <meta name="viewport" content="width=device-width">
 <title>Loomwerks: wiring harness design in your browser</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/loomwerks.webmanifest">
+<meta property="og:title" content="Loomwerks: wiring harness design in your browser">
+<meta property="og:description" content="Lay out connectors and wires, get cut lengths and a parts list, and start from templates and module pinouts. Free.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://loomwerks.project2.build/">
+<meta property="og:image" content="https://loomwerks.project2.build/share.png">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Design wiring harnesses in your browser, and build them from modules that others have made.">
-<script data-version="2ffb2e3">
+<script data-version="695cd82">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Gets a page going again when one of its files does not arrive: the site was updated a moment ago, or the connection
 // dropped it. web/stamp.py puts this inside each published page. All scripts and styles of a version are in one folder, so an
@@ -84,16 +92,16 @@ window.pageFiles = { version: document.currentScript.dataset.version };
   });
 })();
 </script>
-<script src="v/2ffb2e3/report.js"></script>
-<script src="v/2ffb2e3/theme.js"></script>
-<link rel="stylesheet" href="v/2ffb2e3/site.css">
-<link rel="stylesheet" href="v/2ffb2e3/module.css">
+<script src="v/695cd82/report.js"></script>
+<script src="v/695cd82/theme.js"></script>
+<link rel="stylesheet" href="v/695cd82/site.css">
+<link rel="stylesheet" href="v/695cd82/module.css">
 </head>
 <body>
 <div class="page">
   <header class="bar">
     <a class="brand" href="./"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M2 4.5c6 0 6 5.5 11.5 6.5" stroke="#d62728"/><path d="M2 12h11.5" stroke="#f2b61b"/><path d="M2 19.5c6 0 6-5.5 11.5-6.5" stroke="#1f5fd6"/><path d="M14.5 12h7" stroke="currentColor" style="stroke-width:8;stroke-linecap:butt"/></svg>Loomwerks</a>
-    <nav><a href="#modules">Modules</a><a href="bench.html">Bench view</a></nav>
+    <nav><a href="#modules">Modules</a><a href="connectors.html">Factory connectors</a><a href="bench.html">Bench view</a></nav>
     <div data-theme-menu></div>
     <div id="who"></div>
   </header>
@@ -120,12 +128,20 @@ window.pageFiles = { version: document.currentScript.dataset.version };
     </div>
     <ul class="list" id="modules-list"></ul>
   </section>
+  <section class="shelf" id="factory">
+    <header><h2>Factory connectors</h2><a class="button main" href="connectors.html">Find one by vehicle</a></header>
+    <p class="about">The plugs vehicles come with, by make, model and year: which pin does what, and the wire colors. Shared and corrected by people who looked at one. <span id="factory-news"></span></p>
+  </section>
+  <section class="shelf" id="promise">
+    <header><h2>Free, and staying free</h2></header>
+    <p class="about">Loomwerks is free and open source, and will stay that way. No paid plans, no features behind a paywall, no ads, and your data is never sold. If the site ever has to close, the code stays public and we'll give you time to download your work.</p>
+  </section>
   <p class="credit">Loomwerks is part of <a href="https://project2.build">project2.build</a>, and built on the engine of <a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer">Twisted Builds Harness Designer</a> by Twisted Builds LLC.
     We are independent: they do not run or endorse this site. <a href="source">Source</a>,
     <a href="LICENSE.txt">GPLv3</a>, <a href="changelog.html">changelog</a>.</p>
   <p class="credit legal">A free, noncommercial, open source project. Information here is for reference only and may be wrong: check every pin, wire and fuse against your vehicle. Vehicle, engine and part names are trademarks of their owners and are used only to say what something fits. No vehicle or parts maker runs or endorses this site.</p>
   <p data-report></p>
 </div>
-<script type="module" src="v/2ffb2e3/home.js"></script>
+<script type="module" src="v/695cd82/home.js"></script>
 </body>
 </html>

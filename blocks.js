@@ -92,6 +92,96 @@ export function withPorts(data, before) {
   return { ...data, ports: [...data.ports, ...add((before?.ports || []).filter((p) => there.has(key(p.end)))), ...add(pins.filter((p) => signalOf(p.name) && !wired.has(key(p.end)))).map((p) => ({ ...p, base: '', stripe: '' }))] };
 }
 
+// ---- firmware ----
+// A module's pins are those of the baseline. `data.firmware`, oldest first, holds only what each later version adds or
+// changes: [{ name, source, pins: [{ connectorId, pinId, text }] }]. A function stays until a later version changes it.
+// "With firmware X or later: Y" in a pin's notes is what src/app/ui/WebData.cpp looks for.
+const pinKey = (p) => `${p.connectorId} ${p.pinId}`;
+
+// The module as it is with firmware `name`, or with the baseline if it has no such version. A pin that is empty now and gets
+// a function later says so in its notes, so that the editor can warn when such a pin is wired.
+export function withFirmware(data, name) {
+  if (!data.firmware?.length) return data;
+  const at = data.firmware.findIndex((f) => f.name === name);
+  const text = new Map();
+  const later = new Map();
+  data.firmware.forEach((f, i) => f.pins.forEach((p) => {
+    if (i <= at) text.set(pinKey(p), p.text);
+    else if (!later.has(pinKey(p))) later.set(pinKey(p), [f.name, p.text]);
+  }));
+  const connectors = data.connectors.map((c) => ({ ...c, pins: c.pins.map((p) => {
+    const key = `${c.id} ${p.id}`;
+    const circuitText = text.has(key) ? text.get(key) : p.circuitText || '';
+    const [when, what] = later.get(key) || [];
+    const notes = [text.has(key) && p.notes === 'Not listed by the maker' ? '' : p.notes, when && !circuitText && `With firmware ${when} or later: ${what}`].filter(Boolean).join('\n');
+    return text.has(key) || later.has(key) ? { ...p, circuitText, notes } : p;
+  }) }));
+  return withPorts({ ...data, connectors, ports: data.ports.filter((p) => p.end.type !== 'pin' || !text.has(`${p.end.connectorId} ${p.end.pinId}`)) });
+}
+// The other way: what was cut out of a harness with firmware `name` on it, as the baseline. Only what still is as the
+// firmware made it; what a person wrote stays. `before` is the module it came from, and `data` has its ids.
+export function withoutFirmware(data, before, name) {
+  if (!before.firmware?.length) return data;
+  const pins = (d) => new Map(d.connectors.flatMap((c) => c.pins.map((p) => [`${c.id} ${p.id}`, p])));
+  const [base, over] = [pins(before), pins(withFirmware(before, name))];
+  return { ...data, connectors: data.connectors.map((c) => ({ ...c, pins: c.pins.map((p) => {
+    const [was, now] = [base.get(`${c.id} ${p.id}`), over.get(`${c.id} ${p.id}`)];
+    if (!was || was === now) return p;
+    const back = { ...p };
+    for (const field of ['circuitText', 'notes']) if ((p[field] || '') === (now[field] || '')) back[field] = was[field] || '';
+    return back;
+  }) })) };
+}
+export const firmwareNames = (data) => (data.firmware || []).map((f) => f.name);
+// A list of firmware, checked against the pins of `data`: only what may be kept, or null if it is not one.
+export function checkedFirmware(list, data) {
+  if (!Array.isArray(list) || list.length > 30) return null;
+  const pins = new Set(data.connectors.flatMap((c) => c.pins.map((p) => `${c.id} ${p.id}`)));
+  const names = new Set();
+  const out = [];
+  for (const f of list) {
+    const name = typeof f?.name === 'string' ? f.name.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+    if (!name || names.has(name.toLowerCase()) || !Array.isArray(f.pins)) return null;
+    names.add(name.toLowerCase());
+    const seen = new Set();
+    const kept = f.pins.filter((p) => p && typeof p.text === 'string' && pins.has(pinKey(p)) && !seen.has(pinKey(p)) && seen.add(pinKey(p)))
+      .map((p) => ({ connectorId: p.connectorId, pinId: p.pinId, text: p.text.replace(/\s+/g, ' ').trim().slice(0, 200) }));
+    if (kept.length) out.push({ name, source: typeof f.source === 'string' ? f.source.trim().slice(0, 300) : '', pins: kept });
+  }
+  return out;
+}
+// Puts `entry` into the list: more pins for a version that is there, or a new version after the one called `after`
+// ('' for the first after the baseline, left out for the newest).
+export function addFirmware(list = [], entry, after) {
+  const same = list.findIndex((f) => f.name.toLowerCase() === entry.name.toLowerCase());
+  if (same >= 0) {
+    const old = list[same];
+    const news = new Set(entry.pins.map(pinKey));
+    const both = { ...old, source: [old.source, entry.source].filter((s, i, all) => s && all.indexOf(s) === i).join(', ').slice(0, 300), pins: [...old.pins.filter((p) => !news.has(pinKey(p))), ...entry.pins] };
+    return list.map((f, i) => (i === same ? both : f));
+  }
+  const at = after === '' ? 0 : list.findIndex((f) => f.name === after) + 1 || list.length;
+  return [...list.slice(0, at), entry, ...list.slice(at)];
+}
+// What came by way of other people stays when the owner saves a version without it.
+export const keepFirmware = (data, before) => {
+  let list = data.firmware || [];
+  for (const f of before?.firmware || []) {
+    const mine = list.find((x) => x.name.toLowerCase() === f.name.toLowerCase());
+    const have = new Set((mine?.pins || []).map(pinKey));
+    const extra = f.pins.filter((p) => !have.has(pinKey(p)));
+    if (extra.length) list = addFirmware(list, { ...f, pins: extra });
+  }
+  const { firmware, ...rest } = data;
+  const checked = checkedFirmware(list, data) || [];
+  return checked.length ? { ...rest, firmware: checked } : rest;
+};
+export const firmwareInWords = (data, entry) => entry.pins.map((p) => {
+  const c = data.connectors.find((x) => x.id === p.connectorId);
+  const pin = c?.pins.find((x) => x.id === p.pinId);
+  return pin ? `${data.connectors.length > 1 ? `${c.label} ` : ''}pin ${pin.label}: ${p.text || 'nothing'}` : '';
+}).filter(Boolean);
+
 // The modules that come with the site: every pin that carries something shared is a port.
 export const moduleBlock = (m) => {
   const data = JSON.parse(moduleJson(m));
@@ -103,8 +193,11 @@ export const BUILT_IN = MODULES.map(moduleBlock);
 
 // What app.tbhAddConnectors() takes. Each item says which block it came from, which revision and which copy;
 // the app keeps fields it does not know, so this stays in the harness file.
-export function toInsert({ id, name, revision, data }, copy) {
-  const mark = (list) => list.map((x, i) => ({ ...x, block: { id, name, revision, copy, item: i } }));
+// `firmware` is the version picked for it, and `firmwares` those there are to pick from.
+const markOf = ({ id, name, revision, data, firmware = '' }, copy) => ({ id, name, revision, copy, ...(data?.firmware?.length && { firmware, firmwares: firmwareNames(data) }) });
+export function toInsert(block, copy) {
+  const { data } = block;
+  const mark = (list) => list.map((x, i) => ({ ...x, block: { ...markOf(block, copy), item: i } }));
   return { connectors: mark(data.connectors), splices: mark(data.splices), freeEnds: mark(data.freeEnds), wires: data.wires, cables: data.cables || [] };
 }
 
@@ -260,6 +353,7 @@ export function compare(before, after) {
   const [plug, splice, free] = [map('connectors'), map('splices'), map('freeEnds')];
   const pins = [];
   const other = [];
+  const firmware = []; // in words too, but nothing for a person to carry over
   before.connectors.forEach((old, i) => {
     const c = after.connectors[plug[i]];
     if (!c) return other.push(`Plug ${old.label} is gone.`);
@@ -310,14 +404,20 @@ export function compare(before, after) {
     else if (now.join('|') !== look.join('|'))
       other.push(now.length === look.length ? `The wire from ${ends} was ${looks(look)} and is now ${looks(now)}.` : `From ${ends} there were ${look.length} wires and there are now ${now.length}.`);
   }
+  for (const f of after.firmware || []) {
+    const was = before.firmware?.find((x) => x.name === f.name);
+    const fresh = f.pins.filter((p) => !was?.pins.some((q) => pinKey(q) === pinKey(p) && q.text === p.text));
+    if (fresh.length) firmware.push(`Firmware ${f.name}: ${firmwareInWords(after, { pins: fresh }).join(', ')}.`);
+  }
+  for (const f of before.firmware || []) if (!after.firmware?.some((x) => x.name === f.name)) firmware.push(`Firmware ${f.name} is gone.`);
   for (const [ends, look] of has) if (!had.has(ends)) other.push(`New wire from ${ends}${look.some(Boolean) ? `, ${looks(look)}` : ''}.`);
-  return { pins, other, plug, splice, free };
+  return { pins, other, firmware, plug, splice, free };
 }
-export const inWords = (data, { pins, other }) => [
+export const inWords = (data, { pins, other, firmware = [] }) => [
   ...pins.map((p) => {
     const c = data.connectors[p.plug];
     return `${c.label} pin ${c.pins[p.pin].label}${p.field === 'notes' ? ' note' : ''}: "${p.was || 'nothing'}" is now "${p.now || 'nothing'}".`;
-  }), ...other,
+  }), ...other, ...firmware,
 ];
 
 // The modules a design holds: [{ id, name, revision, copy }], one for each copy.
@@ -325,14 +425,14 @@ export function used(design) {
   const copies = new Map();
   for (const l of ['connectors', 'splices', 'freeEnds'])
     for (const { block } of design[l]) if (block?.copy && !copies.has(block.copy)) copies.set(block.copy, block);
-  return [...copies.values()].map(({ id, name, revision, copy }) => ({ id, name, revision, copy }));
+  return [...copies.values()].map(({ id, name, revision, copy, firmware }) => ({ id, name, revision, copy, ...(firmware && { firmware }) }));
 }
 
 // The change for app.tbhEdit({ op: 'updateBlock' }) that brings one copy to `newest`. A pin whose text is no longer
 // what the old version had was changed by the person: it is left, and named in `kept`.
 export function bring(design, copy, before, newest, difference) {
   const kept = [];
-  const mark = (item) => ({ id: newest.id, name: newest.name, revision: newest.revision, copy, item });
+  const mark = (item) => ({ ...markOf(newest, copy), item });
   const mine = (list) => design[list].filter((x) => x.block?.copy === copy);
   const connectors = mine('connectors').map((c) => {
     const pins = new Map();
