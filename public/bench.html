@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width">
 <title>Bench view - Loomwerks</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
-<script data-version="539a8ba">
+<script data-version="0dc49ba">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // For a minute after a publish the servers can mix old and new files. This notices and loads the page again.
 // web/stamp.py puts it inside each published page and marks every script with the version it belongs to.
@@ -61,6 +61,9 @@ addEventListener('load', () => {
   .pin { display: grid; grid-template-columns: 3.2rem 1fr auto; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); align-items: center; }
   .pin b { font-size: 1.1rem; }
   .pin small { display: block; }
+  .pin b button { min-width: 44px; padding: 4px; font: inherit; }
+  .pin.here { background: color-mix(in srgb, var(--blue) 18%, transparent); }
+  .faces small { display: block; margin: 4px 0 10px; }
   .pin.done { opacity: .5; }
   .pin.remove .text { text-decoration: line-through; }
   .mark { display: flex; gap: 8px; align-items: center; }
@@ -78,6 +81,10 @@ addEventListener('load', () => {
   .circuit { border-top: 1px solid var(--line); padding: 10px 0; }
   .circuit label { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 4px 0; }
   .circuit input { width: 6rem; flex: none; }
+  .test { border-top: 1px solid var(--line); padding: 10px 0; break-inside: avoid; }
+  .test label { display: flex; gap: 10px; align-items: center; min-height: 40px; }
+  .test input { width: 24px; height: 24px; min-height: 0; flex: none; }
+  .test .good { opacity: .55; }
   .warning { border-left: 5px solid #d62728; padding-left: 8px; }
   [hidden] { display: none !important; }
   @media print {
@@ -116,6 +123,7 @@ addEventListener('load', () => {
       <button id="to-labels">Wire labels</button>
       <button id="to-fuses">Fuse check</button>
       <button id="to-board">Full-size board</button>
+      <button id="to-test">Continuity test</button>
       <button id="print">Print</button>
       <button id="csv">Pin list (CSV)</button>
     </div>
@@ -163,6 +171,16 @@ addEventListener('load', () => {
     <button id="board-pdf">Save PDF</button></p>
   <p>Print at 100% or "actual size", then measure the check line at the bottom of a sheet before you build on it.</p>
 </section>
+<section id="test-view" hidden>
+  <button class="back">Back to pins</button>
+  <h2>Continuity test</h2>
+  <p>Unplug both ends and the battery first. Keep one probe on the first place and touch the other to each place listed: the meter should beep. Then touch the pins beside it, which should stay silent.</p>
+  <p>A beep shows that the ends are joined. It does not show that a crimp or splice can carry its load.</p>
+  <p id="test-count" role="status"></p>
+  <label><input id="test-left" type="checkbox"> Only what is left</label>
+  <button id="print-test">Print</button>
+  <div id="tests"></div>
+</section>
 <section id="label-view" hidden>
   <div id="setup">
     <p>One label per wire end. Measure your label or heat shrink and set its size, then print at 100% scale.
@@ -180,7 +198,7 @@ addEventListener('load', () => {
   <div id="labels"></div>
 </section>
 <footer><p>Part of <a href="./">Loomwerks</a>, built on the engine of
-  <a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer">Twisted Builds Harness Designer</a>. Shared pinouts come from other users: check them against your car.</p><p data-report></p></footer>
+  <a href="https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer">Twisted Builds Harness Designer</a>. A free, noncommercial, open source project. Information here is for reference only and may be wrong: check every pin, wire and fuse against your vehicle. Vehicle, engine and part names are trademarks of their owners and are used only to say what something fits. No vehicle or parts maker runs or endorses this site.</p><p data-report></p></footer>
 <script type="module" src="bench.js"></script>
 </body>
 </html>

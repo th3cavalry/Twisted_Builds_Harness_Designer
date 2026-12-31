@@ -3,6 +3,8 @@
 import { COLORS, dot, el, icon, say, lengthText } from './kit.js';
 import * as art from './schematicdraw.js';
 import { popMenu, typer } from './floating.js';
+import { startScreen } from './start.js';
+import { connectorChoices, functionChoices } from './names.js';
 
 const { HEAD, ROW, LEAD } = art;
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -495,7 +497,7 @@ export function startSchematic(box, engine, { changed }) {
     const go = (by) => n.rows[i + by] && (() => typeCell(id, n.rows[i + by].row, field));
     typing.type({
       at: () => plus(glides.get(id) || at, [left, r.y]), value: field === 'label' ? r.label : r.text, label: field === 'label' ? `Pin ${r.label} number` : `Circuit on pin ${r.label}`,
-      cell: { width: () => (field === 'label' ? 80 : 236) * cam.z }, choices: field === 'label' ? null : () => engine.choices({ what: 'circuits' }),
+      cell: { width: () => (field === 'label' ? 80 : 236) * cam.z }, choices: field === 'label' ? null : () => functionChoices(engine.choices({ what: 'functions' }).map((c) => c.value)),
       next: go(1), up: go(-1), done: (text) => edit({ op: 'pins', id, cells: [{ row, field, text }] }),
     });
   }
@@ -511,7 +513,10 @@ export function startSchematic(box, engine, { changed }) {
         const list = scene.wires.find((x) => x.id === id)?.points || scene.cables.find((x) => x.id === id)?.points || [[cam.x, cam.y]];
         return list[list.length >> 1];
       },
-      value: (wire ? n.name : n.label) || '', label: wire ? 'Circuit name' : 'Name', done: (text) => edit({ op: 'set', kind: NAMED[kind], ids: [id], set: { [wire ? 'name' : 'label']: text } }),
+      value: (wire ? n.name : n.label) || '', label: wire ? 'What is it for?' : 'Name',
+      choices: wire ? () => functionChoices(engine.choices({ what: 'functions' }).map((c) => c.value), n.name)
+        : kind === 'connectors' ? () => connectorChoices(data.connectors.map((c) => c.label), n.label) : null,
+      done: (text) => wire ? edit({ op: 'nameWires', wires: [{ id, name: text }] }) : edit({ op: 'set', kind: NAMED[kind], ids: [id], set: { [wire ? 'name' : 'label']: text } }),
     });
   }
   function typeCount(id) {
@@ -539,7 +544,12 @@ export function startSchematic(box, engine, { changed }) {
     const at = connectorSpot(q);
     const add = (text) => {
       lastPins = Math.max(1, Math.min(999, parseInt(text, 10) || lastPins));
-      return send('add', { kind, at, pins: lastPins });
+      // Then what it is. Escape keeps the plain name.
+      return send('add', { kind, at, pins: lastPins }).then((reply) => setTimeout(() => {
+        const made = data.picked.connectors.at(-1);
+        if (made && !typing.open) typeName('connectors', made);
+        return reply;
+      }, 60));
     };
     // Enter takes the number as it is, too.
     let done = false;
@@ -964,7 +974,7 @@ export function startSchematic(box, engine, { changed }) {
       const w = data.wires.find((x) => x.id === hit.id);
       const about = data.shapes[w.id]?.tag ? null : now('cut', { id: w.id, about: true });
       const cut = (fromB) => typing.type({ at: () => q, value: lengthText(about.mm / 2, data.units), unitText: data.units, label: `Distance from ${about.ends[fromB ? 1 : 0]}`, done: (text) => send('cut', { id: w.id, at: q, fromB, text }) });
-      return menu([...group, { text: 'Rename', run: () => typeName('wires', w.id) }, hit.tag ? { text: 'Go to its other end', run: () => send('follow', { id: w.id }) } : null,
+      return menu([...group, { text: 'Say what it is for', run: () => typeName('wires', w.id) }, hit.tag ? { text: 'Go to its other end', run: () => send('follow', { id: w.id }) } : null,
         deeper('Shape', [['square', 'Square, rounded corners'], ['angle', 'Angled corners'], ['direct', 'Straight across']].map(([style, text]) => ({ text, on: w.style === style, run: () => send('style', { id: w.id, style }) })), p), '-',
         about?.ends ? { text: `Cut it, measured from ${about.ends[0]}`, run: () => cut(false) } : hit.tag ? null : { text: 'Cut it here', run: () => send('cut', { id: w.id, at: q }) }, about?.ends ? { text: `Cut it, measured from ${about.ends[1]}`, run: () => cut(true) } : null, '-', remove], p);
     }
@@ -1164,7 +1174,9 @@ export function startSchematic(box, engine, { changed }) {
     const nothing = !Object.keys(data.at).length;
     empty.hidden = !nothing;
     if (nothing) empty.replaceChildren(...(data.elsewhere.length ? [el('h2', {}, 'An empty sheet'), el('p', {}, 'Add parts here, or right-click to show some from another sheet.')]
-      : [el('h2', {}, 'What connects to what'), el('p', {}, 'Add your connectors, then drag from pin to pin to wire them.'), el('div.buttons', {}, el('button.main', { type: 'button', onclick: () => put('connector', [cam.x, cam.y]) }, 'Add a connector'))]));
+      : [startScreen(() => put('connector', [cam.x, cam.y]))]));
+    empty.classList.toggle('start', nothing && !data.elsewhere.length);
+    empty.classList.toggle('start', nothing && !data.elsewhere.length);
     if (moved) {
       glides = new Map();
       const look = looks.get(data.sheet);
@@ -1243,4 +1255,4 @@ export function startSchematic(box, engine, { changed }) {
   };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["schematic.js"] = "539a8ba";
+;if (globalThis.pageFiles) pageFiles.seen["schematic.js"] = "0dc49ba";

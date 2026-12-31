@@ -5,9 +5,10 @@
 // TURNSTILE_SITE_KEY and TURNSTILE_SECRET (optional): the bot check before a page is read.
 // Secrets: GOOGLE_CLIENT_ID/_SECRET, GITHUB_CLIENT_ID/_SECRET.
 
-import { ai, forgetReadings, reader } from './ai.js';
+import { ai, forgetReadings, reader, tidy } from './ai.js';
 import { blocks, blockVersions } from './blocks.js';
 import { errors, record } from './errors.js';
+import { barred, notices, noteTakedown, refuseTexts, textsOf } from './notices.js';
 import { promptFor, SCHEMA } from './prompt.js';
 import { readHarness } from './tbh.js';
 import { bodyOf, fail, isAdmin, json, now, octets, randomToken, readLimited, sha256, text } from './util.js';
@@ -128,6 +129,7 @@ async function callback(request, env, url, provider) {
 
   const session = randomToken();
   await env.DB.prepare('DELETE FROM sessions WHERE expires < ?').bind(now()).run();
+  await tidy(env); // old pictures go even when nobody uses the reader
   await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, expires) VALUES (?, ?, ?)')
     .bind(await sha256(session), user.id, now() + SESSION_SECONDS)
     .run();
@@ -191,6 +193,11 @@ async function share(request, env, user, id) {
   const engine = text(body.engine, 80);
   if (!vehicle && !engine) return fail(400, 'Give a vehicle or an engine so others can find it.');
   if (!STATUSES.includes(body.status)) return fail(400, 'Say how the design was checked.');
+  const { data } = await env.DB.prepare('SELECT data FROM designs WHERE id = ?').bind(id).first();
+  const texts = await textsOf(new Uint8Array(data)).catch(() => null);
+  if (!texts) return fail(400, 'The design could not be read. Save it online again and retry.');
+  const refusal = (await barred(env, user, id)) || refuseTexts(body, texts);
+  if (refusal) return refusal;
   await env.DB.prepare(
     `INSERT INTO shares (design_id, vehicle, engine, description, status, published) VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT (design_id) DO UPDATE SET vehicle = excluded.vehicle, engine = excluded.engine,
@@ -205,6 +212,7 @@ async function share(request, env, user, id) {
 async function connectorRows(bytes) {
   return (await readHarness(bytes)).map((c) => ({
     label: text(c.label, 100),
+    code: text(c.factoryCode, 60),
     part_number: text(c.partNumber, 100),
     manufacturer: text(c.manufacturer, 100),
     description: text(c.description, 300),
@@ -239,7 +247,10 @@ async function submit(request, env, user, id) {
   if (waiting >= MAX_WAITING) return fail(409, `You can have ${MAX_WAITING} submissions waiting for approval.`);
   const { data } = await env.DB.prepare('SELECT data FROM designs WHERE id = ?').bind(id).first();
   const rows = await connectorRows(new Uint8Array(data)).catch(() => null);
-  if (!rows) return fail(400, 'The design could not be read. Save it online again and retry.');
+  const texts = await textsOf(new Uint8Array(data)).catch(() => null);
+  if (!rows || !texts) return fail(400, 'The design could not be read. Save it online again and retry.');
+  const refusal = (await barred(env, user, id)) || refuseTexts(body, texts);
+  if (refusal) return refusal;
   if (!rows.length) return fail(400, 'A factory harness needs at least one connector.');
   const index = JSON.stringify(rows);
   if (index.length > MAX_INDEX) return fail(413, 'That design has too many pins for a template.');
@@ -257,8 +268,8 @@ async function submit(request, env, user, id) {
     ),
     env.DB.prepare(
       `INSERT INTO factory_connectors
-         (factory_id, position, label, part_number, manufacturer, description, gender, pins)
-       SELECT ?, key, value ->> 'label', value ->> 'part_number', value ->> 'manufacturer',
+         (factory_id, position, label, code, part_number, manufacturer, description, gender, pins)
+       SELECT ?, key, value ->> 'label', value ->> 'code', value ->> 'part_number', value ->> 'manufacturer',
          value ->> 'description', value ->> 'gender', value ->> 'pins' FROM json_each(?)`,
     ).bind(template, index),
   ]);
@@ -312,12 +323,12 @@ async function findConnectors(env, query) {
   // Part numbers are written with and without spaces and dashes; both should match.
   const bare = "replace(replace(replace(lower(part_number), ' ', ''), '-', ''), '.', '')";
   const match = words.map(
-    () => `instr(lower(label || ' ' || part_number || ' ' || manufacturer || ' ' || c.description || ' ' || make
+    () => `instr(lower(label || ' ' || code || ' ' || part_number || ' ' || manufacturer || ' ' || c.description || ' ' || make
       || ' ' || model || ' ' || chassis || ' ' || engine || ' ' || years) || ' ' || ${bare}, ?) > 0`,
   );
   const squashed = query.toLowerCase().replace(/[\s.-]/g, '');
   const { results } = await env.DB.prepare(
-    `SELECT c.label, part_number, manufacturer, c.description, gender, pins, position, factory.id AS template,
+    `SELECT c.label, code, part_number, manufacturer, c.description, gender, pins, position, factory.id AS template,
        factory.name AS harness, trim(make || ' ' || model || ' ' || chassis || ' ' || years) AS vehicle, engine,
        status, users.name AS author
      FROM factory_connectors AS c JOIN factory ON factory.id = c.factory_id JOIN users ON users.id = factory.user_id
@@ -390,6 +401,12 @@ async function library(request, env, user, url, kind, id, action) {
   // Taking something out of a list. The author keeps their own design either way.
   if (action === 'remove') {
     if (!mine && !admin) return fail(403, 'Only the author or the moderator can do that.');
+    const { copyright } = await bodyOf(request);
+    if (admin && !mine && copyright) {
+      // The design is noted, not its frozen copy, so that sending it again does not get round it.
+      const source = kind === 'factory' && (await env.DB.prepare('SELECT design_id FROM factory WHERE id = ?').bind(id).first());
+      await noteTakedown(env, item.user_id, source ? source.design_id : id, item.name, copyright).run();
+    }
     if (kind === 'factory') await removeTemplates(env, 'id', id);
     else await env.DB.prepare('DELETE FROM shares WHERE design_id = ?').bind(id).run();
     return json({});
@@ -526,6 +543,7 @@ async function designs(request, env, user, url, id) {
   if (!id && method === 'GET') {
     const { results } = await env.DB.prepare(
       `SELECT id, name, size, updated, shares.design_id IS NOT NULL AS shared, vehicle, engine, description, status,
+         (SELECT reason FROM takedowns WHERE item = designs.id ORDER BY created DESC LIMIT 1) AS takedown,
          (SELECT json_object('make', make, 'model', model, 'chassis', chassis, 'engine', engine, 'years', years,
             'description', description, 'status', status, 'state', state, 'note', note)
           FROM factory WHERE design_id = designs.id ORDER BY state = 'approved' LIMIT 1) AS factory
@@ -600,6 +618,8 @@ async function handle(request, env) {
   if (item) return library(request, env, user, url, item[1], item[2], item[3]);
   const problem = path.match(/^\/api\/errors(?:\/([0-9a-f]{32}))?$/);
   if (problem) return errors(request, env, user, problem[1]);
+  const notice = path.match(/^\/api\/notices(?:\/([0-9a-f-]{36}))?$/);
+  if (notice) return notices(request, env, user, notice[1]);
   if (path === '/api/blocks/versions' && request.method === 'GET') return blockVersions(env, user, url);
   const block = path.match(/^\/api\/blocks(?:\/([0-9a-f-]{36})(?:\/(submit|approve|decline))?)?$/);
   if (block) return blocks(request, env, user, url, block[1], block[2]);

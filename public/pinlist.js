@@ -104,6 +104,33 @@ export function guessColumns(rows) {
   return { header, columns };
 }
 
+// The columns a person chose for a table with these titles, so that the next one like it needs no choosing.
+const titles = (row) => row.map((cell) => cell.trim().toLowerCase()).join('|');
+const memory = () => {
+  try {
+    return JSON.parse(localStorage.getItem('importColumns')) || {};
+  } catch {
+    return {};
+  }
+};
+export const rememberedColumns = (row) => {
+  const columns = memory()[titles(row)];
+  return columns?.length === row.length && columns.every((c) => FIELDS.includes(c)) ? columns : null;
+};
+export function rememberColumns(row, columns) {
+  const all = Object.entries({ ...memory(), [titles(row)]: columns });
+  try {
+    localStorage.setItem('importColumns', JSON.stringify(Object.fromEntries(all.slice(-20))));
+  } catch { /* chosen again next time, then */ }
+}
+
+// A sheet to fill in. The titles are ones guessColumns() knows; the two rows show how.
+export const BLANK_SHEET = '\uFEFF' + [
+  'Connector,Pin,To connector,To pin,Signal,Color,Size,Length (in),Notes',
+  'ECU,1,Injector 1,2,Injector 1,BLU/WHT,20 AWG,48,Example: replace these rows',
+  'ECU,2,Splice S1,,Sensor ground,BLK,20 AWG,,A place without a pin can be a splice or a ground',
+].join('\r\n') + '\r\n';
+
 // The numbers skipped in a list of numbered pins, as a sentence, or ''.
 export function missingPins(labels) {
   const numbers = labels.filter((l) => /^\d+$/.test(l)).map(Number);
@@ -119,16 +146,26 @@ export function toPins(rows, header, columns) {
   const warnings = [];
   const repeated = header >= 0 ? rows[header].join('\t') : null;
   let skipped = 0;
-  for (const row of rows.slice(header + 1)) {
+  const odd = [];
+  const seen = new Map(); // pin -> its first row
+  for (const [i, row] of rows.slice(header + 1).entries()) {
+    const at = header + 1 + i;
     if (row.join('\t') === repeated) continue; // the header again, on the next page
     const get = (field) => row.filter((cell, i) => columns[i] === field && cell).join(', ');
     const label = get('pin');
     const next = { circuit: get('circuit'), color: get('color'), size: get('size'), notes: get('notes') };
-    if (label) pins.push({ label, ...next });
+    if (label) {
+      if (seen.has(label)) odd.push({ at, why: `Pin ${label} is listed above too` });
+      else seen.set(label, at);
+      pins.push({ label, ...next });
+    }
     else if (pins.length) {
       const last = pins[pins.length - 1];
       for (const field of Object.keys(next)) last[field] = [last[field], next[field]].filter(Boolean).join(' ');
-    } else skipped++;
+    } else {
+      skipped++;
+      odd.push({ at, why: 'Left out: no pin' });
+    }
   }
   const count = new Map();
   for (const { label } of pins) count.set(label, (count.get(label) || 0) + 1);
@@ -138,7 +175,7 @@ export function toPins(rows, header, columns) {
   const missing = missingPins(pins.map((p) => p.label));
   if (missing) warnings.push(missing);
   if (pins.length > MAX_PINS) warnings.push(`A connector can have at most ${MAX_PINS} pins.`);
-  return { pins, warnings };
+  return { pins, warnings, odd };
 }
 
 // Rows {pin, circuit, color, size, notes} from an AI's answer: JSON, or any table splitRows() knows.
@@ -172,10 +209,10 @@ export function doubts(row, rows) {
 const join = (list) => list.filter(Boolean).join('; ');
 
 // One connector as connectors.json in a .tbh file holds it (docs/file-format.md).
-export function connectorJson({ label, partNumber = '', manufacturer = '', description = '', gender = 'none', pins }) {
+export function connectorJson({ label, factoryCode = '', partNumber = '', manufacturer = '', description = '', gender = 'none', pins }) {
   return JSON.stringify([
     {
-      id: 'imported', label, partNumber, manufacturer, description, gender, notes: '',
+      id: 'imported', label, ...(factoryCode && { factoryCode }), partNumber, manufacturer, description, gender, notes: '',
       pins: pins.map((pin, i) => ({
         id: `pin-${i}`, label: pin.label, circuitText: pin.circuit || '',
         notes: join([pin.wires || [pin.color, pin.size].filter(Boolean).join(' '), pin.notes]),
@@ -265,4 +302,4 @@ export async function pdfRows(pdf, pages) {
   return rows.map((row) => [...row, ...Array(width - row.length).fill('')]);
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["pinlist.js"] = "539a8ba";
+;if (globalThis.pageFiles) pageFiles.seen["pinlist.js"] = "0dc49ba";

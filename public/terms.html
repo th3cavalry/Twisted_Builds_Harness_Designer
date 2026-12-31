@@ -1,0 +1,145 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Terms, copyright and privacy - Loomwerks</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
+<meta name="description" content="What you can share on Loomwerks, how to report a copyright problem, and what the site keeps.">
+<script data-version="0dc49ba">
+// SPDX-License-Identifier: GPL-3.0-or-later
+// For a minute after a publish the servers can mix old and new files. This notices and loads the page again.
+// web/stamp.py puts it inside each published page and marks every script with the version it belongs to.
+window.pageFiles = { version: document.currentScript.dataset.version, seen: {} };
+window.loadAgain = () => {
+  if (pageFiles.waiting) return;
+  pageFiles.waiting = true;
+  let tries = 9; // no storage: never reload over and over
+  try {
+    tries = Number(sessionStorage.getItem('loadTries'));
+    sessionStorage.setItem('loadTries', tries + 1);
+  } catch {}
+  const again = tries < 6;
+  const show = () => {
+    const note = document.createElement('p');
+    note.id = 'load-note';
+    note.setAttribute('role', 'status');
+    note.style.cssText = 'position:fixed;inset:0;z-index:99;margin:0;padding:30vh 20px 0;text-align:center;font:18px system-ui;background:Canvas;color:CanvasText';
+    note.textContent = again ? 'The site is being updated. This page opens again in a few seconds.'
+      : 'Part of this page did not load. Check your connection, wait a minute, then reload the page.';
+    document.body.append(note);
+  };
+  if (document.body) show();
+  else addEventListener('DOMContentLoaded', show);
+  if (again) setTimeout(() => location.reload(), 6000);
+};
+window.filesMatch = () => Object.values(pageFiles.seen).every((v) => v === pageFiles.version);
+addEventListener('error', (event) => {
+  if (event.target instanceof HTMLScriptElement || event.target instanceof HTMLLinkElement) loadAgain();
+}, true);
+addEventListener('load', () => {
+  if (!filesMatch()) loadAgain();
+  if (!pageFiles.waiting && !window.loadsMore) try { sessionStorage.removeItem('loadTries'); } catch {}
+});
+</script>
+<script src="report.js"></script>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="site.css">
+<style>
+  main { max-width: 68ch; line-height: 1.55; font-size: 17px; }
+  main h1 { font-size: 34px; margin: 28px 0 8px; } main h2 { font-size: 26px; margin: 44px 0 8px; scroll-margin-top: 16px; } main h3 { font-size: 18px; margin: 22px 0 4px; }
+  main p, main ul, main ol { margin: 0 0 12px; } main li { margin: 0 0 6px; }
+  .on-page { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="bar"><a class="brand" href="./">Loomwerks</a><div data-theme-menu></div></header>
+  <main>
+    <h1>Terms, copyright and privacy</h1>
+    <p>Last changed 30 December 2026. By using Loomwerks you agree to these terms.</p>
+    <p class="on-page"><a href="#terms">Terms</a><a href="#sharing">What you can share</a><a href="#copyright">Copyright notices</a><a href="#privacy">Privacy</a></p>
+
+    <h2 id="terms">Terms</h2>
+    <p>Loomwerks is a free, noncommercial, open source project. It helps people learn about, repair and modify vehicles they own or work on.</p>
+    <h3>Check everything against your vehicle</h3>
+    <p><strong>Information here is for reference only. It is not professional engineering advice, and it may be wrong. Check every pin, wire and fuse against your vehicle before you
+      rely on it.</strong> Loomwerks draws and lists what it is given. It does not approve a design, and nobody here has checked that yours is safe.</p>
+    <p>Pinouts here come from other people, from makers' documents and from AI readings. Any of them can be wrong. A wrong wire can damage a vehicle, start a fire, or stop
+      brakes, steering or airbags from working. Measure before you cut or connect anything. You are responsible for what you build.</p>
+    <h3>No warranty, and a limit on liability</h3>
+    <p><strong>The site and everything on it are provided as they are, without any warranty, including that they are accurate, safe, fit for a purpose or always available.</strong></p>
+    <p><strong>As far as the law allows, the operator is not liable for indirect or consequential loss, such as damage to a vehicle, lost time, lost data or the cost of doing work again.
+      For everything together, liability is limited to what you paid to use the site in the 12 months before, or 100 US dollars, whichever is more.</strong> Some places do not allow some of these
+      limits, so part of this may not apply to you. Nothing here limits liability that the law does not let anyone limit.</p>
+    <h3>If what you share causes a claim</h3>
+    <p>When you share something, you promise that you have the right to share it. If someone makes a claim against the operator because of what you shared, or because you broke these
+      terms or the law, you agree to cover the claim and its reasonable costs, as far as the law allows.</p>
+    <h3>Your work stays yours</h3>
+    <p>Projects are private until you share them. When you share one, you let this site show it, and let others download, copy and change it, with credit to you on the site.
+      You can stop sharing at any time. Copies that others have already made stay theirs.</p>
+    <h3>Using the site fairly</h3>
+    <p>Do not break the law with it, try to get into other people's accounts, get around its limits, or copy it in bulk with a program. The moderator can remove what is shared, and
+      can stop an account from sharing. You must be at least 13 years old to have an account.</p>
+    <h3>Names and makers</h3>
+    <p>Vehicle, engine and part names are trademarks of their owners, and are used only to say what something fits. No vehicle or parts maker runs or endorses this site.
+      Loomwerks is built on the engine of Twisted Builds Harness Designer by Twisted Builds LLC, who do not run or endorse it either. The program is free software under the
+      <a href="LICENSE.txt">GPLv3</a>; here is its <a href="source">source</a>. These terms are for this website and what is shared on it. They do not limit what the GPLv3 lets you do with the program.</p>
+
+    <h2 id="sharing">What you can share</h2>
+    <p><strong>Share facts and your own work.</strong> Which pin a wire goes to, its color and size, what it does, a connector's code and its part number are facts. Use the manual you
+      have as your source, and enter those facts here. Loomwerks makes its own drawing from them.</p>
+    <p>Do not share:</p>
+    <ul>
+      <li>pages, scans, pictures or drawings from a manual or a paid service</li>
+      <li>paragraphs copied from one, such as test steps, descriptions or warnings</li>
+      <li>large parts of a paid database, even as a plain list</li>
+      <li>anything you agreed to keep private</li>
+    </ul>
+    <p>Say where your information is from in the description, such as "measured on my car" or "read from the 2011 workshop manual".</p>
+
+    <h2 id="copyright">Copyright notices</h2>
+    <p>If something shared here copies your work, write to <a href="mailto:help@project2.build?subject=Copyright%20notice">help@project2.build</a> with "Copyright notice" as the subject. Include:</p>
+    <ol>
+      <li>the work that was copied</li>
+      <li>the address of the page here, or the name of the project or block and its author</li>
+      <li>your name, address, telephone number and email address</li>
+      <li>a statement that you believe in good faith that the use is not allowed by the owner, its agent or the law</li>
+      <li>a statement that the notice is accurate and, under penalty of perjury, that you are the owner or may act for the owner</li>
+      <li>your signature; typing your full name is enough</li>
+    </ol>
+    <p>We take down what a valid notice names promptly, and tell the person who shared it. They may be sent a copy of the notice.</p>
+    <h3>If yours was taken down by mistake</h3>
+    <p>Write to the same address with "Counter-notice" as the subject. Include what was taken down and where it was; a statement under penalty of perjury that you believe in good
+      faith it was a mistake or a mix-up; your name, address and telephone number; that you accept the jurisdiction of the federal district court for your address (or, outside the
+      United States, of any district where this site may be found) and will accept papers from the person who sent the notice; and your signature. We pass it on to them. Unless they tell us that they have gone to court, it can go back
+      up after 10 to 14 business days.</p>
+    <h3>Repeated notices</h3>
+    <p>An account with three notices that stood can no longer share. It can be stopped sooner if someone plainly does it on purpose. What was taken down cannot be shared again.</p>
+    <p>A knowingly false notice or counter-notice can make its sender liable for damages.</p>
+
+    <h2 id="privacy">Privacy</h2>
+    <p>No ads and no tracking, and nothing is sold.</p>
+    <h3>Without an account</h3>
+    <p>Your work stays in your browser. Files you import, including manuals, are read there and are not uploaded.</p>
+    <h3>With an account</h3>
+    <ul>
+      <li>From Google or GitHub the site keeps your display name, your account number there, and when that account was made if they say so. It gets no password, and keeps no email address.</li>
+      <li>It keeps the projects you save online with their last 10 versions, your notes, blocks, votes, comments and reports. Your display name is shown on what you share or write.</li>
+      <li>One cookie keeps you signed in, for up to 30 days.</li>
+    </ul>
+    <h3>Pictures of pin tables</h3>
+    <p>If you choose the built-in reader, the picture is sent here and read on the operator's own machine. It is erased when the reading ends, or after three days if nothing has read
+      it. The pins that were read stay for a week. If you choose your own AI, the picture goes to that service and never to this site.</p>
+    <h3>Errors</h3>
+    <p>When something breaks, the site notes the error, the page and the kind of browser, without your name, address or harness, for 90 days.</p>
+    <h3>Deleting</h3>
+    <p>Delete account, in your account menu, removes all of that at once. Two things stay: a count of pages sent to the reader, for two days, and a record of copyright notices or a block, so that they
+      cannot be shaken off by starting over. Deleted data can remain in the database's own recovery history for up to 30 days before it is gone.</p>
+    <p>The site runs on Cloudflare, which handles every request to it and sees addresses the way any web host does. Questions: <a href="mailto:help@project2.build">help@project2.build</a>.</p>
+  </main>
+  <p data-report></p>
+</div>
+</body>
+</html>

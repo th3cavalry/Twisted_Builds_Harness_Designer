@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Aftermarket modules, for the home page and Library > Modules. Every pin comes from the maker's own
 // published pinout, linked in `source`. To add one, copy an entry: `pins` lists the names in pin order,
-// split by |, with - for an empty pin and =COLOR for the maker's loom color.
-export const KINDS = { ecu: 'Engine ECUs', tcu: 'Transmission controllers', power: 'Power distribution', can: 'CAN gateways' };
+// split by |, with - for an empty pin and =COLOR for the maker's loom color. `superseal: true` on a plug whose maker says it
+// is a Superseal 1.0 shows where its pins are.
+import { builtInFace, SUPERSEAL } from './faces.js';
 
-const COLORS = { B: 'black', BR: 'brown', G: 'green', GY: 'gray', L: 'blue', O: 'orange', P: 'pink', R: 'red', V: 'violet', W: 'white', Y: 'yellow' };
+export const KINDS = { ecu: 'Engine ECUs', tcu: 'Transmission controllers', power: 'Power distribution', can: 'CAN gateways', dash: 'Dashes and displays' };
+
+const COLORS = { B: 'black', BR: 'brown', G: 'green', GY: 'gray', L: 'blue', O: 'orange', P: 'pink', R: 'red', T: 'tan', V: 'violet', LG: 'light green', LL: 'light blue', LY: 'light yellow', W: 'white', Y: 'yellow' };
 const color = (code) => code.replace(/[A-Z]+/g, (c) => COLORS[c] || c);
 // How a plug's pins are named: by number, letter and number, or our own names for a fuse block.
 const NAMES = { fuse: (i) => `${i < 10 ? 'A' : 'B'}${(i % 10) + 1}`, bus: (i) => 'AB'[i] };
@@ -64,13 +67,13 @@ const LIST = [
     note: 'Wire colors are those of Haltech\'s own loom.',
     source: ['Haltech support pages', 'https://support.haltech.com/portal/en/kb/articles/main-connector-34-pin-elite1500'],
     plugs: [
-      { label: '34-pin', partNumber: '', description: 'Main plug, 34-pin', names: '',
+      { label: '34-pin', partNumber: '', description: 'Main plug, 34-pin', names: '', superseal: true,
         pins: 'DPO 2=V/BR|AVI 4=O/Y|IGN 1=Y/B|IGN 2=Y/R|IGN 3=Y/O|IGN 4=Y/G|-|-|+5V DC (100 mA)=O|'
           + 'Battery ground=B|Battery ground=B|+8V DC (100 mA)=O/W|12V ignition input=P|AVI 10 (TPS)=W|'
           + 'AVI 9 (MAP)=Y|AVI 2=O/B|AVI 3=O/R|DPO 1=V/B|INJ 1=L|INJ 2=L/B|INJ 3=L/BR|INJ 4=L/R|DPO 3=V/R|'
           + 'DPO 5 (fuel pump trigger)=B/Y|DPO 6 (ECR out)=B/R|ECU injector power input, required=R/L|-|-|-|'
           + '-|Stepper 1 P1 / DPO=G|Stepper 1 P2 / DPO=G/B|Stepper 1 P3 / DPO=G/BR|Stepper 1 P4 / DPO=G/R' },
-      { label: '26-pin', partNumber: '', description: 'Main plug, 26-pin', names: '',
+      { label: '26-pin', partNumber: '', description: 'Main plug, 26-pin', names: '', superseal: true,
         pins: 'Crank trigger +=Y, shielded|Cam home +=Y, shielded|AVI 7 (air temp)=GY|AVI 8 (coolant temp)=V|'
           + 'Crank trigger -=G, shielded|Cam home -=G, shielded|SPI 4=GY/R, shielded|SPI 1=GY, shielded|'
           + 'SPI 2=GY/B, shielded|SPI 3=GY/BR, shielded|+13.8V ECU supply=R/W|'
@@ -251,12 +254,191 @@ const LIST = [
         pins: 'CAN 1 low|CAN 2 low|CAN 2 high|Ground|CAN 1 high|+12V in' },
     ],
   },
+  {
+    id: 'ecumaster-emu-pro-8', kind: 'ecu', maker: 'Ecumaster', name: 'EMU PRO 8',
+    source: ['Pinout v1.0', 'https://www.ecumaster.com/files/EMU_PRO/EMU_PRO_8_Pinout_v1.0.pdf'],
+    plugs: [
+      { label: 'A', partNumber: '4-1437290-1', description: 'AMP Superseal 1.0, 34-pin', names: 'A',
+        pins: 'Ignition 8|Injector 1|Injector 2|Injector 3|Injector 4|Injector 5|Injector 6|Injector 7|'
+          + 'Injector 8|Ignition 7|Power GND|+5V source A|Digital 2|Digital 4|Digital 8|Digital 6 (turbo)|'
+          + 'Power GND|Ignition 6|Power GND|Digital GND|Digital 1 (crank)|Digital 3|Digital 7|'
+          + 'Digital 5 (turbo)|Auxiliary 9|Ignition 5|Ignition 4|Ignition 3|Ignition 2|Ignition 1|'
+          + 'CAN 1 high (PC)|CAN 1 low (PC)|CAN 2 high|CAN 2 low' },
+      { label: 'B', partNumber: '1473416-1', description: 'AMP Superseal 1.0, 26-pin', names: 'B',
+        pins: 'Auxiliary 1 (WBO heater)|Auxiliary 2 (WBO heater)|Auxiliary 3 (WBO heater)|'
+          + 'Auxiliary 4 (WBO heater)|Auxiliary 5|Auxiliary 6|Auxiliary 7|+12V supply|'
+          + 'Digital GND (flash drive)|USB D- (flash drive)|USB D+ (flash drive)|+5V source A (flash drive)|'
+          + 'Auxiliary 8|+12V supply|+12V switched|Knock sensor 1|Knock sensor 2|WBO 2 VGND (LSU 4.9)|'
+          + 'Power GND|WBO 1 IP (LSU 4.9)|WBO 1 VS (LSU 4.9)|WBO 1 RCAL (LSU 4.9)|WBO 1 VGND (LSU 4.9)|'
+          + 'WBO 2 IP (LSU 4.9)|WBO 2 VS (LSU 4.9)|WBO 2 RCAL (LSU 4.9)' },
+      { label: 'C', partNumber: '4-1437290-0', description: 'AMP Superseal 1.0, 34-pin', names: 'C',
+        pins: 'Auxiliary 10|Auxiliary 11|Auxiliary 12|Analog 7|Analog 10 (2k2 pull)|H-bridge 1A|H-bridge 2B|'
+          + 'H-bridge 3A|H-bridge 2A|Analog 1 (MAP)|Analog 3|Analog 5|Analog 8|Analog 11 (2k2 pull)|'
+          + 'Analog 13 (1k pull)|Analog 15 (330R pull)|H-bridge 3B|Analog 2|Analog 4|Analog 6|'
+          + 'Analog 9 (2k2 pull)|Analog 12 (2k2 pull)|Analog 14 (1k pull)|Analog 16 (100R pull)|H-bridge 1B|'
+          + 'LIN|+5V source B|+5V source B|Analog GND|Power GND|Precision analog 1|Precision analog 2|'
+          + 'Precision analog 3|Precision analog 4' },
+    ],
+  },
+  {
+    id: 'haltech-elite-2500', kind: 'ecu', maker: 'Haltech', name: 'Elite 2500',
+    note: 'Wire colors are those of Haltech\'s own loom.',
+    source: ['Haltech support pages', 'https://support.haltech.com/portal/en/kb/articles/main-connector-34-pin-elite2500'],
+    plugs: [
+      { label: '34-pin', partNumber: '', description: 'Main plug, 34-pin', names: '', superseal: true,
+        pins: 'DPO 2=V/BR|AVI 4=O/Y|IGN 1=Y/B|IGN 2=Y/R|IGN 3=Y/O|IGN 4=Y/G|IGN 5=Y/BR|IGN 6=Y/L|+5V DC=O|'
+          + 'Battery ground=B|Battery ground=B|+8V DC=O/W|12V ignition input=P|AVI 10 (TPS)=W|AVI 9 (MAP)=Y|'
+          + 'AVI 2=O/B|AVI 3=O/R|DPO 1=V/B|INJ 1=L|INJ 2=L/B|INJ 3=L/BR|INJ 4=L/R|DPO 3=V/R|'
+          + 'DPO 5 (fuel pump trigger)=B/Y|DPO 6 (ECR out)=B/R|ECU injector power input (required)=R/L|INJ 5=L/O|INJ 6=L/Y|'
+          + 'INJ 7=L/G|INJ 8=L/V|Stepper 1 P1 / DPO=G|Stepper 1 P2 / DPO=G/B|Stepper 1 P3 / DPO=G/BR|'
+          + 'Stepper 1 P4 / DPO=G/R' },
+      { label: '26-pin', partNumber: '', description: 'Main plug, 26-pin', names: '', superseal: true,
+        pins: 'Crank trigger +=Y, shielded|Cam home +=Y, shielded|AVI 7 (air temp)=GY|AVI 8 (coolant temp)=V|'
+          + 'Crank trigger -=G, shielded|Cam home -=G, shielded|SPI 4=GY/R, shielded|SPI 1=GY, shielded|'
+          + 'SPI 2=GY/B, shielded|SPI 3=GY/BR, shielded|+13.8V ECU supply=R/W|AVI 6 (O2 input 1)=GY/O, shielded|'
+          + 'AVI 1 (O2 input 2)=GY/Y, shielded|Signal ground=B/W|Signal ground=B/W|Signal ground=B/W|IGN 7=Y/V|'
+          + 'IGN 8=Y/GY|DPO 4=V/O|AVI 5=O/G|Knock 1=GY/G|Knock 2=GY/L|CAN high=W|CAN low=L|DBW 1 / DPO=BR/B|'
+          + 'DBW 2 / DPO=BR/R' },
+    ],
+  },
+  {
+    id: 'haltech-nexus-r5', kind: 'ecu', maker: 'Haltech', name: 'Nexus R5',
+    note: 'Functions and wire colors as Haltech\'s own V8 harness uses them. Battery power and ground go to separate plugs on the case.',
+    source: ['HT-186200 guide, pages 4 and 5', 'https://cdn.shopify.com/s/files/1/0091/3450/6041/files/HT-186200_QSG_v9_WEB.pdf'],
+    plugs: [
+      { label: 'A', partNumber: '', description: 'Superseal 34-pin, keyway 1', names: 'A', superseal: true,
+        pins: 'Injector 1=L|Injector 2=L/B|Injector 3=L/BR|Injector 4=L/R|Injector 5=L/O|Injector 6=L/Y|'
+          + 'Injector 7=L/G|Injector 8=L/V|DPO 1=V/B|Power ground=B|Power ground=B|DPO 2=V/BR|'
+          + 'Ignition switch 1=P|DPO 3=V/R|DPO 4=V/O|DPO 5=V/Y|DPO 6=V/G|DPO 7=B/Y|HBO 1=BR/B|HBO 2=BR/R|'
+          + 'HBO 3=BR/G|HBO 4=BR/P|CAN 1 high=W|CAN 1 low=L|DPO 8=V|Ignition switch 2=R|Ignition 1=Y/B|'
+          + 'Ignition 2=Y/R|Ignition 3=Y/O|Ignition 4=Y/G|Ignition 5=Y/BR|Ignition 6=Y/L|Ignition 7=Y/V|'
+          + 'Ignition 8=Y/GY' },
+      { label: 'B', partNumber: '', description: 'Superseal 26-pin, keyway 1', names: 'B', superseal: true,
+        pins: 'Injector secondary 1=LL|Injector secondary 2=LL/B|Injector secondary 3=LL/BR|'
+          + 'Injector secondary 4=LL/R|Injector secondary 5=LL/O|Injector secondary 6=LL/Y|'
+          + 'Injector secondary 7=LL/G|Injector secondary 8=LL/V|SPI 7=GY/G|SPI 8=GY/V|SPI 9=GY/L|SPI 10=GY/W|-|'
+          + 'Injector 17=LL/GY|IGN 9=LY/B|IGN 10=LY/R|IGN 11=LY/O|IGN 12=LY/G|-|Injector 18=LL/L|'
+          + 'Wideband 2, wire 1=GY|Wideband 2, wire 2=Y|Wideband 2, wire 3=R|Wideband 2, wire 4=B|'
+          + 'Wideband 2, wire 5=W|Wideband 2, wire 6=G' },
+      { label: 'C', partNumber: '', description: 'Superseal 34-pin, keyway 2', names: 'C', superseal: true,
+        pins: 'Trigger +=Y|Trigger -=G|Home +=Y|Home -=G|SPI 1 (vehicle speed)=GY/BR|SPI 2=GY/R|SPI 3=GY/O|'
+          + 'SPI 4 (flex fuel)=GY/Y|+8V sensor supply=O/W|Coolant temperature=W|Air temperature=W/Y|'
+          + 'Fuel pressure=W/GY|Oil pressure=W/V|Oil temperature=W/G|TPS=W/O|AVI 7=W/B|AVI 8=W/BR|AVI 9=W/R|'
+          + 'SPI 5 (driveshaft speed)=GY/P|SPI 6=GY/LG|CAN 2 high=W|CAN 2 low=L|-|-|+5V sensor supply=O|'
+          + 'Signal ground A=B/W|AVI 10=LG|MAP=LG/B|Wideband 1, wire 1=GY|Wideband 1, wire 2=Y|'
+          + 'Wideband 1, wire 3=R|Wideband 1, wire 4=B|Wideband 1, wire 5=W|Wideband 1, wire 6=G' },
+      { label: 'D', partNumber: '', description: 'Superseal 26-pin, keyway 3', names: 'D', superseal: true,
+        pins: '+12V CAN power=P/R|+12V sensor supply=P/BR|Starter output=P/B|HCO 4=P/O|HCO 5=P/Y|HCO 6=P/G|'
+          + 'HCO 7=P/V|HCO 8=P/L|Signal ground B=B/GY|AVI 12=LG/BR|AVI 13=LG/R|AVI 14=LG/O|HCO 9=P/GY|HCO 10=P/W|'
+          + '+5V sensor supply=O/R|AVI 15=LG/Y|AVI 16=LG/G|AVI 17=LG/V|HCO 11=P/LG|HCO 12=P/LL|AVI 18=G/B|'
+          + 'AVI 19=G/BR|AVI 20=G/R|AVI 21=G/O|AVI 22=G/Y|AVI 23=G/V' },
+      { label: 'E', partNumber: 'DTP06-4S', description: 'DTP 4-pin', names: 'E',
+        pins: 'Injector power=R/L|Ignition coil power=R/Y|Fuel pump=R/O|Thermofan=R/G' },
+    ],
+  },
+  {
+    id: 'haltech-pd16', kind: 'power', maker: 'Haltech', name: 'PD16',
+    note: 'Wire colors are those of Haltech\'s own loom. Battery power goes to a separate plug on the case.',
+    source: ['Wiring diagram 1.4, February 2023', 'https://cdn.shopify.com/s/files/1/0091/3450/6041/files/PD16_WiringDiagram.pdf'],
+    plugs: [
+      { label: 'A', partNumber: '', description: 'Superseal 34-pin, keyway 1', names: 'A', superseal: true,
+        pins: 'HBO 1=BR/Y|HBO 2=BR/L|8A HCO 1=P/R|8A HCO 2=P/BR|8A HCO 3=P/B|8A HCO 4=P/O|8A HCO 5=P/Y|'
+          + '8A HCO 6=P/G|8A HCO 7=P/V|8A HCO 8=P/L|Signal ground=B/W|Sensor +5V=O|Ignition switch input=P|'
+          + 'SPI 1=GY/BR|SPI 2=GY/R|SPI 3=GY/O|8A HCO 9=P/GY|8A HCO 10=P/W|SPI 4=GY/Y|AVI 1=W|AVI 2=W/Y|'
+          + 'CAN ground=B|CAN high=W|CAN low=L|CAN +12V out / ignition switch input=P|Ignition switch power=R|'
+          + 'AVI 3=W/GY|AVI 4=W/V|-|-|Battery ground=B|Battery ground=B|Battery ground=B|Battery ground=B' },
+      { label: 'B', partNumber: 'DTP06-4S', description: 'DTP 4-pin', names: 'B',
+        pins: '25A HCO 1=R/L|25A HCO 2=R/Y|25A HCO 3=R/O|25A HCO 4=R/G' },
+    ],
+  },
+  {
+    id: 'aem-infinity-506-508', kind: 'ecu', maker: 'AEM', name: 'Infinity 506 and 508',
+    note: 'Coil pins only drive an igniter or CDI: never wire them straight to a coil. Pin 10 needs battery power before pin 48 sees the ignition switch. Analog inputs take 5 V at most. Four pins differ on the 508.',
+    source: ['30-3705 mini harness manual, 2021', 'https://documents.aemelectronics.com/techlibrary_30-3705_infinity_mini-harness.pdf'],
+    plugs: [
+      { label: 'C1', partNumber: '', description: 'Molex MX123, 80-pin', names: 'C1-',
+        pins: 'Low side 4 out|Low side 5 out|Low side 6 out (508: injector 7)|Low side 7 out (508: injector 8)|'
+          + 'UEGO 1 heater|UEGO 1 IA|UEGO 1 IP|UEGO 1 UN|UEGO 1 VM|+12V permanent (CPU)|Coil 4|Coil 3|Coil 2|'
+          + 'Coil 1|Coil 6|Coil 5|Crank VR +|Crank VR -|Cam 1 VR -|Cam 1 VR +|Low side 2 out|Low side 3 out|'
+          + 'Sensor ground 1|Sensor ground 1|Crank Hall|Cam 1 Hall|Digital in 2|Digital in 3|'
+          + 'Digital in 4 (RS232 RX)|Digital in 5 (RS232 TX)|Digital in 6 (508: coil 7)|'
+          + 'Digital in 7 (508: coil 8)|Power ground|CAN A low|CAN A high|CAN B low (reserved)|CAN B high (reserved)|Temperature in 1|'
+          + 'Temperature in 2|Temperature in 3|Low side 0 out|Low side 1 out|Power ground|Knock 1|Knock 2|'
+          + 'Power ground|Main relay control (switched ground)|Ignition switch in|+5V out 1|+5V out 1|Analog in 7|Analog in 8|'
+          + 'Analog in 9|VR 2 +|VR 2 -|VR 3 -|VR 3 +|High side 0 out|Stepper 1B|Stepper 2B|Throttle motor 1 -|'
+          + 'Throttle motor 1 +|+12V in (main relay)|Injector 6|Injector 5|Injector 4|Power ground|+12V in (main relay)|Analog in 19|'
+          + 'Analog in 18|Analog in 16|Flash enable|Analog in 13|Analog in 11|Analog in 10|Injector 3|Injector 2|'
+          + 'Injector 1|Stepper 2A|Stepper 1A' },
+    ],
+  },
+  {
+    id: 'ampefi-ms3pro-evo-plus', kind: 'ecu', maker: 'AMP EFI', name: 'MS3Pro EVO+',
+    note: 'Wire colors are those of the maker\'s own loom. It says to take both power grounds and logic ground to battery negative.',
+    source: ['Manual for firmware 1.6.1, section 4.1', 'https://cdn.shopify.com/s/files/1/0960/0014/7754/files/MS3Pro_User_Manual_Firmware_1.6.1_EVO.pdf?v=1760643022'],
+    plugs: [
+      { label: 'White', partNumber: '', description: '35-pin white plug', names: '',
+        pins: 'High current out 1=LG|High current out 2=LG/L|Injector J=W/Y|Injector I=W/GY|'
+          + 'High current out 3=LG/R|CKP +=W, shielded|Knock 2=O/R|+5V reference=GY|TPS=LL, shielded|'
+          + 'MAT (air temp)=O|CLT (coolant temp)=Y|Analog in 6=LL/G|Logic ground=B|PWM / idle out 1=LG|'
+          + 'CKP -=B, shielded|Shield ground|Analog in 7=LL/L|Sensor return=B/W|Analog in 1=LL/L|'
+          + 'Analog in 2=LL/R|Analog in 3=LL/V|Analog in 4=LL/P|Analog in 5=LL/R|Tach out=LG/V|O2 in=P|'
+          + 'CMP +=Y, shielded|CMP -=R, shielded|Fuel pump relay out=V|PWM out 2=G/P|PWM out 3=G/BR|Knock 1=O/V|'
+          + 'Digital switched in 1=GY/O|CAN low=T/R|CAN high=T|+12V switched power=R' },
+      { label: 'Gray', partNumber: '', description: '35-pin gray plug (blue on the HD version)', names: '',
+        pins: 'Injector A=W|Injector B=W/O|Ground=B|Injector C=W/G|Ground=B|Injector D=W/P|Ground=B|Injector E=W/R|'
+          + 'Ground=B|Injector F=W/BR|Injector G=W/L|Injector H=W/V|Spark G=Y/L|Spark E=Y/R|Spark C=Y/G|'
+          + 'Spark H=Y/V|Digital frequency in 2 (Hall)=V/R|Shield ground|Digital switched 12V in=GY/L|'
+          + 'Digital switched in 2=GY/R|Digital frequency in 3 (unconditioned)|'
+          + 'Digital frequency in 3 (VR+)=V, shielded|Digital frequency in 3 (VR-)=L, shielded|Spark F=Y/BR|'
+          + 'Spark B=Y/O|Spark D=Y/P|Spark A=Y|Digital frequency in 1 (unconditioned)|Digital switched in 3=GY/V|'
+          + 'Stepper IAC 1B=L/R|Stepper IAC 1A=L/W|Stepper IAC 2A=G/W|Stepper IAC 2B=G/R|'
+          + 'Digital frequency in 1 (VR+)=V, shielded|Digital frequency in 1 (VR-)=W, shielded' },
+      { label: 'Black', partNumber: '', description: '23-pin black plug', names: '',
+        pins: 'PWM out 5=LG/R|PWM out 4=LG/O|Digital out 2=BR/L|Digital out 1=BR/V|Digital I/O 4=BR/P|'
+          + 'Digital I/O 2=BR/O|Analog in 8=LL/V|-|-|Digital switched in 5=GY/O|Digital switched in 4=GY/P|'
+          + 'Digital I/O 5=BR/R|Digital I/O 3=BR/G|Digital I/O 1=BR|+5V reference 2=GY/B|-|Sensor return=B/W|'
+          + 'Sensor return=B/W|Sensor return=B/W|Sensor return=B/W|Sensor return=B/W|+5V reference 1=GY|-' },
+    ],
+  },
+  {
+    id: 'ecumaster-pmu-24', kind: 'power', maker: 'Ecumaster', name: 'PMU-24 DL',
+    note: 'Battery power goes to the stud, not to this plug.',
+    source: ['Pinout v1.3', 'https://www.ecumaster.com/files/PMU/PMU-24_Pinout_v1.3.pdf'],
+    plugs: [
+      { label: 'PMU', partNumber: '', description: 'Sicma / FCI, 39-pin', names: '',
+        pins: 'Output O13|Output O12|Output O11|Output O10|Output O9|Input A9 / Output O17|+12V switched|'
+          + 'Input A14 / Output O22|Output O8 (wipers)|Output O7|Output O6|Output O5|Output O4|Output O14|'
+          + '+5V output|Input A2|Input A4|Input A6|Input A8|Input A11 / Output O19|Input A13 / Output O21|'
+          + 'Input A16 / Output O24|CAN 1 high|CAN 2 high|Ground|Output O3|Output O15|Output O16|Input A1|'
+          + 'Input A3|Input A5|Input A7|Input A10 / Output O18|Input A12 / Output O20|Input A15 / Output O23|'
+          + 'CAN 1 low|CAN 2 low|Output O1|Output O2' },
+      { label: 'stud', partNumber: '', description: 'Battery stud', names: '',
+        pins: 'Battery +12V' },
+    ],
+  },
+  {
+    id: 'ecumaster-adu', kind: 'dash', maker: 'Ecumaster', name: 'ADU dash',
+    note: 'The sheet does not say which screen sizes or revisions it covers. Compare it with the sheet for yours.',
+    source: ['Pinout ADU, 2016', 'https://www.ecumaster.com/wp/wp-content/uploads/2016/11/Pinout-ADU.pdf'],
+    plugs: [
+      { label: 'ADU', partNumber: '', description: '35-pin plug', names: '',
+        pins: 'USB ground|USB +5V|CAN 1 high|CAN 1 low|CAN 2 high|CAN 2 low|RS232 RX|RS232 TX|Sensor ground|'
+          + '+5V output|+12V switched|Battery +12V|USB D-|USB D+|Analog in A5|Analog in A3|Analog in A1|'
+          + 'Frequency / digital in D8|Frequency / digital in D6|Frequency / digital in D4|'
+          + 'Frequency / digital in D2|Power ground|Ground|Analog in A8|Analog in A7|Analog in A6|Analog in A4|'
+          + 'Analog in A2|Analog output|Frequency / digital in D7|Frequency / digital in D5|'
+          + 'Frequency / digital in D3|Frequency / digital in D1|Aux 1|Aux 2' },
+    ],
+  },
 ];
+
+// The same places with the module's own pin names: A1, not 1.
+const withFace = (face, letter) => face && { face: { source: 'Haltech\'s wire-side drawing', ...face, rows: face.rows.replace(/\d+/g, (n) => letter + n) } };
 
 export const MODULES = LIST.map(({ plugs, ...m }) => ({
   note: '', ...m,
-  connectors: plugs.map(({ names, pins, label, ...c }) => ({
-    ...c, label: `${m.short || m.name} ${label}`,
+  connectors: plugs.map(({ names, pins, label, superseal, ...c }) => ({
+    ...c, ...withFace(superseal ? SUPERSEAL[pins.split('|').length] : names && builtInFace(c.partNumber), names), label: `${m.short || m.name} ${label}`,
     pins: pins.split('|').map((text, i) => {
       const [circuit, wire = ''] = text.split(/=(?=[A-Z/]+(?:, shielded)?$)/);
       return {
@@ -282,11 +464,11 @@ export function findModules(query, kind = '') {
 export const moduleJson = (m) => JSON.stringify({
   connectors: m.connectors.map((c, i) => ({
     id: `module-${i}`, label: c.label, partNumber: c.partNumber, manufacturer: '',
-    description: `${m.maker} ${m.name}. ${c.description}`, gender: 'none',
+    description: `${m.maker} ${m.name}. ${c.description}`, gender: 'none', ...(c.face && { face: c.face }),
     notes: [`Pins from the maker: ${m.source[0]}, ${m.source[1]}`, m.note, 'Check against the maker\'s latest pinout before wiring.'].filter(Boolean).join('\n'),
     pins: c.pins.map((p, j) => ({ id: `module-${i}-${j}`, label: p.label, circuitText: p.circuit, notes: p.notes })),
   })),
   wires: [], splices: [], freeEnds: [],
 });
 
-;if (globalThis.pageFiles) pageFiles.seen["modules.js"] = "539a8ba";
+;if (globalThis.pageFiles) pageFiles.seen["modules.js"] = "0dc49ba";

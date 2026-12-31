@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width">
 <title>Changelog - Loomwerks</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
-<script data-version="539a8ba">
+<script data-version="0dc49ba">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // For a minute after a publish the servers can mix old and new files. This notices and loads the page again.
 // web/stamp.py puts it inside each published page and marks every script with the version it belongs to.
@@ -62,6 +62,39 @@ addEventListener('load', () => {
 <p>What we changed. Please do not report problems with these to Twisted Builds LLC.</p>
 <h2>2026-12-30</h2>
 <ul>
+<li><strong>Terms, copyright and privacy:</strong> one page in plain words, linked at the bottom of every page. It says what you can share,
+  how to report a copyright problem or answer a notice, and what the site keeps and for how long. Information here is for
+  reference: check every pin, wire and fuse against your vehicle.</li>
+<li><strong>Sharing is for facts.</strong> Pin numbers, colors and what a wire does are facts, wherever you looked them up. When you share,
+  you confirm that it holds no copied pages, drawings or paragraphs, and the site asks about notes as long as a paragraph.</li>
+<li><strong>Pictures are never kept.</strong> The choice to let us keep a picture of a pin table to improve the reader is gone. A picture
+  sent to the built-in reader is erased once it is read.</li>
+<li><strong>Factory code:</strong> a connector can have the car maker's own code, such as X20008, beside the name you give it. It shows on
+  the drawing, the Bench view and in Excel, and Find a connector looks for it.</li>
+<li><strong>Say what each wire is for.</strong> Pick a wire and type its function, or choose one: Injector 1, Ignition coil 1, TPS, IAC,
+  CAN high and many more. Its pins get the name too. Pick several wires and type Injector 1, and they count up in the order
+  of their pins. Enter on a picked wire does the same on the drawing.</li>
+<li><strong>Name connectors as you add them,</strong> from a list such as DDE plug 1, ABS or Steering servo, or your own words.</li>
+<li><strong>A start screen</strong> for a new harness: a template, a list to import, an ECU or module, or nothing. Six templates: a fan or
+  pump on a relay, a CAN bus, engine sensors, and injectors for 4, 6 or 8 cylinders. Wire sizes are left for you to choose.</li>
+<li><strong>Simple view.</strong> Settings that few harnesses need are left out until you press Show everything, at the bottom of the
+  properties panel. What is in use always shows.</li>
+<li><strong>Build</strong> replaces Parts. It lists what is still missing, and opens everything you build from: cutting, the full-size
+  board, wire labels, pins and plugs, a continuity test, an Excel file, and the PDF. The board and the rest now work on the
+  harness as it is open, without saving it first.</li>
+<li><strong>Continuity test:</strong> where to put the two probes for every wire, through splices, with ticks that are kept.</li>
+<li><strong>Excel export:</strong> wire list, pins, cut list and parts in one file. Change the wire list and import it again.</li>
+<li><strong>Easier import:</strong> drop a file on the window, get a blank sheet to fill in, see which rows need a look and why, and your
+  column choices are remembered for the next table like it.</li>
+<li><strong>Eight more modules:</strong> Haltech Elite 2500, Nexus R5 and PD16, Ecumaster EMU PRO 8, PMU-24 DL and ADU dash, AEM Infinity
+  506 and 508, and AMP EFI MS3Pro EVO+. Each is from its maker's own document. Superseal plugs show where their pins are.</li>
+<li><strong>Fixed:</strong> a CAN bus asked about its end resistors once for every branch. It asks once.</li>
+<li><strong>Fixed:</strong> an imported wire without a size said 0 AWG, which is a real size. It now says Not known.</li>
+<li><strong>See where each pin is on the plug.</strong> Pick a connector and its face shows every cavity in its wire's color, from the
+  wire side or the mating side. Pick a wire and it is marked on both plugs. Tap a cavity to go to its wire. The Bench view
+  has it too, for the phone beside you. Deutsch DT and DTM, DTP 4-way and the 26 and 34-way Superseal ECU plugs are ready,
+  read off makers' drawings. For any other plug, type its rows as you see them, such as 1 2 3 above 6 5 4, or its rings
+  if it is round. A drawing does for every plug with that part number in the harness, and is saved in the file.</li>
 <li><strong>Blocks:</strong> parts of harnesses to put together, such as an engine, a gearbox or an ECU. Pick plugs in the Schematic view
   and choose Library &gt; Save what I picked as a block, then add the block to any harness. Swap for what I picked takes one
   part out and puts another in, say a 6HP for an 8HP controller, and lists what each connection point could join to. Only

@@ -5,7 +5,7 @@ import { MODULES, moduleJson } from './modules.js';
 
 export const BLOCK_KINDS = {
   engine: 'Engine', trans: 'Transmission', ecu: 'Engine ECU', tcu: 'Transmission controller', power: 'Power distribution',
-  can: 'CAN gateway', body: 'Body and chassis', other: 'Other',
+  can: 'CAN gateway', dash: 'Dash or display', body: 'Body and chassis', other: 'Other',
 };
 
 const keyOf = (end) => (end.type === 'pin' ? `pin ${end.connectorId}` : `${end.type} ${end.spliceId || end.freeEndId}`);
@@ -22,7 +22,7 @@ export function signalOf(text) {
       : has(/ d can |diagnos|obd/) ? 'd' : has(/ nox /) ? 'nox' : t.match(/ can (\d|a|b) /)?.[1] || '';
     return { kind: 'can', level, bus };
   }
-  if (has(/ in ground |shift (up|down)/)) return null; // an input that is switched to ground
+  if (has(/ in ground |shift (up|down)|switched ground/)) return null; // an input or output that is switched to ground
   if (has(/ (sensor|signal|analog|digital|shield|map|temp) .*(ground|gnd) |shield|(ground|gnd) .*(sensor|signal)/)) return null;
   if (has(/wake ?up|15wup/)) return { kind: 'wake-up' };
   if (has(/ park | neutral | p n /)) return { kind: 'park or neutral' };
@@ -252,4 +252,4 @@ export function bring(design, copy, before, newest, difference) {
   return { change: { connectors, splices: marks('splices', difference.splice), freeEnds: marks('freeEnds', difference.free) }, kept };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["blocks.js"] = "539a8ba";
+;if (globalThis.pageFiles) pageFiles.seen["blocks.js"] = "0dc49ba";

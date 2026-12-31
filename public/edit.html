@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width">
 <title>Editor - Loomwerks</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
-<script data-version="539a8ba">
+<script data-version="0dc49ba">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // For a minute after a publish the servers can mix old and new files. This notices and loads the page again.
 // web/stamp.py puts it inside each published page and marks every script with the version it belongs to.
@@ -59,6 +59,9 @@ addEventListener('load', () => {
   #preview table { border-collapse: collapse; }
   #preview :is(td, th) { border: 1px solid var(--line); padding: 3px 6px; text-align: left; }
   #found { white-space: pre-line; }
+  #next-odd { margin: 0 0 8px; text-align: left; }
+  #preview .odd { background: light-dark(#fff0c2, #4d3d08); }
+  #pinlist.dropping { outline: 3px dashed var(--blue); outline-offset: -8px; }
   dialog details { flex: 1 0 100%; }
   [hidden] { display: none !important; }
   #reader { width: min(1200px, 98vw); max-height: 96vh; }
@@ -75,6 +78,7 @@ addEventListener('load', () => {
   #reading td.doubt { background: light-dark(#ffd54f, #6b5200); white-space: nowrap; }
   #reading td.doubt input { width: calc(100% - 2.2rem); }
   dialog label :is(input[type=radio], input[type=checkbox]) { display: inline; width: auto; }
+  dialog label.agree { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0; } dialog label.agree input { flex: none; margin-top: 4px; }
   #share, #submit, #save-block { width: min(480px, 94vw); }
   #join-list label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 10px; align-items: center; padding: 6px 0; margin: 0; border-top: 1px solid var(--line); }
   #join-list select { margin: 0; }
@@ -107,7 +111,7 @@ addEventListener('load', () => {
     <section id="pins" aria-label="Pin table" hidden></section>
   </div>
   <aside id="inspector" aria-label="Properties" hidden></aside>
-  <section id="parts" aria-label="Parts and cut list" hidden></section>
+  <section id="parts" aria-label="Build" hidden></section>
   <button id="properties" aria-pressed="true" title="Show or hide the properties panel" hidden></button>
 </main>
 <p id="said" role="status"></p>
@@ -161,7 +165,7 @@ addEventListener('load', () => {
 <dialog id="share">
   <h3>Share publicly</h3>
   <p>Anyone can download the whole file, including any names and notes in it, and your display name
-     is shown. Share your own work, not scans of factory manuals. Later online saves under this name
+     is shown. Later online saves under this name
      update the public copy.</p>
   <form id="details" method="dialog">
     <label>Vehicle <input name="vehicle" maxlength="80"></label>
@@ -174,6 +178,8 @@ addEventListener('load', () => {
         <option value="verified">Verified and running</option>
       </select></label>
     <label>Description <textarea name="description" rows="4" maxlength="1000"></textarea></label>
+    <label class="agree"><input type="checkbox" name="facts" value="yes" required> <span>This is facts I looked up or measured, or my own work. It has no copied
+      pages, drawings or paragraphs from a manual. (<a href="terms.html" target="_blank">Terms</a>)</span></label>
     <button value="send">Share</button> <button value="" formnovalidate>Cancel</button>
   </form>
 </dialog>
@@ -181,8 +187,8 @@ addEventListener('load', () => {
   <h3>Submit as a factory harness</h3>
   <p>For harnesses drawn as the factory built them. The moderator reviews a copy; once approved, anyone
      can fork it, with credit to you. Later saves do not change it until you submit again. An approved
-     template stays listed if you delete the design; use Remove from list to withdraw it. Enter pin
-     information yourself; do not include scans of factory manuals.</p>
+     template stays listed if you delete the design; use Remove from list to withdraw it. Pin
+     numbers, colors and what a wire does are facts, so use the manual you have as your source and put them in your own words.</p>
   <form id="factory-details" method="dialog">
     <label>Make <input name="make" maxlength="60" required placeholder="BMW"></label>
     <label>Model <input name="model" maxlength="60" placeholder="X5"></label>
@@ -198,23 +204,27 @@ addEventListener('load', () => {
       </select></label>
     <label>Description: which harness, connector numbers, where the information came from
       <textarea name="description" rows="4" maxlength="1000"></textarea></label>
+    <label class="agree"><input type="checkbox" name="facts" value="yes" required> <span>This is facts I looked up or measured, or my own work. It has no copied
+      pages, drawings or paragraphs from a manual. (<a href="terms.html" target="_blank">Terms</a>)</span></label>
     <button value="send">Submit</button> <button value="" formnovalidate>Cancel</button>
   </form>
 </dialog>
 <dialog id="pinlist">
   <h3>Import pins or a wire list</h3>
   <p>Paste a table, or choose a file: Excel, Word, CSV, text, PDF, a picture, or WireViz (.yml). It is read here in
-     your browser and not uploaded. With a Connector column you get several connectors; with To connector and To pin
+     your browser and not uploaded. Your column choices are remembered for the next table like it. With a Connector column you get several connectors; with To connector and To pin
      columns, the wires between them too.</p>
-  <p><button id="from-picture">From a scan or picture...</button></p>
+  <p><button id="from-picture">From a scan or picture...</button> <button id="blank-sheet">Get a blank sheet to fill in</button></p>
   <form id="pinlist-form" method="dialog">
     <label>Table <textarea name="text" rows="5" placeholder="1  Injector 1  RD/WS"></textarea></label>
     <label>or a file <input name="file" type="file" accept=".xlsx,.docx,.csv,.tsv,.txt,.pdf,.yml,.yaml,image/*"></label>
     <label id="sheets" hidden>Sheet or table <select name="sheet"></select></label>
     <label id="pages" hidden>PDF pages <input name="pages" value="1"></label>
-    <label class="one-connector">Connector name <input name="label" maxlength="100" placeholder="X60001"></label>
+    <label class="one-connector">Connector name <input name="label" maxlength="100" placeholder="DDE plug 1"></label>
+    <label class="one-connector">Factory code (optional) <input name="factoryCode" maxlength="60" placeholder="X60001"></label>
     <label class="one-connector">Part number (optional) <input name="partNumber" maxlength="100"></label>
     <p id="found" role="status"></p>
+    <button id="next-odd" type="button" hidden></button>
     <div id="preview"></div>
     <button value="add">Add to my design</button> <button value="" formnovalidate>Cancel</button>
   </form>
@@ -246,8 +256,9 @@ addEventListener('load', () => {
           </fieldset>
           <div id="ai-site" hidden>
             <p id="site-status"></p>
-            <p>The picture is sent to this site and read on its operator's own machine. It is deleted from the site
-               once it is read.</p>
+            <p>The picture is sent to this site and read on its operator's own machine. It is erased from the site
+               once it is read, or after three days if nothing reads it. Only the pins stay, for a week. You check them
+               against your own copy.</p>
             <div id="bot-check"></div>
             <button id="read-site">Read it</button>
           </div>
@@ -291,10 +302,9 @@ addEventListener('load', () => {
           <button id="shift-up">Move up a row</button> <button id="shift-down">Move down a row</button>
           <label>Swap with <select id="swap-with"></select></label> <button id="swap">Swap</button>
         </details>
-        <label>Connector name <input id="read-label" maxlength="100" placeholder="X60001"></label>
+        <label>Connector name <input id="read-label" maxlength="100" placeholder="DDE plug 1"></label>
+        <label>Factory code (optional) <input id="read-code" maxlength="60" placeholder="X60001"></label>
         <label>Part number (optional) <input id="read-part" maxlength="100"></label>
-        <label id="share-correction"><input id="agree" type="checkbox"> Let the moderator keep this picture and my
-          corrections, to test and improve the reader. They are not published, and go when I delete my account.</label>
         <p><button id="use-pins">Add to my design</button> <button id="bad">Bad reading, throw it away</button></p>
       </div>
     </div>
@@ -307,7 +317,7 @@ addEventListener('load', () => {
 <script src="account.js"></script>
 <script>
   window.loadsMore = true;
-  const engineFile = 'engine-7c25d0a9f681.wasm'; // web/stamp.py puts the published name here
+  const engineFile = 'engine-610de461c945.wasm'; // web/stamp.py puts the published name here
   const status = document.querySelector('#status');
   // The app's own files are read first, so that they are in place when it starts.
   import('./keepfiles.js').then((keep) => keep.openKept()).then((restore) => qtLoad({ preRun: [restore], locateFile: (name) => (name.endsWith('.wasm') ? engineFile : name), qt: {

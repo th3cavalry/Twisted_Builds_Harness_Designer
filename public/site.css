@@ -83,9 +83,26 @@ section.shelf { margin-top: 38px; }
 .empty { background: var(--sheet); border-radius: 6px; padding: 24px; margin: 0; color: var(--quiet); }
 .credit { margin-top: 56px; color: var(--quiet); font-size: 15px; max-width: 75ch; }
 @media (max-width: 640px) { .bar nav { display: none; } .bar > :last-child { margin-left: auto; } .hero .words { padding: 6px 20px 24px; } .hero .picture { height: 34vh; } #blocks header { flex-wrap: wrap; } #blocks h2 { flex-basis: 100%; } #blocks input { width: auto; flex: 1; min-width: 0; } }
+.credit.legal { margin-top: 12px; }
+.terms-link { margin-left: 16px; color: var(--blue); }
 .report-link { min-height: 0; padding: 2px 0; background: none; border: 0; color: var(--blue); font: inherit; text-decoration: underline; cursor: pointer; }
 dialog.report { box-sizing: border-box; width: min(520px, 94vw); max-height: 90vh; }
 .report textarea { box-sizing: border-box; width: 100%; }
 .report small { display: block; margin: 10px 0; color: var(--quiet); white-space: pre-line; overflow-wrap: anywhere; }
 .report .go { margin-top: 12px; }
 @media print { [data-report] { display: none; } }
+
+/* A connector's face (faces.js). --cells: how many cavities wide it is, so small plugs do not grow huge. */
+.face { display: block; width: min(100%, calc(var(--cells) * 46px)); height: auto; margin: 10px auto; }
+.face .shell { fill: var(--field, var(--sheet)); stroke: var(--quiet); stroke-width: .06; }
+.face .latch { fill: var(--quiet); }
+.face text { font-family: inherit; font-weight: 600; fill: var(--ink); font-variant-numeric: tabular-nums; }
+.face text[fill="#fff"] { fill: #fff; } .face text[fill="#16191c"] { fill: #16191c; }
+.face .hole { stroke: var(--quiet); stroke-width: .035; }
+.face .unwired .hole { fill: var(--sheet); } .face .unwired text { fill: var(--quiet); }
+.face .nopin .hole { fill: none; stroke-dasharray: .1 .08; } .face .nopin text { fill: var(--quiet); }
+.face .ring { fill: none; stroke: var(--blue); stroke-width: .12; }
+.face [role=button] { cursor: pointer; outline: none; } .face [role=button]:hover .hole { stroke: var(--ink); stroke-width: .07; }
+.face [role=button]:focus-visible .hole { stroke: var(--blue); stroke-width: .13; }
+.sides { display: flex; gap: 6px; } .sides [aria-pressed=true] { background: var(--ink); color: var(--sheet); }
+@media print { .sides { display: none; } .face { max-width: 90mm; print-color-adjust: exact; -webkit-print-color-adjust: exact; } }

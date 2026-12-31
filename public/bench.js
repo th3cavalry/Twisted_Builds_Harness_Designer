@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { readDesign } from './tbh.js';
-import { csv, labelLines, labelRows, labelsOf, pinKey, pinRows } from './benchlist.js';
+import { csv, labelLines, labelRows, labelsOf, pinKey, pinRows, testsOf } from './benchlist.js';
+import { take } from './handoff.js';
 import { showBoard } from './boardview.js';
 import { checkCircuit, circuitsOf } from './fuses.js';
+import { drawFace, faceOf, viewSide } from './faces.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, text = '', className = '') => {
@@ -117,7 +119,7 @@ async function open(bytes, name, source, id = '') {
   draw();
 }
 
-const VIEWS = ['view', 'label-view', 'fuse-view', 'board-view'];
+const VIEWS = ['view', 'label-view', 'fuse-view', 'board-view', 'test-view'];
 const view = (shown) => VIEWS.forEach((id) => ($(id).hidden = id !== shown));
 
 function wireLine(wire) {
@@ -150,7 +152,7 @@ function pinRow(connector, pin) {
     const mark = marks[key] || {};
     plan.value = mark.plan || '';
     done.checked = !!mark.done;
-    row.className = ['pin', mark.done && 'done', mark.plan].filter(Boolean).join(' ');
+    row.className = ['pin', mark.done && 'done', mark.plan, row.classList.contains('here') && 'here'].filter(Boolean).join(' ');
   };
   const change = (part) => {
     const mark = { ...marks[key], ...part };
@@ -167,6 +169,38 @@ function pinRow(connector, pin) {
   return row;
 }
 
+// The plug as it looks, with the wires that go in it. Tapping a cavity goes to its row.
+function facePart(connector, box) {
+  const face = faceOf(connector);
+  if (!face) return null;
+  const part = make('div', '', 'faces');
+  const draw = (picked = []) => {
+    const sides = make('div', '', 'sides');
+    for (const [side, text] of [['wire', 'Wire side'], ['mating', 'Mating side']]) {
+      const button = make('button', text);
+      button.setAttribute('aria-pressed', viewSide() === side);
+      button.onclick = () => {
+        viewSide(side);
+        draw(picked);
+      };
+      sides.append(button);
+    }
+    const pins = connector.pins.map((p) => ({ label: p.label, text: p.circuit || p.wires.map((w) => `${w.color} to ${w.to}`).join(', ') || 'Empty',
+      wires: p.wires.map((w) => ({ base: rgb(w.base), stripe: rgb(w.stripe) })) }));
+    part.replaceChildren(sides, drawFace(face, pins, { side: viewSide(), picked, name: connector.label || 'Connector', pick: (pin) => {
+      draw([pin.label]);
+      const row = [...box.querySelectorAll('.pin')].find((r) => r.dataset.pin === pin.label);
+      for (const other of box.querySelectorAll('.pin.here')) other.classList.remove('here');
+      row?.classList.add('here');
+      row?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    } }));
+    if (face.source) part.append(make('small', `From ${face.source}. Check the numbers molded into your plug.`));
+  };
+  part.point = draw;
+  draw();
+  return part;
+}
+
 function progress() {
   const wired = connectors.flatMap((c) => c.pins.filter((p) => p.wires.length || p.circuit).map((p) => marks[pinKey(c, p)] || {}));
   const planned = wired.filter((m) => m.plan).length;
@@ -181,7 +215,7 @@ function draw() {
     if (which === 'wired' && !p.wires.length) return false;
     if (which === 'open' && (mark.done || !(p.wires.length || p.circuit))) return false;
     if (['keep', 'extend', 'remove'].includes(which) && mark.plan !== which) return false;
-    const all = [c.label, c.partNumber, p.label, p.circuit, p.notes, ...p.wires.flatMap((w) => [w.name, w.circuitId, w.color, w.size, w.to])].join(' ').toLowerCase();
+    const all = [c.label, c.factoryCode, c.partNumber, p.label, p.circuit, p.notes, ...p.wires.flatMap((w) => [w.name, w.circuitId, w.color, w.size, w.to])].join(' ').toLowerCase();
     return words.every((word) => all.includes(word));
   };
   const narrowed = words.length > 0 || which !== 'all';
@@ -192,10 +226,25 @@ function draw() {
     if (!pins.length) continue;
     const box = make('details');
     box.dataset.id = c.id;
-    box.append(make('summary', `${c.label || 'Connector'}${c.partNumber ? `, ${c.partNumber}` : ''} (${narrowed ? `${pins.length} of ` : ''}${c.pins.length} ${c.pins.length === 1 ? 'pin' : 'pins'})`));
+    box.append(make('summary', `${[c.label || 'Connector', c.factoryCode, c.partNumber].filter(Boolean).join(', ')} (${narrowed ? `${pins.length} of ` : ''}${c.pins.length} ${c.pins.length === 1 ? 'pin' : 'pins'})`));
     if (c.description) box.append(make('p', c.description));
     // Big harnesses have thousands of pins; rows are made when their connector is opened.
-    const fill = () => box.querySelector('.pin') || box.append(...pins.map((p) => pinRow(c, p)));
+    const fill = () => {
+      if (box.querySelector('.pin')) return;
+      const face = facePart(c, box);
+      box.append(...(face ? [face] : []), ...pins.map((p) => {
+        const row = pinRow(c, p);
+        row.dataset.pin = p.label;
+        if (face) {
+          const number = row.querySelector('b');
+          number.replaceChildren(Object.assign(make('button', p.label), { title: 'Show it on the plug', onclick: () => {
+            face.point([p.label]);
+            face.scrollIntoView({ block: 'nearest' });
+          } }));
+        }
+        return row;
+      }));
+    };
     box.ontoggle = () => box.open && fill();
     if (wasOpen.has(c.id) || connectors.length === 1 || (narrowed && pins.length <= 40)) {
       box.open = true;
@@ -339,6 +388,39 @@ $('to-fuses').onclick = () => {
   view('fuse-view');
   drawFuses();
 };
+function drawTests() {
+  const tests = testsOf(design);
+  const key = (t, end) => `test ${t.from.key} ${end.key}`;
+  const total = tests.reduce((n, t) => n + t.to.length, 0);
+  const count = () => ($('test-count').textContent = `${tests.reduce((n, t) => n + t.to.filter((e) => marks[key(t, e)]).length, 0)} of ${total} tested.`);
+  const shown = tests.filter((t) => !$('test-left').checked || t.to.some((e) => !marks[key(t, e)]));
+  $('tests').replaceChildren(...shown.map((t) => {
+    const box = make('div', '', 'test');
+    box.append(make('b', t.from.text), make('small', ` ${[t.name, t.color].filter(Boolean).join(', ')}`));
+    for (const end of t.to) {
+      const label = make('label', '', marks[key(t, end)] ? 'good' : '');
+      const tick = make('input');
+      tick.type = 'checkbox';
+      tick.checked = !!marks[key(t, end)];
+      tick.onchange = () => {
+        note(key(t, end), tick.checked ? { ok: true } : null);
+        label.className = tick.checked ? 'good' : '';
+        count();
+      };
+      label.append(tick, make('span', `to ${end.text}`));
+      box.append(label);
+    }
+    return box;
+  }));
+  if (!shown.length) $('tests').textContent = total ? 'Everything is tested.' : 'There is no wire between two ends you could reach.';
+  count();
+}
+$('to-test').onclick = () => {
+  view('test-view');
+  drawTests();
+};
+$('test-left').onchange = drawTests;
+$('print-test').onclick = () => print();
 $('fuse-filter').oninput = drawFuses;
 $('fuse-warned').onchange = drawFuses;
 $('to-board').onclick = () => {
@@ -364,6 +446,17 @@ async function load(kind, id, name) {
 
 guard(async () => {
   const query = new URLSearchParams(location.search);
+  if (query.get('now')) {
+    say('Loading...');
+    const harness = await take(Number(query.get('now')));
+    if (!harness) throw new Error('That harness is no longer here. Open it again from Build in the editor.');
+    // Notes on a harness that is also saved online go to the account.
+    const mine = await fetch('/api/designs').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    await open(harness.bytes, harness.name, `now ${harness.name}`, mine?.designs.find((d) => d.name === harness.name)?.id || '');
+    const part = { board: 'to-board', labels: 'to-labels', test: 'to-test', fuses: 'to-fuses' }[location.hash.slice(1)];
+    if (part) $(part).click();
+    return;
+  }
   for (const kind of ['designs', 'factory', 'shared'])
     if (query.get(kind)) return load(kind, query.get(kind), query.get('name') || 'Harness');
   const reply = await fetch('/api/designs').catch(() => null);
@@ -380,4 +473,4 @@ guard(async () => {
   if (!designs.length) $('mine').textContent = 'Nothing saved online yet.';
 })();
 
-;if (globalThis.pageFiles) pageFiles.seen["bench.js"] = "539a8ba";
+;if (globalThis.pageFiles) pageFiles.seen["bench.js"] = "0dc49ba";

@@ -68,10 +68,12 @@
   }
   window.reportProblem = open;
   const add = () => {
-    for (const place of document.querySelectorAll('[data-report]')) place.append(make('button', 'Report a problem', { type: 'button', className: 'report-link', onclick: open }));
+    for (const place of document.querySelectorAll('[data-report]'))
+      place.append(make('button', 'Report a problem', { type: 'button', className: 'report-link', onclick: open }),
+        make('a', 'Terms, copyright and privacy', { href: 'terms.html', className: 'terms-link', ...(page === 'edit' && { target: '_blank', textContent: 'Terms' }) }));
   };
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', add);
   else add();
 })();
 
-;if (globalThis.pageFiles) pageFiles.seen["report.js"] = "539a8ba";
+;if (globalThis.pageFiles) pageFiles.seen["report.js"] = "0dc49ba";

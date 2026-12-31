@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width">
 <title>Reader controls - Loomwerks</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
-<script data-version="539a8ba">
+<script data-version="0dc49ba">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // For a minute after a publish the servers can mix old and new files. This notices and loads the page again.
 // web/stamp.py puts it inside each published page and marks every script with the version it belongs to.
@@ -55,7 +55,6 @@ addEventListener('load', () => {
   img { max-width: 100%; }
   table { border-collapse: collapse; display: block; overflow: auto; }
   td, th { border: 1px solid #8886; padding: 3px 6px; text-align: left; }
-  .fixed { background: #ffd54f; color: #000; }
   #key { font-family: monospace; }
 </style>
 </head>
@@ -82,12 +81,6 @@ addEventListener('load', () => {
     <p id="key" hidden></p>
   </section>
   <section><h2>People, last 24 hours</h2><ul id="people"></ul></section>
-  <section>
-    <h2>Pages people let us keep</h2>
-    <p>Approve only corrections you checked against the picture. Approved pages are used to score models
-       (<code>reader.py --test</code>). Yellow: changed by the person.</p>
-    <ul id="samples"></ul>
-  </section>
 </div>
 <script type="module" src="readers.js"></script>
 </body>

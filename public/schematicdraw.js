@@ -253,7 +253,7 @@ export function drawConnector(ctx, n, c, zoom) {
   ctx.fillStyle = '#ffffff2e';
   ctx.fillRect(9, 0.8, w - 18, 1);
   const far = zoom * 12 < 5.5; // rows could not be read: one large name instead
-  const under = n.part || n.about;
+  const under = [n.code, n.part].filter(Boolean).join(', ') || n.about;
   if (!far) {
     const p = headParts(n);
     // Fold and unfold.
@@ -571,4 +571,4 @@ export function drawFrame(ctx, n, c, zoom) {
   ctx.restore();
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["schematicdraw.js"] = "539a8ba";
+;if (globalThis.pageFiles) pageFiles.seen["schematicdraw.js"] = "0dc49ba";

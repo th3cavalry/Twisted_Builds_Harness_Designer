@@ -14,9 +14,9 @@ const make = (tag, text = '', className = '') => {
 const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const LISTS = ['connectors', 'wires', 'splices', 'freeEnds', 'cables'];
 
-// `page`: what account.js shares: { api, app, ready, row, button, show, words, dialog, report, signedIn, isModerator, searching }.
+// `page`: what account.js shares: { api, publish, takedownReason, app, ready, row, button, show, words, dialog, report, signedIn, isModerator, searching }.
 export function setupBlocks(page) {
-  const { api, app, ready, row, button, show, words, dialog, report } = page;
+  const { api, publish, app, ready, row, button, show, words, dialog, report } = page;
   const saving = document.querySelector('#save-block');
   const form = document.querySelector('#save-block-form');
   const joining = document.querySelector('#join');
@@ -181,9 +181,9 @@ export function setupBlocks(page) {
     const lines = inWords(before.data, compare(before.data, data));
     if (!lines.length) throw new Error('What you picked is the same as the block. There is nothing to update.');
     const shown = [...lines.slice(0, 12), ...(lines.length > 12 ? [`and ${lines.length - 12} more`] : [])];
-    const change = prompt(`${shown.join('\n')}\n\nTell the people who use it what changed, and why:`);
+    const change = prompt(`${shown.join('\n')}\n\nTell the people who use it what changed, and why. By sending it you confirm that it is facts or your own work, not copied from a manual:`);
     if (!change?.trim()) return;
-    const { waiting } = await (await api(`/api/blocks/${b.id}`, { method: 'PUT', body: JSON.stringify({ data, change }) })).json();
+    const { waiting } = await (await publish(`/api/blocks/${b.id}`, 'PUT', { data, change, facts: 'yes' })).json();
     alert(waiting ? 'Sent to the moderator. People keep getting the version they have until it is approved.' : 'Updated.');
     await list();
   }
@@ -219,7 +219,7 @@ export function setupBlocks(page) {
       const item = row(about.filter(Boolean).join('\n'), button('Add to my design', add(false)));
       if (swappable) item.append(button('Swap for what I picked', add(true)));
       if (b.mine && ['private', 'declined'].includes(b.state)) item.append(button('Offer to everyone', async () => {
-        if (confirm(`Send "${b.name}" to the moderator? If it is approved, anyone can use it, with your display name on it.`)) await post(b, 'submit');
+        if (confirm(`Send "${b.name}" to the moderator? If it is approved, anyone can use it, with your display name on it.\n\nBy sending it you confirm that it is facts you looked up or measured, or your own work, with no copied pages, drawings or paragraphs from a manual.`)) await post(b, 'submit', { facts: 'yes' });
       }));
       if (b.mine) item.append(button('Update from what I picked', () => replace(b)));
       if (b.waiting) item.append(button('See the new version', async () => {
@@ -236,6 +236,12 @@ export function setupBlocks(page) {
       if (b.mine || (page.isModerator() && b.state === 'approved')) item.append(button(b.mine ? 'Delete' : 'Remove from list', async () => {
         if (!confirm(b.mine ? `Delete the block "${b.name}"? Harnesses that use it keep their copy.` : `Remove "${b.name}" from the list?`)) return;
         await api(`/api/blocks/${b.id}`, { method: 'DELETE' });
+        await list();
+      }));
+      if (!b.mine && page.isModerator() && b.state === 'approved') item.append(button('Take down: copyright', async () => {
+        const copyright = page.takedownReason(b.name);
+        if (!copyright) return;
+        await api(`/api/blocks/${b.id}`, { method: 'DELETE', body: JSON.stringify({ copyright }) });
         await list();
       }));
       if (/^https:\/\//.test(b.source)) {
@@ -266,4 +272,4 @@ export function setupBlocks(page) {
   return { list, save, start };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["blocksview.js"] = "539a8ba";
+;if (globalThis.pageFiles) pageFiles.seen["blocksview.js"] = "0dc49ba";

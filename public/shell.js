@@ -7,6 +7,7 @@ import { startParts } from './parts.js';
 import { startPins } from './pins.js';
 import { startSchematic, TOOLS as SCHEMATIC_TOOLS } from './schematic.js';
 import { icon as mark, say, el } from './kit.js';
+import { simple } from './start.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, text = '') => {
@@ -98,10 +99,14 @@ export async function startShell(app) {
       box.name = 'menu';
       const inside = make('div');
       box.append(make('summary', menu.text), inside);
+      if (['Arrange', 'Window'].includes(menu.text)) box.classList.add('deep');
       // Read again each time: what is possible changes with the selection.
       const own = () => {
         if (menu.text !== 'View') return [];
-        return [make('hr'), ...['Schematic', 'Layout'].map((name) => {
+        const plain = make('button', 'Simple view');
+        plain.setAttribute('aria-checked', simple.on);
+        plain.onclick = () => simple.set(!simple.on);
+        return [make('hr'), plain, ...['Schematic', 'Layout'].map((name) => {
           const b = make('button', `Original ${name.toLowerCase()} view`);
           b.setAttribute('aria-checked', theirs.has(name));
           b.onclick = () => {
@@ -156,6 +161,15 @@ export async function startShell(app) {
   const parts = startParts($('parts'), engine, {
     press: pressNamed,
     name: () => app.tbhName(),
+    tab(title) {
+      partsOpen = false;
+      app.tbhTab(state().tabs.indexOf(title));
+      show();
+    },
+    problem(p) {
+      partsOpen = false;
+      goTo(p);
+    },
     showWire(id) {
       partsOpen = false;
       app.tbhShowWire(id);
@@ -195,6 +209,10 @@ export async function startShell(app) {
     place();
   });
 
+  function goTo(p) {
+    p.cable || p.pick ? engine.change({ op: 'select', ...(p.pick || { kind: 'cable', id: p.cable }) }) : app.tbhShowProblem(p.kind, p.id);
+    show();
+  }
   function drawProblems(list) {
     $('problems').hidden = !list.length || partsOpen;
     $('problems').replaceChildren(mark('warn'), `${list.length} to check`);
@@ -202,8 +220,7 @@ export async function startShell(app) {
     if (!list.length) $('problem-list').hidden = true;
     $('problem-list').replaceChildren(el('ul', {}, list.map((p) => el('li', {}, el('button', { type: 'button', class: p.error ? 'error' : null, onclick: () => {
       $('problem-list').hidden = true;
-      p.cable || p.pick ? engine.change({ op: 'select', ...(p.pick || { kind: 'cable', id: p.cable }) }) : app.tbhShowProblem(p.kind, p.id);
-      show();
+      goTo(p);
     } }, p.text)))));
   }
   const [undo, redo] = ['undo', 'redo'].map((op) => el('button.quiet', { type: 'button', 'aria-label': op === 'undo' ? 'Undo' : 'Redo', onclick: () => engine.change({ op }) }, mark(op)));
@@ -262,7 +279,7 @@ export async function startShell(app) {
     $('project-name').textContent = name || 'Untitled harness';
     $('project-state').textContent = window.tbhUnsaved ? 'Unsaved changes' : '';
     $('tabs').replaceChildren(...now.tabs.map((title, i) => {
-      const b = make('button', i === bom ? 'Parts' : title);
+      const b = make('button', i === bom ? 'Build' : title);
       if (i === bom ? partsOpen : !partsOpen && i === now.tab) b.setAttribute('aria-current', 'page');
       b.onclick = () => {
         partsOpen = i === bom;
@@ -331,4 +348,4 @@ export async function startShell(app) {
   setInterval(show, 400);
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["shell.js"] = "539a8ba";
+;if (globalThis.pageFiles) pageFiles.seen["shell.js"] = "0dc49ba";

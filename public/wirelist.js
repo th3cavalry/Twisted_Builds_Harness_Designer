@@ -106,7 +106,8 @@ export class Harness {
   wire(endA, endB, { name = '', color, gauge, lengthMm }) {
     this.wires.push({
       id: `w${this.wires.length}`, name, endA, endB, baseColor: color?.baseColor || '', stripeColor: color?.stripeColor || '',
-      gauge: gauge || { system: 'awg', value: 0 }, routeSegmentIds: [], wireTypeId: '',
+      gauge: gauge || { system: 'mm2', value: 0 }, // the app shows this as Not known
+      routeSegmentIds: [], wireTypeId: '',
       ...(lengthMm && { lengthOverrideMm: lengthMm }),
     });
   }
@@ -119,7 +120,7 @@ export class Harness {
     if (this.connectors.length > MAX_CONNECTORS) warnings.push(`${this.connectors.length} connectors is more than can be added at once (${MAX_CONNECTORS}).`);
     if (this.wires.length > MAX_WIRES) warnings.push(`${this.wires.length} wires is more than can be added at once (${MAX_WIRES}).`);
     const noSize = this.wires.filter((w) => !w.gauge.value).length;
-    if (noSize) warnings.push(`${noSize} wire${noSize === 1 ? ' has' : 's have'} no clear size and will show as 0 AWG until you set it.`);
+    if (noSize) warnings.push(`${noSize} wire${noSize === 1 ? ' has' : 's have'} no clear size. ${noSize === 1 ? 'Its' : 'Their'} size will say Not known until you set it.`);
     const { connectors, wires, splices, freeEnds } = this;
     const tooBig = connectors.length > MAX_CONNECTORS || wires.length > MAX_WIRES || connectors.some((c) => c.pins.length > 999);
     return { connectors, wires, splices, freeEnds, warnings, tooBig };
@@ -132,8 +133,10 @@ export const isWholeHarness = (columns) => columns.includes('connector');
 export function toHarness(rows, header, columns) {
   const harness = new Harness();
   const warnings = [];
-  const body = rows.slice(header + 1).filter((row) => header < 0 || row.join('\t') !== rows[header].join('\t'));
-  const column = (field) => body.map((row) => row[columns.indexOf(field)] || '');
+  const body = rows.map((row, at) => ({ row, at })).slice(header + 1).filter(({ row }) => header < 0 || row.join('\t') !== rows[header].join('\t'));
+  const column = (field) => body.map(({ row }) => row[columns.indexOf(field)] || '');
+  const odd = []; // [{ at: index in rows, why }], for the person to look at
+  const pinWires = new Map();
   const title = (field) => (header >= 0 && columns.includes(field) ? rows[header][columns.indexOf(field)] : '');
   const readColor = colorReader(column('color'));
   const readSize = sizeReader(column('size'), title('size'));
@@ -142,7 +145,7 @@ export function toHarness(rows, header, columns) {
   let above = '';
   let skipped = 0;
   let noUnit = 0;
-  for (const row of body) {
+  for (const { row, at } of body) {
     const get = (field) => row.filter((cell, i) => columns[i] === field && cell).join(', ');
     let [from, pin] = splitPlace(get('connector'), get('pin'));
     const [to, toPin] = splitPlace(get('toConnector'), get('toPin'));
@@ -151,10 +154,14 @@ export function toHarness(rows, header, columns) {
     const about = { circuit: get('circuit'), notes: get('notes') };
     if (!from || (!pin && !to)) {
       skipped++;
+      odd.push({ at, why: from ? 'Left out: no pin' : 'Left out: no connector' });
       continue;
     }
     const color = readColor(get('color'));
-    if (!color.known) unknown.add(get('color'));
+    if (!color.known) {
+      unknown.add(get('color'));
+      odd.push({ at, why: `Color not known: ${get('color')}` });
+    }
     const start = pin ? harness.pin(from, pin, about) : harness.loose(from);
     if (!to) {
       // Only a pin: what is known about its wire goes in the notes.
@@ -164,13 +171,20 @@ export function toHarness(rows, header, columns) {
     }
     const lengthMm = readLength(get('length'));
     if (get('length') && !lengthMm) noUnit++;
+    for (const place of [pin && `${from} pin ${pin}`, toPin && `${to} pin ${toPin}`].filter(Boolean)) {
+      const key = place.toLowerCase();
+      pinWires.set(key, [...(pinWires.get(key) || []), { at, place }]);
+    }
     const end = toPin ? harness.pin(to, toPin, { circuit: about.circuit }) : harness.loose(to);
     harness.wire(start, end, { name: about.circuit, color, gauge: readSize(get('size')), lengthMm });
   }
+  const shared = [...pinWires.values()].filter((list) => list.length > 1);
+  for (const list of shared) for (const { at, place } of list) odd.push({ at, why: `${place} has ${list.length} wires` });
+  if (shared.length) warnings.push(`More than one wire in: ${shared.slice(0, 6).map(([first]) => first.place).join(', ')}${shared.length > 6 ? ` and ${shared.length - 6} more` : ''}. Right for a double crimp; otherwise a typing slip.`);
   if (skipped) warnings.push(`${skipped} row${skipped === 1 ? '' : 's'} without a connector and pin left out.`);
   if (unknown.size) warnings.push(`Colors kept as written: ${[...unknown].slice(0, 8).join(', ')}.`);
   if (noUnit) warnings.push(`${noUnit} length${noUnit === 1 ? '' : 's'} left out: the unit is not given. Put it in the column's title, such as Length (mm).`);
-  return harness.finish(warnings);
+  return { ...harness.finish(warnings), odd };
 }
 
 // WireViz (.yml): connectors, cables and connections. `data` is the parsed YAML.
@@ -244,4 +258,4 @@ export function fromWireViz(data) {
   return harness.finish(warnings);
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["wirelist.js"] = "539a8ba";
+;if (globalThis.pageFiles) pageFiles.seen["wirelist.js"] = "0dc49ba";

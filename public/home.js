@@ -77,7 +77,7 @@ function blockCard(b) {
   const draw = (data) => {
     for (const c of data.connectors) {
       const table = make('table');
-      table.append(make('caption', [c.label, c.partNumber, c.description].filter(Boolean).join(', ')));
+      table.append(make('caption', [c.label, c.factoryCode, c.partNumber, c.description].filter(Boolean).join(', ')));
       for (const p of c.pins) {
         const row = make('tr');
         row.append(make('th', p.label), make('td', [p.circuitText, p.notes].filter(Boolean).join('. ')));
@@ -146,4 +146,4 @@ if (user) {
 }
 for (const list of ['factory', 'shared']) browse(list).catch(() => fill(list, [], 'The library could not be loaded. Reload the page to try again.'));
 
-;if (globalThis.pageFiles) pageFiles.seen["home.js"] = "539a8ba";
+;if (globalThis.pageFiles) pageFiles.seen["home.js"] = "0dc49ba";

@@ -31,6 +31,36 @@ export function labelsOf(connectors, { only = '', skip = () => false } = {}) {
   return labels;
 }
 
+// What to probe with a meter: for each set of ends that are joined, one probe stays on the first and the other goes to
+// each of the rest. Wires join at splices and where they share a pin or a stud.
+export function testsOf({ wires, places }) {
+  const parent = new Map();
+  const root = (key) => {
+    while (parent.get(key) !== key) key = parent.get(key);
+    return key;
+  };
+  for (const w of wires) {
+    for (const key of w.ends) if (!parent.has(key)) parent.set(key, key);
+    parent.set(root(w.ends[1]), root(w.ends[0]));
+  }
+  const nets = new Map();
+  for (const w of wires) {
+    const id = root(w.ends[0]);
+    if (!nets.has(id)) nets.set(id, { names: new Set(), ends: new Set(), colors: new Set() });
+    const net = nets.get(id);
+    if (w.name) net.names.add(w.name);
+    if (w.color) net.colors.add(w.color);
+    // Nobody can reach a splice under its heat shrink.
+    for (const key of w.ends) if (!key.startsWith('splice ')) net.ends.add(key);
+  }
+  const text = (key) => places.get(key) || '?';
+  return [...nets.values()].filter((n) => n.ends.size > 1).map((n) => {
+    // Pins first: a flying lead or stud is the easier one to move to.
+    const [first, ...rest] = [...n.ends].sort((a, b) => b.startsWith('pin ') - a.startsWith('pin ') || text(a).localeCompare(text(b), 'en', { numeric: true }));
+    return { name: [...n.names].slice(0, 3).join(', '), color: [...n.colors].join(', '), from: { key: first, text: text(first) }, to: rest.map((key) => ({ key, text: text(key) })) };
+  }).sort((a, b) => a.from.text.localeCompare(b.from.text, 'en', { numeric: true }));
+}
+
 export const labelLines = (label) => [
   [label.circuitId, label.circuit].filter(Boolean).join(' '),
   `${label.here} \u2192 ${label.there}`,
@@ -53,4 +83,4 @@ export const pinRows = (connectors, marks) => [
   ),
 ];
 
-;if (globalThis.pageFiles) pageFiles.seen["benchlist.js"] = "539a8ba";
+;if (globalThis.pageFiles) pageFiles.seen["benchlist.js"] = "0dc49ba";

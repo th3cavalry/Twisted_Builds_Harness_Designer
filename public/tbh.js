@@ -78,8 +78,9 @@ export async function readDesign(bytes) {
     }
   }
   const benchConnectors = connectors.map((c) => ({
-    id: c.id, label: c.label || '', partNumber: c.partNumber || '', manufacturer: c.manufacturer || '',
+    id: c.id, label: c.label || '', factoryCode: c.factoryCode || '', partNumber: c.partNumber || '', manufacturer: c.manufacturer || '',
     description: c.description || '', gender: c.gender || 'none',
+    face: c.face || null, sameFace: (c.partNumber && connectors.find((x) => x.partNumber === c.partNumber && x.face)?.face) || null,
     pins: c.pins.map((p) => ({
       id: p.id, label: p.label || '', circuit: p.circuitText || '', notes: p.notes || '',
       wires: onPin.get(`pin ${c.id} ${p.id}`) || [],
@@ -93,6 +94,7 @@ export async function readDesign(bytes) {
   return {
     connectors: benchConnectors,
     wires: allWires,
+    places,
     layout: {
       units,
       nodes: (layout.nodes || []).map((node) => {
@@ -114,4 +116,4 @@ export async function readDesign(bytes) {
   };
 }
 
-;if (globalThis.pageFiles) pageFiles.seen["tbh.js"] = "539a8ba";
+;if (globalThis.pageFiles) pageFiles.seen["tbh.js"] = "0dc49ba";

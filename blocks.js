@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Blocks: reusable parts of harnesses. Private until the moderator approves them for everyone.
 
-import { fail, isAdmin, json, now, readLimited, text } from './util.js';
+import { barred, longTexts, noteTakedown, refuseTexts } from './notices.js';
+import { bodyOf, fail, isAdmin, json, now, readLimited, text } from './util.js';
 
-const KINDS = ['engine', 'trans', 'ecu', 'tcu', 'power', 'can', 'body', 'other']; // web/blocks.js has their names
+const KINDS = ['engine', 'trans', 'ecu', 'tcu', 'power', 'can', 'dash', 'body', 'other']; // web/blocks.js has their names
 const STATUSES = ['verified', 'measured', 'untested'];
 const MAX_BLOCK = 1_000_000; // characters, under D1's row limit
 const MAX_BLOCKS = 100; // per person
@@ -126,19 +127,25 @@ export async function blocks(request, env, user, url, id, action) {
   if (!action && method === 'DELETE') {
     if (!mine && !admin) return fail(403, 'Only the author or the moderator can do that.');
     // The moderator takes it out of the list; it stays the author's.
+    const { copyright } = mine ? {} : await bodyOf(request);
+    if (copyright) await noteTakedown(env, block.user_id, id, block.name, copyright).run();
     await env.DB.batch(mine
       ? [env.DB.prepare('DELETE FROM blocks WHERE id = ?').bind(id), env.DB.prepare('DELETE FROM block_versions WHERE block_id = ?').bind(id)]
-      : [env.DB.prepare("UPDATE blocks SET state = 'private' WHERE id = ?").bind(id)]);
+      : [env.DB.prepare("UPDATE blocks SET state = 'private', next = NULL, reply = ? WHERE id = ?").bind(copyright ? `Taken down after a copyright notice: ${text(copyright, 500)}` : '', id)]);
     return json({});
   }
   // A newer version from its author. Of an approved block it waits for the moderator, and people go on getting the old one.
   if (!action && method === 'PUT') {
     if (!mine) return fail(403, 'Only the author can do that.');
-    const { body, packed, error } = await sent(request);
+    const { body, data, packed, error } = await sent(request);
     if (error) return error;
     const change = text(body.change, 500);
     if (!change) return fail(400, 'Say what changed, so people know whether it matters to them.');
     if (packed === block.data) return fail(400, 'Nothing is different from the version you have.');
+    if (block.state === 'approved') {
+      const refusal = (await barred(env, user, id)) || refuseTexts(body, longTexts(data));
+      if (refusal) return refusal;
+    }
     if (block.state === 'approved')
       await env.DB.prepare("UPDATE blocks SET next = ?, next_change = ?, reply = '' WHERE id = ?").bind(packed, change, id).run();
     else await renew(env, block, packed, change);
@@ -151,6 +158,8 @@ export async function blocks(request, env, user, url, id, action) {
     if (!['private', 'declined'].includes(block.state)) return fail(409, 'It has been sent already.');
     const { waiting } = await env.DB.prepare("SELECT COUNT(*) AS waiting FROM blocks WHERE user_id = ? AND state = 'pending'").bind(me).first();
     if (waiting >= MAX_WAITING) return fail(409, `You can have ${MAX_WAITING} blocks waiting for approval.`);
+    const refusal = (await barred(env, user, id)) || refuseTexts(await bodyOf(request), longTexts([block.note, JSON.parse(block.data)]));
+    if (refusal) return refusal;
     await move('pending');
     return json({});
   }
