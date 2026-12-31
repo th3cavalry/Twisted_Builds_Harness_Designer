@@ -1,5 +1,8 @@
 ## 2026-12-30
 
+- **Plug pictures on paper:** the pinout sheets of the PDF show each plug as it looks from the wire side, with every cavity
+  in its wire's color, above its pin table. It works for the plugs we have drawings of and for those you typed in yourself.
+- **Fixed:** a wire without a size printed as 0 mm2. It now says Not known.
 - **Agree to the Terms:** when you sign in, you are asked once to agree to them before you save or share. You are asked
   again only if they change in a way that matters. Without an account nothing changes.
 - **Terms, copyright and privacy:** one page in plain words, linked at the bottom of every page. It says what you can share,

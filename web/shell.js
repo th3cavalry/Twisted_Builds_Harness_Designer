@@ -8,6 +8,7 @@ import { startPins } from './pins.js';
 import { startSchematic, TOOLS as SCHEMATIC_TOOLS } from './schematic.js';
 import { icon as mark, say, el } from './kit.js';
 import { simple } from './start.js';
+import { facesToPrint } from './faces.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, text = '') => {
@@ -40,6 +41,7 @@ function icon(text) {
 }
 
 export async function startShell(app) {
+  window.tbhFaces = (connectors) => JSON.stringify(facesToPrint(JSON.parse(connectors))); // asked for when a PDF is made
   const font = await fetch('fonts/barlow-400.ttf').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
   app.tbhShell(new Uint8Array(font || 0), theme.isDark());
   addEventListener('themechange', () => app.tbhDark(theme.isDark()));

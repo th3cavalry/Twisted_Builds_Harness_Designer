@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <optional>
 
 namespace tbh::app {
 
@@ -112,6 +113,12 @@ Cell checkboxCell()
     return cell;
 }
 
+// A size of 0 mm2 stands for one nobody has chosen yet (a harness made from a pin list).
+QString sizeText(const Gauge &gauge)
+{
+    return gauge.system == GaugeSystem::Mm2 && gauge.value <= 0 ? Tr::tr("Not known") : gaugeText(gauge);
+}
+
 QString colorText(const QString &base, const QString &stripe)
 {
     return stripe.isEmpty() ? base : QStringLiteral("%1/%2").arg(base, stripe);
@@ -139,6 +146,10 @@ struct TableBlock
     QStringList footer;
     // Lines of text in each row (fitNotes(): wrapped cells); empty = one line each.
     std::vector<int> rowLines;
+    // The plug as it looks, between the heading and the table (only where the table starts).
+    std::optional<PlugFace> face;
+    QSizeF faceSize;
+    QHash<QString, std::pair<QString, QString>> faceWires; // pin label -> {base, stripe}
 };
 
 // Part of a block on one sheet.
@@ -199,10 +210,14 @@ constexpr qreal kRowHeight = pt(14);
 constexpr qreal kLineStep = pt(10); // each further line of a wrapped row (8 pt text)
 constexpr qreal kHeadingHeight = pt(20);
 constexpr qreal kBlockGap = pt(12);
+constexpr qreal kFaceCell = pt(17);     // from one cavity to the next, where there is room
+constexpr qreal kFaceMaxHeight = pt(190);
+constexpr qreal kFaceGap = pt(6);
 
-qreal fixedHeight(const TableBlock &block)
+qreal fixedHeight(const TableBlock &block, bool continued)
 {
-    return (block.heading.isEmpty() ? 0 : kHeadingHeight) + kRowHeight;
+    const qreal face = block.face && !continued ? block.faceSize.height() + kFaceGap : 0;
+    return (block.heading.isEmpty() ? 0 : kHeadingHeight) + face + kRowHeight;
 }
 
 // Height of row `index` of `block` (rows, then footer lines, each one line).
@@ -224,12 +239,12 @@ std::vector<std::vector<BlockSlice>> paginate(const std::vector<TableBlock> &blo
         y = 0;
     };
     for (const TableBlock &block : blocks) {
-        const qreal fixed = fixedHeight(block);
         size_t row = 0;
         bool continued = false;
         const size_t lines = block.rows.size() + size_t(block.footer.size()); // the footer flows like rows
         while (true) {
             const size_t left = lines - row;
+            const qreal fixed = fixedHeight(block, continued);
             const qreal gap = sheets.back().empty() ? 0 : kBlockGap;
             const qreal room = height - y - gap - fixed;
             // Rows from `row` that fit in `room` (they may be taller than one line).
@@ -277,6 +292,20 @@ qreal drawSlice(QPainter &p, const BlockSlice &slice, const QRectF &area)
         const QString heading = slice.continued ? Tr::tr("%1 (continued)").arg(block.heading) : block.heading;
         p.drawText(QRectF(area.left(), y, area.width(), kHeadingHeight), Qt::AlignLeft | Qt::AlignVCenter, heading);
         y += kHeadingHeight;
+    }
+    if (block.face && !slice.continued) {
+        paintPlugFace(p, *block.face, QPointF(area.left(), y), block.faceSize, block.faceWires, pt(0.5));
+        p.setFont(font(8));
+        p.setPen(kInk);
+        const qreal left = area.left() + block.faceSize.width() + pt(10);
+        const QStringList lines{Tr::tr("Seen from the wire side, where the wires go in."),
+                                Tr::tr("Check the numbers molded into your plug.")};
+        qreal top = y + block.faceSize.height() / 2 - kRowHeight;
+        for (const QString &line : lines) {
+            p.drawText(QRectF(left, top, area.right() - left, kRowHeight), int(Qt::AlignLeft | Qt::AlignVCenter), line);
+            top += kRowHeight;
+        }
+        y += block.faceSize.height() + kFaceGap;
     }
 
     qreal totalWeight = 0;
@@ -494,7 +523,7 @@ TableBlock cutListBlock(const Harness &harness, const Library &library, const QS
                                          textCell(c.endA),
                                          textCell(c.endB),
                                          colorCell(c.baseColor, c.stripeColor),
-                                         textCell(gaugeText(c.gauge)),
+                                         textCell(sizeText(c.gauge)),
                                          textCell(c.wireTypeName),
                                          textCell(bom::cutLineCableText(c)),
                                          textCell(c.cutMm ? formatLength(*c.cutMm, units) : QStringLiteral("—")),
@@ -528,7 +557,7 @@ std::vector<TableBlock> suppliedBlocks(const Harness &harness, const Library &li
                      {Tr::tr("Trim to"), 1.1, Qt::AlignRight}};
     for (const bom::SuppliedLine &s : bom.supplied)
         block.rows.push_back({textCell(s.circuitId), textCell(s.name), textCell(s.endA), textCell(s.endB),
-                              colorCell(s.baseColor, s.stripeColor), textCell(gaugeText(s.gauge)), textCell(s.partNumber),
+                              colorCell(s.baseColor, s.stripeColor), textCell(sizeText(s.gauge)), textCell(s.partNumber),
                               textCell(s.suppliedMm ? formatLength(*s.suppliedMm, units) : QStringLiteral("—")),
                               textCell(s.trimToMm ? formatLength(*s.trimToMm, units) : QStringLiteral("—"))});
     return {block};
@@ -592,7 +621,8 @@ std::vector<TableBlock> cableBlocks(const Harness &harness)
     return {block};
 }
 
-std::vector<TableBlock> pinoutBlocks(const Harness &harness)
+// `width`: the sheet's, for the plugs' faces.
+std::vector<TableBlock> pinoutBlocks(const Harness &harness, const QHash<QString, PlugFace> &faces, qreal width)
 {
     // Long circuit text, wire names and far ends wrap (item 5b).
     const std::vector<Column> columns = {{Tr::tr("Pin"), 0.7},
@@ -622,6 +652,14 @@ std::vector<TableBlock> pinoutBlocks(const Harness &harness)
                                                           : Tr::tr("Pre-made: %1").arg(table.premadePartNumber));
         block.heading = heading.join(QStringLiteral(" — "));
         block.columns = columns;
+        if (const auto face = faces.constFind(table.connectorId); !table.connectorId.isEmpty() && face != faces.constEnd()) {
+            block.face = *face;
+            block.faceSize = plugFaceSize(*face, QSizeF(width * 0.7, kFaceMaxHeight), kFaceCell);
+            for (const bom::PinoutRow &r : table.rows) {
+                if (!r.wireId.isEmpty() && !block.faceWires.contains(r.pin)) // its first wire
+                    block.faceWires.insert(r.pin, {r.baseColor, r.stripeColor});
+            }
+        }
         // Phase 11 (#12): pin notes in a Notes column, in the tables that have any; the
         // connector's notes under its table.
         const bool pinNotes = std::any_of(table.rows.begin(), table.rows.end(),
@@ -641,7 +679,7 @@ std::vector<TableBlock> pinoutBlocks(const Harness &harness)
             } else {
                 row = {textCell(r.pin), textCell(r.circuit), textCell(r.circuitId), textCell(r.wireName),
                        colorCell(r.baseColor, r.stripeColor),
-                       textCell(gaugeText(r.gauge)),
+                       textCell(sizeText(r.gauge)),
                        textCell(r.shield && !r.cables.isEmpty() ? Tr::tr("%1 shield").arg(r.cables.front())
                                                                 : r.cables.join(QStringLiteral(", "))),
                        textCell(r.otherEnd)};
@@ -1312,7 +1350,7 @@ int paintSheets(const HarnessModel &source, QPagedPaintDevice &device, PrintCont
     for (TableBlock &block : cableBlocks(harness))
         cutList.push_back(std::move(block));
     dropColumns(cutList, options);
-    std::vector<TableBlock> pinouts = pinoutBlocks(harness);
+    std::vector<TableBlock> pinouts = pinoutBlocks(harness, options.plugFaces, content.width());
     fitNotes(cutList, painter, content.width());
     fitNotes(pinouts, painter, content.width());
     auto addTableSheets = [&](const QString &title, const QString &subtitle, const std::vector<TableBlock> &blocks) {

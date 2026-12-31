@@ -6,6 +6,7 @@
 // whatever the app theme.
 
 #include "model/HarnessModel.h"
+#include "print/PlugFace.h"
 
 #include <QImage>
 #include <QPageSize>
@@ -76,6 +77,9 @@ struct PdfExportOptions
     bool singleLineWires = false;
     // Circuits listed under splices and eyelets on the schematic (View > Show Splice Circuits).
     bool connectionLists = false;
+    // Where the cavities sit in each connector's face, by connector id: drawn above its pinout
+    // table, seen from the wire side. Connectors not in here print their table alone.
+    QHash<QString, PlugFace> plugFaces;
     // At least one sheet chosen for the build package.
     bool anySheet() const { return layout || schematic || cutList || pinouts || bom; }
 };

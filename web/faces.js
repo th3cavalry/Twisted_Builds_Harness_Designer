@@ -113,6 +113,23 @@ export function faceOf(c) {
   return ours && { ...ours, from: 'ours' };
 }
 
+// For the printed pinout sheets (print/PlugFace.h): each connector's cavities from the wire side. A pin that the face
+// leaves out would go unnoticed on paper, so only faces with a place for every pin are printed.
+export function facesToPrint(connectors) {
+  const faces = {};
+  for (const c of connectors) {
+    const sameFace = c.partNumber && connectors.find((x) => x.partNumber.trim() === c.partNumber.trim() && x.face?.rows)?.face;
+    const face = faceOf({ ...c, sameFace });
+    const labels = c.pins.map((p) => p.label);
+    if (!face) continue;
+    const { missing, unknown, twice } = faceTrouble(face.rows, labels);
+    if (missing.length || unknown.length || twice.length) continue;
+    const f = seenFrom(face, 'wire');
+    faces[c.id] = { cells: f.cells.map((x) => [x.label, x.x, x.y, x.size]), w: f.w, h: f.h, round: f.round, latch: f.latch };
+  }
+  return faces;
+}
+
 const NS = 'http://www.w3.org/2000/svg';
 const shape = (tag, attributes, ...children) => {
   const node = document.createElementNS(NS, tag);

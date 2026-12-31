@@ -20,6 +20,8 @@
 #include <QDate>
 #include <QFile>
 #include <QFontMetricsF>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QPrinter>
 #include <QRegularExpression>
 #include <QTemporaryDir>
@@ -119,6 +121,66 @@ private slots:
             QFile::remove(out + u"/cables.pdf"_s);
             QFile::copy(path, out + u"/cables.pdf"_s);
         }
+    }
+
+    // A wire without a size prints as that, not as a real size of zero.
+    void unknownSizeIsNotZero()
+    {
+        Harness h = bomSample();
+        for (Wire &w : h.wires)
+            w.gauge = Gauge{0, GaugeSystem::Mm2};
+        HarnessModel model;
+        model.reset(h);
+        RecordingPrinter printer;
+        const int count = paintSheets(model, printer, PrintContent::BuildPackage, PdfExportOptions{}, nullptr);
+        QString all;
+        for (int i = 0; i < count; ++i)
+            all += printer.pageText(size_t(i)) + u'\n';
+        QVERIFY(all.contains(u"Not known"_s));
+        QVERIFY(!all.split(u'\n').contains(u"0 mm\u00b2"_s));
+    }
+
+    // The plug's face above its pinout table: every cavity where it sits, and what side it is.
+    void plugFacePrintsAboveItsTable()
+    {
+        Harness h = bomSample();
+        const Connector &c = h.connectors.front();
+        const QString first = c.pins[0].label;
+        const QString second = c.pins[1].label;
+        // Two cavities, the second pin at the left as on a plug numbered from the right.
+        const QJsonArray cells{QJsonArray{second, 0.5, 0.5, 1}, QJsonArray{first, 1.5, 0.5, 1}};
+        const QJsonObject json{{c.id, QJsonObject{{u"cells"_s, cells}, {u"w"_s, 2}, {u"h"_s, 1}, {u"latch"_s, u"top"_s}}},
+                               {u"broken"_s, QJsonObject{{u"cells"_s, QJsonArray()}, {u"w"_s, 2}, {u"h"_s, 1}}}};
+        PdfExportOptions options;
+        options.plugFaces = plugFacesFrom(json);
+        QCOMPARE(options.plugFaces.size(), 1); // the one without cavities is left out
+        // 2 cavities and 2 x 1.0 around them are 4 wide, 1 + 2 = 3 high; 17 apart where it fits.
+        const PlugFace &face = options.plugFaces[c.id];
+        QCOMPARE(plugFaceSize(face, {1000, 1000}, 17), QSizeF(68, 51));
+        QCOMPARE(plugFaceSize(face, {40, 1000}, 17), QSizeF(40, 30)); // 10 apart: 40 / 4
+
+        HarnessModel model;
+        model.reset(h);
+        auto pinouts = [&](const PdfExportOptions &with) {
+            RecordingPrinter printer;
+            const int count = paintSheets(model, printer, PrintContent::BuildPackage, with, nullptr);
+            for (int i = 0; i < count; ++i) {
+                if (printer.pageText(size_t(i)).split(u'\n').contains(u"Connector Pinouts"_s))
+                    return printer.pages().at(size_t(i));
+            }
+            return std::vector<PrintedText>{};
+        };
+        auto where = [](const std::vector<PrintedText> &page, const QString &text) { // its first place on the sheet
+            const auto it = std::ranges::find(page, text, &PrintedText::text);
+            return it == page.end() ? QPointF(-1, -1) : it->position;
+        };
+        const QString caption = u"Seen from the wire side, where the wires go in."_s;
+        const auto page = pinouts(options);
+        QCOMPARE(std::ranges::count(page, caption, &PrintedText::text), 1);
+        QVERIFY(where(page, second).x() < where(page, first).x());
+        QCOMPARE(where(page, second).y(), where(page, first).y());
+        QVERIFY(where(page, first).y() < where(page, u"Circuit"_s).y()); // above the table
+        QCOMPARE(std::ranges::count(pinouts(PdfExportOptions{}), caption, &PrintedText::text), 0);
     }
 
     void factoryHarnessPrintsLayoutTwice()

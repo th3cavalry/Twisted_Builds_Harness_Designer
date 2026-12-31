@@ -49,6 +49,7 @@ struct PinoutTable
     // with part numbers hidden; then premade is still true).
     bool premade = false;
     QString premadePartNumber;
+    QString connectorId; // empty for splices
 };
 
 // Connectors (every pin, in pin order; each pin's wires in model order), then splices that

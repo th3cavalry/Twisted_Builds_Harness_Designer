@@ -62,6 +62,8 @@ QString length(double mm, Units units)
 
 QString gauge(const Gauge &g)
 {
+    if (g.system == GaugeSystem::Mm2 && g.value <= 0)
+        return Tr::tr("Not known"); // no size chosen yet
     return number(g.value, 3) + (g.system == GaugeSystem::Awg ? QStringLiteral(" AWG") : QStringLiteral(" mm2"));
 }
 
