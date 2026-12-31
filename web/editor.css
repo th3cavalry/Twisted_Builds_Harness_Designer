@@ -45,6 +45,7 @@ button:disabled { opacity: .4; cursor: default; }
 /* Kept to itself: the app stacks its own windows with high z-indexes. */
 #screen { position: absolute; inset: 0; z-index: 0; isolation: isolate; }
 #stage > :not(#screen) { z-index: 2; } #screen.over { z-index: 8; background: #0004; }
+#screen.starting { visibility: hidden; } /* the app's own window, until ours is drawn over it (shell.js) */
 #stage #status { position: absolute; inset: 40% 0 auto; text-align: center; color: var(--quiet); }
 #tools { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); max-width: calc(100% - 24px); display: flex; align-items: stretch; gap: 2px; padding: 5px; background: var(--sheet); border: 1px solid var(--edge); border-radius: 14px; box-shadow: var(--lift); overflow-x: auto; scrollbar-width: none; }
 #tools button { flex: none; flex-direction: column; gap: 4px; min-width: 62px; min-height: 52px; padding: 5px 8px; border-radius: 10px; background: none; color: var(--quiet); font: 500 12px/1 Barlow; white-space: nowrap; }
