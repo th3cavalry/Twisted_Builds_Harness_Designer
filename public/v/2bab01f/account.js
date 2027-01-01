@@ -457,12 +457,15 @@ async function startAccount(app) {
     if (!user) {
       const links = providers.map((p) => {
         const link = document.createElement('a');
-        link.className = toFile ? 'button' : 'button main';
+        if (providers.length < 2) link.className = toFile ? 'button' : 'button main';
         link.href = `/auth/${p}`;
         link.textContent = `Sign in with ${names[p]}`;
         return link;
       });
-      bar.replaceChildren(add, menu('Library', browse), ...links, ...(toFile ? [saveButton] : []));
+      // Two ways in share one button, so the menus keep their room.
+      const way = links.length > 1 ? [menu('Sign in', links)] : links;
+      if (links.length > 1) way[0].classList.add('way-in');
+      bar.replaceChildren(add, menu('Library', browse), ...way, ...(toFile ? [saveButton] : []));
       return;
     }
     bar.replaceChildren(

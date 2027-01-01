@@ -16,13 +16,13 @@ const EMPTY = { wires: [], nodes: [], segments: [], accessories: [], notes: [], 
 const KINDS = ['nodes', 'segments', 'accessories', 'notes'];
 
 export const TOOLS = [
-  { id: 'select', text: 'Select', keys: 'V' }, { id: 'branch', text: 'Branch', keys: 'B', title: 'Draw a branch: drag from one end to the other' }, { line: true },
-  { id: 'point', text: 'Point', keys: 'P', title: 'Add a point where branches meet' }, { id: 'label', text: 'Label', keys: 'L', title: 'Put a label on a branch' },
+  { id: 'select', text: 'Select', keys: 'V' }, { id: 'branch', text: 'Branch', keys: 'B', title: 'Draw a branch: drag from one end to the other. It can start anywhere' }, { line: true },
+  { id: 'point', text: 'Branch point', keys: 'P', title: 'Put a branch point anywhere, and join it up later' }, { id: 'label', text: 'Label', keys: 'L', title: 'Put a label on a branch' },
   { id: 'tie', text: 'Zip tie', keys: 'T', title: 'Put a zip tie on a branch' }, { id: 'note', text: 'Note', keys: 'N', title: 'Write a note on the drawing' }, { line: true },
   { id: 'fit', text: 'Zoom to fit', keys: 'F' },
 ];
 const HINTS = {
-  branch: 'Drag from a connector or point to where the branch ends', point: 'Tap where branches will meet', label: 'Tap a branch where the label goes',
+  branch: 'Drag from where the branch starts to where it ends', point: 'Tap anywhere to put a branch point there', label: 'Tap a branch where the label goes',
   tie: 'Tap a branch where the tie goes', note: 'Tap where the note goes',
 };
 
@@ -48,6 +48,7 @@ export function startLayout(box, engine, { changed }) {
   let act = null; // what the pointer is doing
   let hover = null;
   let drawFrom = null; // the branch tool's first end
+  let turned = new Set(); // branches whose wires are drawn in reverse order
   let pointer = null; // drawing position of the pointer
   let asked = 0;
   let c = art.palette(theme.isDark());
@@ -81,7 +82,7 @@ export function startLayout(box, engine, { changed }) {
       legs.get(g.a).push({ d: art.directionAt(a, mid, b, 0), width });
       legs.get(g.b).push({ d: art.directionAt(a, mid, b, 1).map((v) => -v), width });
       const end = (id) => (nodes.get(id).type === 'connector' ? 13 : nodes.get(id).type === 'branch' ? 0 : 9);
-      return { ...g, from: a, to: b, mid, list, width, wires: g.wires.map((i) => data.wires[i]), covers: data.cables, bareA: end(g.a), bareB: end(g.b), chosen: picked('segments', g.id), hover: hover?.id === g.id };
+      return { ...g, from: a, to: b, mid, list, width, wires: (turned.has(g.id) ? [...g.wires].reverse() : g.wires).map((i) => data.wires[i]), covers: data.cables, bareA: end(g.a), bareB: end(g.b), chosen: picked('segments', g.id), hover: hover?.id === g.id };
     });
     const list = data.nodes.filter((n) => !hidden(n)).map((n) => {
       const mine = legs.get(n.id);
@@ -628,13 +629,19 @@ export function startLayout(box, engine, { changed }) {
     const n = nodeUnder(p, true, [from]);
     if (n) return { end: n.at, target: { node: n.id } };
     const g = segmentUnder(p, touch);
-    if (g && g.g.a !== from && g.g.b !== from) {
+    if (g && g.g.a !== from && g.g.b !== from && g.g.id !== from?.segment) {
       const at = art.pointAt(g.g.from, g.g.mid, g.g.to, g.t);
       return { end: at, target: { segment: g.g.id, at } };
     }
     return { end: snap(toDrawing(p)), target: null };
   }
-  const finishBranch = (from, { end, target }) => send({ op: 'branch', from, to: target?.node, segment: target?.segment, at: end });
+  // `from`: the id of a node, or { at, segment } for a place where there is none yet.
+  const finishBranch = (from, { end, target }) => send({ op: 'branch', ...(typeof from === 'object' ? { start: from.at, startSegment: from.segment } : { from }), to: target?.node, segment: target?.segment, at: end });
+  // The place at p for a branch to start from where there is no node: on a branch, or anywhere.
+  function freshAt(p, touch) {
+    const g = segmentUnder(p, touch);
+    return g ? { at: art.pointAt(g.g.from, g.g.mid, g.g.to, g.t), segment: g.g.id } : { at: snap(toDrawing(p)) };
+  }
 
   canvas.onpointerdown = (event) => {
     const p = spot(event);
@@ -666,8 +673,11 @@ export function startLayout(box, engine, { changed }) {
     const start = { p, touch, hit, moved: false, shift: event.shiftKey || event.ctrlKey || event.metaKey };
     if (mode === 'branch' && !hit?.grip) {
       const n = nodeUnder(p, true);
-      if (n && !drawFrom) act = { ...start, kind: 'branch', from: n.id, start: n.at, end: n.at };
-      else act = { ...start, kind: 'tap' };
+      if (drawFrom) act = { ...start, kind: 'tap' };
+      else {
+        const from = n ? n.id : freshAt(p, touch);
+        act = { ...start, kind: 'branch', from, start: n ? n.at : from.at, end: n ? n.at : from.at };
+      }
       return;
     }
     if (mode !== 'select') {
@@ -721,7 +731,8 @@ export function startLayout(box, engine, { changed }) {
       act.moved = true;
       clearTimeout(pressTimer);
       if (act.kind === 'press') begin(act, touch);
-      if (act.kind === 'tap') act = { kind: 'pan', from: act.p, cam: { ...cam }, moved: true };
+      // A hand that shakes a little still puts a point down.
+      if (act.kind === 'tap' && mode !== 'point') act = { kind: 'pan', from: act.p, cam: { ...cam }, moved: true };
     }
     const q = toDrawing(p);
     if (act.kind === 'pan') {
@@ -812,19 +823,26 @@ export function startLayout(box, engine, { changed }) {
       return draw();
     }
     const p = spot(event);
-    if (was.kind === 'tap' && !was.moved) {
+    if (was.kind === 'tap' && (!was.moved || mode === 'point')) {
       if (mode !== 'branch') placeWith(p, was.touch);
       else if (drawFrom) {
         finishBranch(drawFrom, endOf(p, drawFrom, was.touch));
         setMode('select');
-      } else say('Start on a connector, a splice or a point.');
+      }
     } else if (was.kind === 'branch') {
       if (was.moved && gap(was.start, was.end) > 8) {
         finishBranch(was.from, was);
         setMode('select');
       } else if (mode === 'branch') {
-        drawFrom = was.from; // tap one end, then the other
-        hint.textContent = 'Now tap where it ends';
+        // Tap one end, then the other. Where there was nothing, a point shows at once.
+        const go = (id) => {
+          if (!id || mode !== 'branch') return;
+          drawFrom = id;
+          hint.textContent = 'Now tap where it ends';
+          draw();
+        };
+        if (typeof was.from === 'object') send({ op: 'point', at: was.from.at, segment: was.from.segment }).then((reply) => go(reply?.point));
+        else go(was.from);
       }
     } else if (was.kind === 'press') tapped(was, p);
     else if (was.kind === 'drag') {
@@ -887,12 +905,12 @@ export function startLayout(box, engine, { changed }) {
     if (hit && !picked(hit.kind, hit.id)) select([hit]);
     const q = snap(toDrawing(p));
     const remove = { text: chosen().length > 1 ? `Delete ${chosen().length} items` : 'Delete', bad: true, run: () => send({ op: 'delete' }) };
-    if (!hit) return menu([{ text: 'Add a note here', run: () => typeNote('', q) }, { text: 'Add a point here', run: () => send({ op: 'point', at: q }) }, data.unplaced.length ? { text: `Place all ${data.unplaced.length}`, run: placeAll } : null, '-', { text: 'Select all', run: selectAll }, { text: 'Zoom to fit', run: () => fit() }], p);
+    if (!hit) return menu([{ text: 'Add a note here', run: () => typeNote('', q) }, { text: 'Add a branch point here', run: () => send({ op: 'point', at: q }) }, data.unplaced.length ? { text: `Place all ${data.unplaced.length}`, run: placeAll } : null, '-', { text: 'Select all', run: selectAll }, { text: 'Zoom to fit', run: () => fit() }], p);
     if (hit.kind === 'segments') {
       const g = scene.segments.find((x) => x.id === hit.id);
       const t = art.nearest(g.list, toDrawing(p)).t;
       return menu([{ text: g.length ? 'Change length' : 'Set length', run: () => typeLength(g.id) }, '-', { text: 'Add a label here', run: () => addExtra(g.id, t, 'label') }, { text: 'Add a zip tie here', run: () => addExtra(g.id, t, 'tie') },
-        { text: 'Add a point here', run: () => send({ op: 'point', at: toDrawing(p), segment: g.id }) }, g.bend ? { text: 'Straighten', run: () => send({ op: 'bend', id: g.id }) } : null, '-', remove], p);
+        { text: 'Add a branch point here', run: () => send({ op: 'point', at: toDrawing(p), segment: g.id }) }, g.bend ? { text: 'Straighten', run: () => send({ op: 'bend', id: g.id }) } : null, '-', remove], p);
     }
     if (hit.kind === 'nodes') {
       const n = scene.nodes.find((x) => x.id === hit.id);
@@ -1080,6 +1098,7 @@ export function startLayout(box, engine, { changed }) {
     const first = data === EMPTY;
     const had = data.nodes.length;
     data = next;
+    turned = art.turned(data.segments);
     nodes = byId('nodes');
     segments = byId('segments');
     for (const map of [placed]) for (const id of map.keys()) if (!nodes.has(id) && !data.notes.some((n) => n.id === id)) map.delete(id);
