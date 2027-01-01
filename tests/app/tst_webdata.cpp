@@ -254,6 +254,30 @@ private slots:
         QCOMPARE(model()->harness().layoutNodes.size(), size_t(3));
     }
 
+    // Started on nothing, a branch makes its own first point: one step to undo.
+    void branchesFromAnywhere()
+    {
+        change({{u"op"_s, u"layout.move"_s}, {u"nodes"_s, QJsonObject{{u"n2"_s, QJsonArray{200, 0}}}}});
+        const size_t nodes = model()->harness().layoutNodes.size();
+        const size_t segments = model()->harness().layoutSegments.size();
+        const int before = m_document->undoStack()->count();
+        const QString added = change({{u"op"_s, u"layout.branch"_s}, {u"start"_s, QJsonArray{50, 90}}, {u"to"_s, u"n2"_s}, {u"at"_s, QJsonArray{200, 0}}})[u"length"].toString();
+        QCOMPARE(m_document->undoStack()->count(), before + 1);
+        QCOMPARE(model()->harness().layoutNodes.size(), nodes + 1);
+        const LayoutSegment *s = model()->find<LayoutSegment>(added);
+        QVERIFY(s && s->nodeB == u"n2"_s);
+        QCOMPARE(model()->find<LayoutNode>(s->nodeA)->position, QPointF(50, 90));
+        m_document->undoStack()->undo();
+        QCOMPARE(model()->harness().layoutNodes.size(), nodes);
+        // Out of the middle of a branch, to nowhere in particular.
+        change({{u"op"_s, u"layout.branch"_s}, {u"start"_s, QJsonArray{100, 3}}, {u"startSegment"_s, u"g1"_s}, {u"at"_s, QJsonArray{100, 90}}});
+        QCOMPARE(model()->harness().layoutNodes.size(), nodes + 2);
+        QCOMPARE(model()->harness().layoutSegments.size(), segments + 2);
+        // Into the branch it comes out of is no branch.
+        QVERIFY(change({{u"op"_s, u"layout.branch"_s}, {u"start"_s, QJsonArray{20, 0}}, {u"startSegment"_s, u"g1"_s}, {u"segment"_s, u"g1"_s}, {u"at"_s, QJsonArray{60, 0}}}).isEmpty());
+        QCOMPARE(model()->harness().layoutNodes.size(), nodes + 2);
+    }
+
     void labelsTiesNotesAndBends()
     {
         change({{u"op"_s, u"layout.move"_s}, {u"nodes"_s, QJsonObject{{u"n2"_s, QJsonArray{200, 0}}}}});

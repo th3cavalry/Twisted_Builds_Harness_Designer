@@ -210,34 +210,47 @@ QJsonObject move(Document *document, const QJsonObject &change)
     return {};
 }
 
-// A new branch from node "from" to node "to", into segment "segment" near "at", or to a new
-// point at "at".
+// Adds a branch point at `at`, or in the segment near it if one is given. Returns its id.
+QString addPoint(HarnessModel *model, UndoBatch &batch, const QPointF &at, const QString &segmentId)
+{
+    LayoutNode node{newId(), LayoutNodeType::Branch, {}, at, {}, {}};
+    const QString id = node.id;
+    const LayoutSegment *onto = model->find<LayoutSegment>(segmentId);
+    const SegmentSplit split = onto ? splitOf(model, *onto, at) : SegmentSplit{};
+    const QString ontoId = onto ? onto->id : QString();
+    if (onto)
+        node.position = split.point;
+    batch.push(std::make_unique<AddEntityCommand<LayoutNode>>(model, std::move(node), Placements{}, QString()));
+    if (!ontoId.isEmpty())
+        batch.push(splitSegmentAt(model, ontoId, id, split.fraction, split.bendA, split.bendB));
+    return id;
+}
+
+// A new branch from node "from", or from a new point at "start" (in segment "startSegment" if one is given), to node "to", into
+// segment "segment" near "at", or to a new point at "at".
 QJsonObject branch(Document *document, SelectionModel *selection, const QJsonObject &change)
 {
     HarnessModel *model = document->model();
-    const QString from = change[u"from"].toString();
+    QString from = change[u"from"].toString();
     QString to = change[u"to"].toString();
-    const LayoutSegment *onto = model->find<LayoutSegment>(change[u"segment"].toString());
     const QPointF at = pointOf(change[u"at"]);
-    if (!model->find<LayoutNode>(from) || from == to || (!to.isEmpty() && !model->find<LayoutNode>(to)))
+    const bool fresh = from.isEmpty() && change[u"start"].isArray();
+    const QString startsIn = change[u"startSegment"].toString();
+    if ((!fresh && (!model->find<LayoutNode>(from) || from == to)) || (!startsIn.isEmpty() && startsIn == change[u"segment"].toString()) || (!to.isEmpty() && !model->find<LayoutNode>(to)))
         return {};
     UndoBatch batch(document->undoStack(), Tr::tr("Add branch"));
+    if (fresh)
+        from = addPoint(model, batch, pointOf(change[u"start"]), startsIn);
+    const LayoutSegment *onto = model->find<LayoutSegment>(change[u"segment"].toString());
     if (to.isEmpty() && onto) {
         bool ask = false;
-        if (spliceIntoSegment(document, batch, from, onto->id, at, &ask)) {
+        if (!fresh && spliceIntoSegment(document, batch, from, onto->id, at, &ask)) {
             select(selection, EntityKind::LayoutNode, from);
             return ask ? QJsonObject{{u"distance"_s, from}} : QJsonObject();
         }
-        const QString ontoId = onto->id;
-        const SegmentSplit split = splitOf(model, *onto, at);
-        LayoutNode point{newId(), LayoutNodeType::Branch, {}, split.point, {}, {}};
-        to = point.id;
-        batch.push(std::make_unique<AddEntityCommand<LayoutNode>>(model, std::move(point), Placements{}, QString()));
-        batch.push(splitSegmentAt(model, ontoId, to, split.fraction, split.bendA, split.bendB));
+        to = addPoint(model, batch, at, onto->id);
     } else if (to.isEmpty()) {
-        LayoutNode point{newId(), LayoutNodeType::Branch, {}, at, {}, {}};
-        to = point.id;
-        batch.push(std::make_unique<AddEntityCommand<LayoutNode>>(model, std::move(point), Placements{}, QString()));
+        to = addPoint(model, batch, at, {});
     }
     LayoutSegment segment{newId(), from, to, 0.0, {}, {}, SleevingCoverage::Full, std::nullopt, {}, false, {}};
     const QString id = segment.id;
@@ -494,18 +507,10 @@ QJsonObject layoutEdit(Document *document, SelectionModel *selection, const QJso
     } else if (op == "place"_L1) {
         return place(document, selection, change);
     } else if (op == "point"_L1) { // a branch point, in a segment if one is given
-        LayoutNode node{newId(), LayoutNodeType::Branch, {}, pointOf(change[u"at"]), {}, {}};
-        const QString nodeId = node.id;
         UndoBatch batch(stack, Tr::tr("Add branch point"));
-        const LayoutSegment *onto = model->find<LayoutSegment>(change[u"segment"].toString());
-        const SegmentSplit split = onto ? splitOf(model, *onto, node.position) : SegmentSplit{};
-        const QString ontoId = onto ? onto->id : QString();
-        if (onto)
-            node.position = split.point;
-        batch.push(std::make_unique<AddEntityCommand<LayoutNode>>(model, std::move(node), Placements{}, QString()));
-        if (!ontoId.isEmpty())
-            batch.push(splitSegmentAt(model, ontoId, nodeId, split.fraction, split.bendA, split.bendB));
+        const QString nodeId = addPoint(model, batch, pointOf(change[u"at"]), change[u"segment"].toString());
         select(selection, EntityKind::LayoutNode, nodeId);
+        return {{u"point"_s, nodeId}};
     } else if (op == "bend"_L1) { // "through": the middle of the curve, or null for straight
         const LayoutSegment *current = model->find<LayoutSegment>(id);
         if (!current)

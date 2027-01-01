@@ -715,3 +715,14 @@ console.log('all page tests passed');
   assert.equal(readColor('Mauve').known, false);
   assert.deepEqual([readSize('18', 'in'), readSize('0.5', 'in'), readSize('1 mm2', 'in'), readSize('4', 'mm'), readSize('', 'in')].map((g) => `${g.value} ${g.system}`), ['18 awg', '0.5 mm2', '1 mm2', '4 mm2', '0 mm2']);
 }
+
+// Wire colors keep their side through a branch point, whichever way each branch was drawn.
+{
+  const { turned } = await import('./layoutdraw.js');
+  const g = (id, a, b, n = 2) => ({ id, a, b, wires: Array(n).fill(0) });
+  assert.deepEqual([...turned([g('1', 'a', 'p', 3), g('2', 'p', 'b')])], []); // one goes on into the other
+  assert.deepEqual([...turned([g('1', 'a', 'p', 3), g('2', 'b', 'p')])], ['2']); // head to head
+  assert.deepEqual([...turned([g('1', 'p', 'a', 3), g('2', 'p', 'b')])], ['2']); // tail to tail
+  assert.deepEqual([...turned([g('1', 'a', 'p', 3), g('2', 'b', 'p'), g('3', 'b', 'c')])], ['2']); // and on past it
+  assert.deepEqual([...turned([g('1', 'a', 'b'), g('2', 'b', 'c'), g('3', 'c', 'a'), g('4', 'x', 'y')])], []); // a loop ends
+}

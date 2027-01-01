@@ -4,6 +4,28 @@
 import { paint } from './kit.js';
 
 export const PITCH = 2.6;
+// The branches whose wires are drawn in reverse order, so that each color stays on its side where one branch goes on into the
+// next. A branch is stored from one end to the other, and two that meet can be stored head to head.
+export function turned(segments) {
+  const at = new Map();
+  for (const g of segments) for (const n of [g.a, g.b]) at.set(n, [...(at.get(n) || []), g]);
+  const way = new Map();
+  for (const first of [...segments].sort((a, b) => b.wires.length - a.wires.length)) {
+    if (way.has(first.id)) continue;
+    way.set(first.id, false);
+    const line = [first];
+    while (line.length) {
+      const here = line.shift();
+      for (const n of [here.a, here.b]) for (const next of at.get(n)) {
+        if (way.has(next.id)) continue;
+        way.set(next.id, (here.a === n) === (next.a === n) ? !way.get(here.id) : way.get(here.id));
+        line.push(next);
+      }
+    }
+  }
+  return new Set([...way].filter(([, turn]) => turn).map(([id]) => id));
+}
+
 export const widthFor = (wires) => Math.min(22, Math.max(5, wires * PITCH));
 
 // ---- curves (quadratic, as the engine stores them) ----

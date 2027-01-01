@@ -11,6 +11,9 @@
   synced folder such as Dropbox or OneDrive and it follows you. If another program or computer saved it in the meantime, you are told, and you choose which to keep;
   nothing is overwritten without asking. Files you used are listed on the start screen. In other browsers, open and download files as before.
 - **JSON export:** the whole harness and a plain wire list as one JSON file, on the Build page and under File, for your own scripts and tools. Import reads it back.
+- **Branches start anywhere:** draw one from empty space, from the middle of another branch or from a connector. "Point" is now "Branch point": put one anywhere and join it up later.
+  Thanks to Dale of Twisted Builds for the report.
+- **Fixed:** wire colors swapped sides at some branch points. Each color now keeps its side all the way through.
 - **Shorter pages:** modules and factory connectors are listed once you search or pick a kind, eight at a time, instead of all of them at once.
 - **Import** also opens .tbh files.
 - **Fixed:** pasting with Ctrl+V into the pin table did nothing.
