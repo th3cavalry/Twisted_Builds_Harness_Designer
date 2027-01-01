@@ -238,6 +238,11 @@ export function makeGrid(columns, act) {
     },
     finish: () => editor?.finish(true),
     focus: () => table.focus({ preventScroll: true }),
+    // At the top of column `c`, ready to type.
+    begin(c) {
+      move(0, c);
+      api.focus();
+    },
     // To the row called `id`, as when it is picked on the drawing.
     show(id) {
       const r = rows.findIndex((x) => x.id === id);

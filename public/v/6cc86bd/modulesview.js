@@ -2,6 +2,7 @@
 // Library > Modules in the editor: saving a selection or the whole harness as a module, and adding or swapping one in.
 import { readEntry } from './tbh.js';
 import { bring, compare, cutOut, inWords, joins, matches, regain, signalName, signalOf, toInsert, used, withFirmware, withPorts, withoutFirmware } from './blocks.js';
+import { setupNewModule } from './newmodule.js';
 import { CHECKED, PUBLIC_OR_PRIVATE, aboutFields, askFor, count, facts, formOf, pageOf, standing, tags } from './modulekit.js';
 
 const make = (tag, text = '', className = '') => {
@@ -62,30 +63,40 @@ export function setupModules(page) {
     if (!page.signedIn()) throw new Error('Sign in first. Modules are saved to your account.');
     await ready();
     const opened = last?.name === app.tbhName() ? last.id : null; // null once another harness is open
-    const chosen = picked();
-    const some = !whole && chosen.connectors.length > 0;
+    let chosen = picked();
     const bytes = snapshot();
     const now = await design(bytes);
     if (!now.connectors.length) throw new Error('There is nothing to save yet. Add a connector first.');
     const everything = Object.fromEntries(['connectors', 'splices', 'freeEnds'].map((l) => [l, now[l].map((x) => x.id)]));
-    const data = withPorts(cutOut(now, some ? chosen : everything));
     const { modules } = await (await api('/api/modules?from=mine')).json();
     const own = modules.filter((m) => !m.official);
+    // The plug drawn last is still picked, and alone it is rarely all that was meant. So with several plugs they are listed.
+    const all = now.connectors;
+    const copies = new Set(all.filter((c) => c.block && chosen.connectors.includes(c.id)).map((c) => c.block.copy));
+    const start = new Set(!chosen.connectors.length || (chosen.connectors.length === 1 && !now.wires.length && !copies.size) ? everything.connectors
+      : all.filter((c) => chosen.connectors.includes(c.id) || copies.has(c.block?.copy)).map((c) => c.id));
+    const plugs = !whole && all.length > 1 && all.length <= 60
+      ? [['plugs', 'Plugs in this module', { check: all.map((c) => [c.id, c.label || 'No name', count(c.pins.length, 'pin'), start.has(c.id)]) }]] : [];
     // The one these parts came from, or this page was opened with.
-    const marks = new Set(data.connectors.map((c) => c.block?.id));
+    const marks = new Set(all.filter((c) => start.has(c.id)).map((c) => c.block?.id));
     const from = own.find((m) => marks.has(m.id)) || own.find((m) => m.id === opened);
-    const names = [...new Set(data.ports.map((p) => p.name))];
-    const what = `${some ? 'What you picked' : 'The whole harness'}: ${count(data.connectors.length, 'plug')} and ${count(data.wires.length, 'wire')}.${some ? '' : ' To save only a part of it, pick its plugs first.'}`;
     // Someone else's module, opened here and changed, is a fork: the credit stays, and it hears of later changes.
     const theirs = opened && !own.some((m) => m.id === opened) ? await full(opened).catch(() => null) : null;
     let target = '';
-    if (own.length || theirs) {
-      const answer = await askFor('Save as a module', what, [['target', 'Save it as', { value: from?.id || (theirs ? 'fork' : 'new'), required: true, options: [
+    if (plugs.length || own.length || theirs) {
+      const answer = await askFor('Save as a module', plugs.length ? 'An ECU or other box with several plugs is one module. Tick all of its plugs.' : '', [...plugs, ...(!own.length && !theirs ? [] : [['target', 'Save it as', { value: from?.id || (theirs ? 'fork' : 'new'), required: true, options: [
         ...(theirs ? [['fork', `A fork of ${theirs.name}, by ${theirs.author}`]] : []), ['new', 'A new module'], ...own.map((m) => [m.id, `A newer version of ${m.name}`]),
-      ] }]], 'Next');
+      ] }]])], 'Next');
       if (!answer) return;
-      target = answer.target === 'new' ? '' : answer.target;
+      target = !answer.target || answer.target === 'new' ? '' : answer.target;
+      if (answer.plugs) chosen = { ...chosen, connectors: answer.plugs };
     }
+    // Plugs alone are a box. A whole harness keeps its layout too.
+    const box = !now.wires.length && !(target === 'fork' ? theirs : own.find((m) => m.id === target))?.harness;
+    const some = !whole && chosen.connectors.length > 0 && (chosen.connectors.length < all.length || box);
+    const data = withPorts(cutOut(now, some ? chosen : everything));
+    const names = [...new Set(data.ports.map((p) => p.name))];
+    const what = `${some ? 'What you picked' : 'The whole harness'}: ${count(data.connectors.length, 'plug')} and ${count(data.wires.length, 'wire')}.`;
     if (target === 'fork') {
       const answer = await askFor(`Fork "${theirs.name}"`, `Your copy, with credit to ${theirs.author}. It is marked modified if you changed its wiring.`,
         [['name', 'Name', { value: theirs.name, max: 100, required: true }], PUBLIC_OR_PRIVATE], 'Next');
@@ -128,17 +139,37 @@ export function setupModules(page) {
     }
     done(`Saved version ${revision} of "${m.name}".${changed ? ' It differs from the original, so it is marked modified.' : ''}`, m.id);
   }
-  function done(text, id) {
+  function done(text, id, ...more) {
     const page2 = make('a', 'See its page');
     page2.href = pageOf(id);
     page2.target = '_blank';
-    show('Saved as a module', false, [row(text, page2)], '');
+    show('Saved as a module', false, [row(text, ...more, page2)], '');
   }
 
   // Puts a module in the open design, in place of what is picked if `swap`, then offers what it could join to.
   async function put(whole, swap) {
     let block = whole;
-    if (whole.data.firmware?.length) { // some pins only do something with later firmware
+    // A box with several plugs: few people use all of them. One that is in the harness already can get the plugs it lacks.
+    const all = whole.data.connectors;
+    let plugs = null;
+    let copy = crypto.randomUUID();
+    let same = null;
+    if (all.length > 1 && !whole.data.wires.length) {
+      await ready();
+      const here = (await design()).connectors.filter((c) => c.block?.id === whole.id && c.block.revision === whole.revision);
+      const one = !swap && new Set(here.map((c) => c.block.copy)).size === 1;
+      const have = new Set(one ? here.map((c) => c.block.item) : []);
+      const lacks = have.size > 0 && have.size < all.length;
+      const answer = await askFor(`Which plugs of ${whole.name}?`, lacks ? `The one in your harness has ${here.map((c) => c.label).join(', ')}. Pick only what it lacks to add that to it.` : 'Each plug is a part of its own in your harness. You can add the others later.',
+        [['plugs', 'Plugs', { check: all.map((c, i) => [i, c.label, ((what) => (/\d-pin/.test(what) ? what : [count(c.pins.length, 'pin'), what].filter(Boolean).join(', ')))(c.description.split('. ').at(-1)),
+          lacks ? !have.has(i) : !/pin header/.test(c.description) || all.every((x) => /pin header/.test(x.description))]) }]], 'Add');
+      if (!answer) return;
+      plugs = answer.plugs.map(Number);
+      if (lacks && plugs.every((i) => !have.has(i))) [same] = here.map((c) => c.block);
+      if (same) copy = same.copy;
+    }
+    if (same) block = { ...whole, firmware: same.firmware || '', data: withFirmware(whole.data, same.firmware || '') };
+    else if (whole.data.firmware?.length) { // some pins only do something with later firmware
       const names = whole.data.firmware.map((f) => f.name);
       const answer = await askFor('Which firmware is on it?', 'Later firmware gives some pins a function they did not have. You can change this later in the panel of its connector.',
         [['firmware', 'Firmware', { required: true, value: '-', options: [['-', 'Baseline, or not sure'], ...names.map((n) => [`=${n}`, `${n} or later`])] }]], 'Add');
@@ -153,14 +184,13 @@ export function setupModules(page) {
       loose = out.ports;
       edit({ op: 'takeOut', ...Object.fromEntries(['connectors', 'splices', 'freeEnds'].map((l) => [l, out[l].map((x) => x.id)])) });
     }
-    const many = block.data.connectors.length > 6;
+    const many = (plugs || all).length > 6;
     if (many) { // a sheet of its own
       edit({ op: 'schematic.addSheet' });
       const sheets = JSON.parse(app.tbhSchematic());
       edit({ op: 'schematic.renameSheet', id: sheets.sheet ?? sheets.sheets.at(-1).id, text: block.name.slice(0, 60) });
     }
-    const copy = crypto.randomUUID();
-    const error = app.tbhAddConnectors(JSON.stringify(toInsert(block, copy)));
+    const error = app.tbhAddConnectors(JSON.stringify(toInsert(block, copy, plugs)));
     if (error) throw new Error(error);
     if (many || swap) edit({ op: 'schematic.tidy' });
     look().catch(() => {});
@@ -295,5 +325,9 @@ export function setupModules(page) {
     [seen, at] = [name, Date.now()];
     look().catch(() => {});
   }, 3000);
-  return { list, save, start };
+  const create = setupNewModule({ api, app, signedIn: page.signedIn, saved: (text, id) => done(text, id, button('Add to my design', async () => {
+    dialog.close();
+    await start(id);
+  })) });
+  return { list, save, start, create };
 }

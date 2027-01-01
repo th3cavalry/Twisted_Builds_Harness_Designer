@@ -15,7 +15,7 @@
 <meta property="og:image" content="https://loomwerks.project2.build/share.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Design wiring harnesses in your browser, and build them from modules that others have made.">
-<script data-version="2bab01f">
+<script data-version="6cc86bd">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Gets a page going again when one of its files does not arrive: the site was updated a moment ago, or the connection
 // dropped it. web/stamp.py puts this inside each published page. All scripts and styles of a version are in one folder, so an
@@ -92,10 +92,10 @@ window.pageFiles = { version: document.currentScript.dataset.version };
   });
 })();
 </script>
-<script src="v/2bab01f/report.js"></script>
-<script src="v/2bab01f/theme.js"></script>
-<link rel="stylesheet" href="v/2bab01f/site.css">
-<link rel="stylesheet" href="v/2bab01f/module.css">
+<script src="v/6cc86bd/report.js"></script>
+<script src="v/6cc86bd/theme.js"></script>
+<link rel="stylesheet" href="v/6cc86bd/site.css">
+<link rel="stylesheet" href="v/6cc86bd/module.css">
 </head>
 <body>
 <div class="page">
@@ -119,9 +119,9 @@ window.pageFiles = { version: document.currentScript.dataset.version };
     <ul class="list" id="mine-list"></ul>
   </section>
   <section class="shelf" id="modules">
-    <header><h2>Modules</h2><input type="search" id="module-words" placeholder="Name, vehicle, engine or part number" aria-label="Search modules"></header>
+    <header><h2>Modules</h2><input type="search" id="module-words" placeholder="Name, vehicle, engine or part number" aria-label="Search modules"><a class="button main" href="edit.html?new-module">New module</a></header>
     <p class="about">ECUs, gearboxes, power boxes and whole harnesses that people share. Search for one, then add it to your harness or fork it.
-      <a href="https://github.com/th3cavalry/loomwerks/issues/new?template=module.yml">Ask for one that is missing</a></p>
+      One is missing? Make it, or <a href="https://github.com/th3cavalry/loomwerks/issues/new?template=module.yml">ask for it</a>.</p>
     <div class="narrow">
       <select id="module-kind" aria-label="Kind of module"><option value="">All kinds</option></select>
       <select id="module-origin" aria-label="Stock or modified"><option value="">Stock and modified</option><option value="stock">Stock</option><option value="modified">Modified</option></select>
@@ -144,6 +144,6 @@ window.pageFiles = { version: document.currentScript.dataset.version };
   <p class="credit legal">A free, noncommercial, open source project. Information here is for reference only and may be wrong: check every pin, wire and fuse against your vehicle. Vehicle, engine and part names are trademarks of their owners and are used only to say what something fits. No vehicle or parts maker runs or endorses this site.</p>
   <p data-report></p>
 </div>
-<script type="module" src="v/2bab01f/home.js"></script>
+<script type="module" src="v/6cc86bd/home.js"></script>
 </body>
 </html>

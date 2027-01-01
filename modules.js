@@ -237,23 +237,39 @@ const LIST = [
     ],
   },
   {
-    id: 'autosportlabs-esp32-can-x2', kind: 'can', maker: 'Autosport Labs', name: 'ESP32-CAN-X2',
-    note: 'For the first board. Rev C has one 6-pin plug: see its own entry. The maker warns that pigtail colors may not match.',
+    id: 'autosportlabs-esp32-can-x2', kind: 'can', maker: 'Autosport Labs', name: 'ESP32-CAN-X2 Rev D',
+    note: 'The current board, Rev D, with two 4-pin plugs at the top. Rev C has one 6-pin plug: see its own entry. Signals on the two long headers are 3.3 V: 12 V on one damages the board. Pins marked PSRAM and startup are from the datasheet of its ESP32-S3-WROOM-1-N8R8. The maker warns that pigtail colors may not match.',
     source: ['Autosport Labs wiki', 'https://wiki.autosportlabs.com/ESP32-CAN-X2'],
     plugs: [
       { label: 'X1', partNumber: '', description: '4-pin', names: '',
         pins: '+12V in|CAN 1 high|CAN 1 low|Ground' },
       { label: 'X2', partNumber: '', description: '4-pin', names: '',
         pins: '+12V in|CAN 2 high|CAN 2 low|Ground' },
+      { label: 'SV1', partNumber: '', description: 'Left pin header, 20-pin, 3.3 V signals', names: '',
+        pins: 'CAN 1 high|CAN 1 low|CAN 2 high|CAN 2 low|Serial RX|Serial TX|IO14|IO21|IO47|IO48|'
+          + 'IO45 (read at startup)|IO35 (used by PSRAM)|IO36 (used by PSRAM)|IO37 (used by PSRAM)|IO38|'
+          + 'IO39|IO40|IO41|IO42|IO1' },
+      { label: 'SV2', partNumber: '', description: 'Right pin header, 20-pin, 3.3 V signals, pin 1 at the bottom', names: '',
+        pins: 'IO4|IO5|IO15|IO16|IO17|IO18|IO8|IO46 (read at startup)|IO9|IO0 (Boot button)|IO2 (blue LED)|'
+          + '3.3V out (100 mA)|3.3V out (100 mA)|+5V out (1.5 A)|+5V out (1.5 A)|Ground|Ground|Ground|'
+          + '+12V in|+12V in' },
     ],
   },
   {
     id: 'autosportlabs-esp32-can-x2-revc', kind: 'can', maker: 'Autosport Labs', name: 'ESP32-CAN-X2 Rev C',
-    note: 'The pin order is not the same as on the first board. The maker warns that pigtail colors may not match.',
+    note: 'With one 6-pin plug at the top, in another pin order than Rev D. The long headers are from the pin map on the main page of the maker. Signals on the two long headers are 3.3 V: 12 V on one damages the board. Pins marked PSRAM and startup are from the datasheet of its ESP32-S3-WROOM-1-N8R8. The maker warns that pigtail colors may not match.',
     source: ['Rev C wiki page', 'https://wiki.autosportlabs.com/ESP32-CAN-X2/RevC'],
     plugs: [
-      { label: 'plug', partNumber: '', description: 'JST-PH, 6-pin', names: '',
+      { label: 'X5', partNumber: '', description: 'JST-PH, 6-pin', names: '',
         pins: 'CAN 1 low|CAN 2 low|CAN 2 high|Ground|CAN 1 high|+12V in' },
+      { label: 'SV1', partNumber: '', description: 'Left pin header, 20-pin, 3.3 V signals', names: '',
+        pins: 'CAN 1 high|CAN 1 low|CAN 2 high|CAN 2 low|Serial RX|Serial TX|IO14|IO21|IO47|IO48|'
+          + 'IO45 (read at startup)|IO35 (used by PSRAM)|IO36 (used by PSRAM)|IO37 (used by PSRAM)|IO38|'
+          + 'IO39|IO40|IO41|IO42|IO1' },
+      { label: 'SV2', partNumber: '', description: 'Right pin header, 20-pin, 3.3 V signals, pin 1 at the bottom', names: '',
+        pins: 'IO4|IO5|IO15|IO16|IO17|IO18|IO8|IO46 (read at startup)|IO9|IO0 (Boot button)|IO2 (blue LED)|'
+          + '3.3V out (100 mA)|3.3V out (100 mA)|+5V out (1.5 A)|+5V out (1.5 A)|Ground|Ground|Ground|'
+          + '+12V in|+12V in' },
     ],
   },
   {

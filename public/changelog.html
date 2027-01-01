@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/loomwerks.webmanifest">
 <meta name="description" content="What is new in Loomwerks, the wiring harness designer for your browser.">
-<script data-version="2bab01f">
+<script data-version="6cc86bd">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Gets a page going again when one of its files does not arrive: the site was updated a moment ago, or the connection
 // dropped it. web/stamp.py puts this inside each published page. All scripts and styles of a version are in one folder, so an
@@ -86,9 +86,9 @@ window.pageFiles = { version: document.currentScript.dataset.version };
   });
 })();
 </script>
-<script src="v/2bab01f/report.js"></script>
-<script src="v/2bab01f/theme.js"></script>
-<link rel="stylesheet" href="v/2bab01f/site.css">
+<script src="v/6cc86bd/report.js"></script>
+<script src="v/6cc86bd/theme.js"></script>
+<link rel="stylesheet" href="v/6cc86bd/site.css">
 <style>
   body { max-width: 46rem; margin: 0 auto; padding: 1rem; line-height: 1.5;
          overflow-wrap: anywhere; }
@@ -104,6 +104,17 @@ window.pageFiles = { version: document.currentScript.dataset.version };
 <section id="web">
 <h1>Loomwerks</h1>
 <p>What we changed. Please do not report problems with these to Twisted Builds LLC.</p>
+<h2>2027-01-01</h2>
+<ul>
+<li><strong>New module:</strong> make an ECU or other box from its plugs in one window, from the Library or the home page. Create each plug new, or search for one that exists: by part number, from a public module or from a vehicle. Type or paste the pins, and save. What you typed waits if you close the window.</li>
+<li><strong>Pick the plugs you use:</strong> adding a module with several plugs, such as an ECU, asks which of them you want. Add the same module again to give it the plugs it still lacks.</li>
+<li><strong>Your own module with several plugs:</strong> Library &gt; Save as a module lists the plugs of your harness to tick, so none is left out by accident.</li>
+<li><strong>Autosport Labs ESP32-CAN-X2:</strong> both versions now have their two 20-pin headers, with every IO pin named.</li>
+<li><strong>Signing in keeps your work:</strong> sign in from the editor and you come back to it, with the harness you had open, saved or not.</li>
+<li><strong>Fixed:</strong> in windows such as Recover Unsaved Work, Export and the parts library, a question or a drop-down list that opened on top did not react, and the editor froze.</li>
+<li><strong>Fixed:</strong> the editor could fail to start with an unsaved harness that had something to check.</li>
+<li><strong>Fixed:</strong> after you closed the window that offers unsaved work, the properties panel stayed empty until you picked something.</li>
+</ul>
 <h2>2026-12-31</h2>
 <ul>
 <li><strong>Spreadsheet view:</strong> every project is also a spreadsheet, on the tab beside Layout. One row for each wire: type, paste from Excel, fill down, sort and search. New plugs, pins,

@@ -64,7 +64,7 @@ async function showModules() {
   if (!query.size) return fill('modules', []); // nothing until someone looks for it
   const { modules } = await (await get(`/api/modules?${query}`)).json();
   if (mine !== latest) return;
-  fill('modules', modules.map(moduleCard), $('module-from').value && !$('module-words').value ? 'None of yours yet. In the editor, choose Library, then Save as a module.' : 'Nothing matches. Try fewer words.');
+  fill('modules', modules.map(moduleCard), $('module-from').value && !$('module-words').value ? 'None of yours yet. Press New module to make one.' : 'Nothing matches. Try fewer words.');
 }
 const failed = () => fill('modules', [], 'The modules could not be loaded. Reload the page to try again.');
 $('module-kind').append(...Object.entries(KINDS_OF_MODULE).map(([kind, title]) => new Option(title, kind)));

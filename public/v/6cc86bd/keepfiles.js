@@ -13,6 +13,12 @@ const wait = (request) =>
   });
 const lockName = (tab) => `tbh-tab-${tab}`;
 
+// Stores what changed just now, for a page about to be left.
+export let flush = async () => {};
+// Before this page goes to a sign-in page: the recovery file to open again on the way back, in this tab.
+const BACK = 'tbh-back';
+export const comeBackTo = (id) => sessionStorage.setItem(BACK, id);
+
 // Reads the stored files and returns a preRun function for the app: it puts them back and
 // starts storing changes. Files changed in two tabs: the last change wins. Without browser
 // storage (some private windows) the app runs as before, keeping nothing.
@@ -37,6 +43,11 @@ export async function openKept() {
     console.warn('This browser does not keep the parts library and recovery files.', e);
     return () => {};
   }
+  let back = null;
+  try {
+    back = sessionStorage.getItem(BACK);
+    sessionStorage.removeItem(BACK);
+  } catch {}
   return ({ FS }) => {
     const known = new Map(); // path -> state when last stored
     const stateOf = (stat) => `${stat.mtime.getTime()} ${stat.size}`;
@@ -45,12 +56,13 @@ export async function openKept() {
       FS.writeFile(path, data);
       known.set(path, stateOf(FS.stat(path)));
     }
+    if (back && FS.analyzePath(`${ROOT}/recovery/${back}.json`).exists) FS.writeFile(`${ROOT}/resume`, back); // MainWindow::offerRecovery
 
     function store() {
       const now = new Map();
       const walk = (folder) => {
         for (const name of FS.readdir(folder)) {
-          if (name === '.' || name === '..' || name.endsWith('.lock')) continue;
+          if (name === '.' || name === '..' || name === 'resume' || name.endsWith('.lock')) continue;
           const path = `${folder}/${name}`;
           const stat = FS.stat(path);
           if (FS.isDir(stat.mode)) walk(path);
@@ -60,7 +72,7 @@ export async function openKept() {
       if (FS.analyzePath(ROOT).exists) walk(ROOT);
       const changed = [...now].filter(([path, state]) => known.get(path) !== state);
       const removed = [...known.keys()].filter((path) => !now.has(path));
-      if (!changed.length && !removed.length) return;
+      if (!changed.length && !removed.length) return Promise.resolve(true);
       const transaction = db.transaction('files', 'readwrite');
       const stored = transaction.objectStore('files');
       for (const [path] of changed) stored.put({ path, tab, data: FS.readFile(path) });
@@ -69,8 +81,15 @@ export async function openKept() {
         for (const [path, state] of changed) known.set(path, state);
         for (const path of removed) known.delete(path);
       };
-      transaction.onabort = () => console.warn('The browser could not store the app\'s files.', transaction.error);
+      return new Promise((done) => {
+        transaction.addEventListener('complete', () => done(true));
+        transaction.onabort = () => {
+          console.warn('The browser could not store the app\'s files.', transaction.error);
+          done(false);
+        };
+      });
     }
+    flush = async () => store();
     setInterval(store, EVERY_MS);
     document.addEventListener('visibilitychange', store);
     window.addEventListener('pagehide', store);
