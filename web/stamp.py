@@ -41,6 +41,21 @@ if editor.read_text().count("enginePieces = []") != 1:
     sys.exit("edit.html does not list the pieces once")
 editor.write_text(editor.read_text().replace(f"'{ENGINE}'", f"'{name}'").replace("enginePieces = []", f"enginePieces = {[len(p) for p in pieces]}"))
 print(f"{name}: {len(wasm):,} bytes, {len(packed):,} compressed")
+# While a window of the app waits for its answer (a dialog's exec()), Emscripten's glue answers every call into the app with a
+# promise, even one that finished. Qt then hangs a promise on each window it opens in that time in place of its event
+# listener: a question or a drop-down list on top of a dialog shows but hears no clicks. Only a call that started to wait may get
+# a promise. Our own tbh... functions keep getting one: that is how web/shell.js knows that a window is open.
+glue = folder / "twisted-harness-designer.js"
+text = glue.read_text()
+FIXES = [("var rv=cppInvokerFunc(...invokerFuncArgs);", "var waiting=Asyncify.currData;var rv=cppInvokerFunc(...invokerFuncArgs);"),
+         ("if(Asyncify.currData){return Asyncify.whenDone().then(onDone)}", 'if(Asyncify.currData&&(Asyncify.currData!==waiting||humanName.startsWith("tbh"))){return Asyncify.whenDone().then(onDone)}')]
+for before, after in FIXES:
+    if text.count(after) == 1:
+        continue
+    if text.count(before) != 1:
+        sys.exit("the app's glue code has changed: look at FIXES in web/stamp.py")
+    text = text.replace(before, after)
+glue.write_text(text)
 # Scripts, styles and what they import go into a folder of this version (web/load.js says why). The folder before it stays, for
 # pages that are still open.
 root = folder / "v"

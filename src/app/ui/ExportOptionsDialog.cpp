@@ -2,6 +2,7 @@
 #include "ui/ExportOptionsDialog.h"
 
 #include "Preferences.h"
+#include "ui/Ask.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -11,8 +12,6 @@
 #include <QPushButton>
 #include <QLabel>
 #include <QSignalBlocker>
-#include <QMessageBox>
-#include <QInputDialog>
 #include <QHBoxLayout>
 #include <QLineEdit>
 #include <QSettings>
@@ -110,35 +109,33 @@ ExportOptionsDialog::ExportOptionsDialog(const QString &title, std::optional<QPa
                 selectPreset(name);
         });
         connect(savePreset, &QPushButton::clicked, this, [this] {
-            bool ok = false;
-            const QString name = QInputDialog::getText(this, tr("Save Preset"), tr("Preset name:"), QLineEdit::Normal,
-                                                       currentPreset(), &ok);
-            if (!ok)
-                return;
-            const auto all = presets();
-            const bool exists = std::any_of(all.begin(), all.end(), [&](const Preset &p) {
-                return !p.builtIn && p.name == name.trimmed();
+            ask::text(this, tr("Save Preset"), tr("Preset name:"), currentPreset(), [this](const QString &name) {
+                const auto all = presets();
+                const bool exists = std::any_of(all.begin(), all.end(), [&](const Preset &p) {
+                    return !p.builtIn && p.name == name.trimmed();
+                });
+                auto save = [this, name] {
+                    QString error;
+                    if (!savePresetAs(name, &error))
+                        ask::tell(this, tr("Save Preset"), error);
+                };
+                if (exists)
+                    ask::yes(this, tr("Save Preset"), tr("Replace the preset \"%1\"?").arg(name.trimmed()), save);
+                else
+                    save();
             });
-            if (exists && QMessageBox::question(this, tr("Save Preset"), tr("Replace the preset \"%1\"?").arg(name.trimmed()))
-                              != QMessageBox::Yes)
-                return;
-            QString error;
-            if (!savePresetAs(name, &error))
-                QMessageBox::warning(this, tr("Save Preset"), error);
         });
         connect(m_renamePreset, &QPushButton::clicked, this, [this] {
             const QString from = currentPreset();
-            bool ok = false;
-            const QString to = QInputDialog::getText(this, tr("Rename Preset"), tr("New name:"), QLineEdit::Normal, from, &ok);
-            QString error;
-            if (ok && !renamePreset(from, to, &error))
-                QMessageBox::warning(this, tr("Rename Preset"), error);
+            ask::text(this, tr("Rename Preset"), tr("New name:"), from, [this, from](const QString &to) {
+                QString error;
+                if (!renamePreset(from, to, &error))
+                    ask::tell(this, tr("Rename Preset"), error);
+            });
         });
         connect(m_deletePreset, &QPushButton::clicked, this, [this] {
             const QString name = currentPreset();
-            if (QMessageBox::question(this, tr("Delete Preset"), tr("Delete the preset \"%1\"?").arg(name))
-                == QMessageBox::Yes)
-                deletePreset(name);
+            ask::yes(this, tr("Delete Preset"), tr("Delete the preset \"%1\"?").arg(name), [this, name] { deletePreset(name); });
         });
         // Phase 9 A: the sheets, e.g. the schematic alone for a customer.
         auto *sheetsBox = new QGroupBox(tr("Sheets"), this);

@@ -40,7 +40,7 @@ add_library(tbh_app_lib STATIC
     ui/MainWindow.h ui/MainWindow.cpp
     ui/PinPatternDialog.h ui/PinPatternDialog.cpp
     ui/ProblemsPanel.h ui/ProblemsPanel.cpp
-    ui/RecoveryDialog.h ui/RecoveryDialog.cpp
+    ui/RecoveryDialog.h ui/RecoveryDialog.cpp ui/Ask.h
     ui/properties/CablePanel.h ui/properties/CablePanel.cpp
     ui/properties/ConnectorPanel.h ui/properties/ConnectorPanel.cpp
     ui/properties/ConnectionPointsBox.h ui/properties/ConnectionPointsBox.cpp

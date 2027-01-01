@@ -405,6 +405,19 @@ async function startAccount(app) {
     pinDialog.showModal();
   }
 
+  async function keepForLater() {
+    try {
+      const id = app.tbhKeep();
+      if (!id) return false;
+      const keep = await import('./keepfiles.js');
+      if (!(await keep.flush())) return false;
+      keep.comeBackTo(id);
+      return true;
+    } catch {
+      return false; // the browser warns about unsaved work, as it does for any other link
+    }
+  }
+
   async function refresh(tries = 0) {
     const reply = await fetch('/api/me').catch(() => null);
     if (!reply || !reply.ok) {
@@ -458,7 +471,16 @@ async function startAccount(app) {
       const links = providers.map((p) => {
         const link = document.createElement('a');
         if (providers.length < 2) link.className = toFile ? 'button' : 'button main';
-        link.href = `/auth/${p}`;
+        link.href = `/auth/${p}?from=edit`;
+        // The harness that is open waits here and opens again on the way back.
+        link.onclick = (event) => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+          event.preventDefault();
+          keepForLater().then((kept) => {
+            if (kept) window.tbhUnsaved = false; // no need for the browser to warn
+            location.href = link.href;
+          });
+        };
         link.textContent = `Sign in with ${names[p]}`;
         return link;
       });

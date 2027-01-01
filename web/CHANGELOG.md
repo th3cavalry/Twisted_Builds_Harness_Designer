@@ -55,6 +55,12 @@
 - **Fixed:** after an update, a page could say "The site is being updated" over and over and never open. An old file kept by the phone or the connection can no
   longer be mixed with new ones, and if a file still does not arrive, the page says which, and you can try again or open it anyway.
 
+## 2027-01-01
+
+- **Signing in keeps your work:** sign in from the editor and you come back to it, with the harness you had open, saved or not.
+- **Fixed:** in windows such as Recover Unsaved Work, Export and the parts library, a question or a drop-down list that opened on top did not react, and the editor froze.
+- **Fixed:** the editor could fail to start with an unsaved harness that had something to check.
+
 ## 2026-12-30
 
 - **Modules, kept like repositories.** An engine, a gearbox, an ECU or a whole harness is now a module with an owner, its own page and a history. They take the

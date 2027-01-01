@@ -16,6 +16,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QKeyEvent>
 #include <QLineEdit>
 #include <QMainWindow>
 #include <QMenu>
@@ -172,6 +173,7 @@ void styleShell(QMainWindow *window, bool dark)
         "QMainWindow::separator { background: @line; width: 1px; height: 1px; }"
         "QToolBar { border: 0; padding: 0; margin: 0; }"
         "QDockWidget > QWidget, QScrollArea, QScrollArea > QWidget > QWidget { background: @panel; }"
+        "QComboBox { combobox-popup: 0; } QComboBox QAbstractItemView { background: @field; color: @ink; selection-background-color: #1f5fd6; selection-color: white; }"
         "QLineEdit, QComboBox, QAbstractSpinBox, QPlainTextEdit, QTextEdit { background: @field; border: 1px solid @line; border-radius: 4px; padding: 4px 6px; }"
         "QLineEdit:focus, QComboBox:focus, QAbstractSpinBox:focus, QPlainTextEdit:focus, QTextEdit:focus { border: 1px solid @blue; }"
         "QLineEdit:disabled, QComboBox:disabled, QAbstractSpinBox:disabled { background: @panel; }"
@@ -345,6 +347,16 @@ void keepDialogsOnScreen(QApplication *app)
         using QObject::QObject;
         bool eventFilter(QObject *object, QEvent *event) override
         {
+            // Enter in an open drop-down list chooses there. It must not go on to press OK in the window behind.
+            if (event->type() == QEvent::Hide && object->inherits("QComboBoxPrivateContainer")) {
+                m_listClosed = true;
+                QTimer::singleShot(150, this, [this] { m_listClosed = false; });
+            }
+            if (m_listClosed && event->type() == QEvent::KeyPress) {
+                const int key = static_cast<QKeyEvent *>(event)->key();
+                if (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Escape)
+                    return true;
+            }
             auto *dialog = event->type() == QEvent::Show ? qobject_cast<QDialog *>(object) : nullptr;
             if (dialog && dialog->isWindow()) {
                 QTimer::singleShot(0, dialog, [dialog] {
@@ -363,6 +375,9 @@ void keepDialogsOnScreen(QApplication *app)
             }
             return QObject::eventFilter(object, event);
         }
+
+    private:
+        bool m_listClosed = false;
     };
     app->installEventFilter(new Fitter(app));
 }

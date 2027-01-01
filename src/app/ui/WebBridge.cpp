@@ -152,6 +152,7 @@ void dismiss()
 }
 void fit() { shellFit(g_window); }
 int harnesses() { return g_harnesses; }
+std::string keep() { return g_window->webKeep().toStdString(); }
 std::string name() { return g_window->webDesignName().toStdString(); }
 std::string state(bool withMenus) { return shellState(g_window, withMenus).toStdString(); }
 void press(int id) { shellPress(g_window, id); }
@@ -191,6 +192,7 @@ EMSCRIPTEN_BINDINGS(tbh_web)
     emscripten::function("tbhShowWire", &tbh::app::web::showWire);
     emscripten::function("tbhShowProblem", &tbh::app::web::showProblem);
     emscripten::function("tbhFit", &tbh::app::web::fit);
+    emscripten::function("tbhKeep", &tbh::app::web::keep);
     emscripten::function("tbhName", &tbh::app::web::name);
     emscripten::function("tbhHarnesses", &tbh::app::web::harnesses);
     emscripten::function("tbhState", &tbh::app::web::state);

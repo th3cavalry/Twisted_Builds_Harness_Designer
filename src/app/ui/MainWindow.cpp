@@ -1147,6 +1147,21 @@ void MainWindow::createMenus()
 
 void MainWindow::offerRecovery(bool quietIfNone)
 {
+#ifdef Q_OS_WASM
+    // Back from signing in: the work that was open when this page was left opens again, without asking (web/keepfiles.js).
+    QFile left(portable::dataLocation() + QStringLiteral("/resume"));
+    if (left.open(QIODevice::ReadOnly)) {
+        const QString id = QString::fromUtf8(left.readAll());
+        left.close();
+        left.remove();
+        for (const RecoveryInfo &info : Autosave::orphanedRecoveries()) {
+            if (info.id == id) {
+                recover(info);
+                return;
+            }
+        }
+    }
+#endif
     RecoveryDialog dialog(this);
     if (dialog.isEmpty()) {
         if (!quietIfNone)
@@ -1155,7 +1170,11 @@ void MainWindow::offerRecovery(bool quietIfNone)
     }
     if (dialog.exec() != QDialog::Accepted || !maybeSave())
         return;
-    const RecoveryInfo info = dialog.chosen();
+    recover(dialog.chosen());
+}
+
+void MainWindow::recover(const RecoveryInfo &info)
+{
     QString error;
     if (!m_document->openRecovered(info.recoveryFile, info.originalPath, &error)) {
         QMessageBox::critical(this, tr("Recover Unsaved Work"), error);
@@ -1411,6 +1430,11 @@ void MainWindow::webMarkSaved(const QString &name, int revision)
 {
     if (revision == m_webRevision)
         m_document->markSaved(web::scratchPath(name + QLatin1Char('.') + io::kFileExtension));
+}
+
+QString MainWindow::webKeep()
+{
+    return m_document->isModified() && m_autosave->saveNow() ? QFileInfo(m_autosave->recoveryFile()).completeBaseName() : QString();
 }
 
 void MainWindow::webOpen(const QString &name, const QByteArray &content)

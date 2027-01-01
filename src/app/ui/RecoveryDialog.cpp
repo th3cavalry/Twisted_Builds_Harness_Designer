@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/RecoveryDialog.h"
 
+#include "ui/Ask.h"
+
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QLabel>
 #include <QListWidget>
 #include <QLocale>
-#include <QMessageBox>
 #include <QPushButton>
 #include <QVBoxLayout>
 
@@ -49,12 +50,15 @@ RecoveryDialog::RecoveryDialog(QWidget *parent)
         const int row = m_list->currentRow();
         if (row < 0)
             return;
-        if (QMessageBox::question(this, tr("Delete Unsaved Work"),
-                                  tr("Delete these unsaved changes permanently?"))
-            != QMessageBox::Yes)
-            return;
-        Autosave::removeRecovery(m_entries[size_t(row)]);
-        reload();
+        ask::yes(this, tr("Delete Unsaved Work"), tr("Delete these unsaved changes permanently?"),
+                 [this, info = m_entries[size_t(row)]] {
+                     Autosave::removeRecovery(info);
+                     reload();
+#ifdef Q_OS_WASM
+                     if (m_entries.empty())
+                         reject(); // nothing left to choose
+#endif
+                 });
     });
     reload();
 }

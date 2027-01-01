@@ -95,15 +95,17 @@ function login(env, url, provider) {
     scope: PROVIDERS[provider].scope,
     state,
   });
-  return redirect(target.href, [setCookie('__Host-state', `${provider}.${state}`, 600)]);
+  return redirect(target.href, [setCookie('__Host-state', `${provider}.${state}${url.searchParams.get('from') === 'edit' ? '.edit' : ''}`, 600)]);
 }
 
 async function callback(request, env, url, provider) {
   const keys = credentials(env, provider);
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
-  if (!keys || !code || !state || cookie(request, '__Host-state') !== `${provider}.${state}`)
-    return redirect('/?signin=failed');
+  const begun = cookie(request, '__Host-state') || '';
+  const home = begun.endsWith('.edit') ? '/edit' : '/'; // where the person pressed Sign in
+  if (!keys || !code || !state || begun.replace(/\.edit$/, '') !== `${provider}.${state}`)
+    return redirect(`${home}?signin=failed`);
 
   const config = PROVIDERS[provider];
   const tokenReply = await fetch(config.token, {
@@ -118,14 +120,14 @@ async function callback(request, env, url, provider) {
     }),
   });
   const token = tokenReply.ok ? (await tokenReply.json()).access_token : null;
-  if (!token) return redirect('/?signin=failed');
+  if (!token) return redirect(`${home}?signin=failed`);
   const userReply = await fetch(config.user, {
     headers: { authorization: `Bearer ${token}`, accept: 'application/json', 'user-agent': 'loomwerks' },
   });
-  if (!userReply.ok) return redirect('/?signin=failed');
+  if (!userReply.ok) return redirect(`${home}?signin=failed`);
   const profile = await userReply.json();
   const providerId = config.id(profile);
-  if (providerId === undefined || providerId === null) return redirect('/?signin=failed');
+  if (providerId === undefined || providerId === null) return redirect(`${home}?signin=failed`);
 
   const user = await env.DB.prepare(
     `INSERT INTO users (id, provider, provider_id, name, created) VALUES (?, ?, ?, ?, ?)
@@ -146,7 +148,7 @@ async function callback(request, env, url, provider) {
   await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, expires) VALUES (?, ?, ?)')
     .bind(await sha256(session), user.id, now() + SESSION_SECONDS)
     .run();
-  return redirect('/', [setCookie('__Host-session', session, SESSION_SECONDS), setCookie('__Host-state', '', 0)]);
+  return redirect(home, [setCookie('__Host-session', session, SESSION_SECONDS), setCookie('__Host-state', '', 0)]);
 }
 
 async function currentUser(request, env) {

@@ -25,6 +25,7 @@ class QTreeWidget;
 
 namespace tbh::app {
 
+struct RecoveryInfo;
 class Autosave;
 class BomView;
 class ProblemsPanel;
@@ -69,6 +70,8 @@ public:
     // Marks the harness saved, unless it was edited after that snapshot.
     void webMarkSaved(const QString &name, int revision);
     void webOpen(const QString &name, const QByteArray &content);
+    // Saves unsaved changes to the recovery file now. Its id, or empty if there is nothing to keep.
+    QString webKeep();
     // Adds the connectors in `json` (as connectors.json in a .tbh file, or an object with
     // connectors, wires, splices and freeEnds, each as in its own file) to the open harness,
     // as copies and one undo step. Returns what is wrong with them, or "".
@@ -131,6 +134,7 @@ private:
     // Offers unsaved work from sessions that ended unexpectedly. `quietIfNone` skips the
     // "nothing to recover" message (used at startup).
     void offerRecovery(bool quietIfNone);
+    void recover(const RecoveryInfo &info);
     // The editor menu actions and zoom act on: the current tab, or in split view the canvas
     // that last had focus.
     bool layoutActive() const;

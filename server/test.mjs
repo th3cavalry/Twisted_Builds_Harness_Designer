@@ -667,4 +667,13 @@ for (const table of ['versions', 'bench']) assert.equal(rows(table), 0, table);
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM errors WHERE kind = 'page'").get().n, 400);
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM errors WHERE message = 'Ours'").get().n, 1);
 }
+{ // back to the editor, where the person pressed Sign in, and nowhere else
+  for (const [from, to] of [['edit', '/edit'], ['https://evil.test', '/'], ['//evil.test', '/']]) {
+    const start = await call(`/auth/github?from=${encodeURIComponent(from)}`);
+    const state = new URL(start.headers.get('location')).searchParams.get('state');
+    const cookie = start.headers.getSetCookie()[0].split(';')[0];
+    assert.equal((await call(`/auth/github/callback?code=c&state=${state}`, { cookie })).headers.get('location'), to);
+    assert.equal((await call('/auth/github/callback?code=c&state=x', { cookie })).headers.get('location'), `${to}?signin=failed`);
+  }
+}
 console.log('all server tests passed');

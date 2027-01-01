@@ -3,6 +3,7 @@
 
 #include "LibraryStore.h"
 #include "io/PartsCsv.h"
+#include "ui/Ask.h"
 #include "ui/LibraryPartsPages.h"
 #include "ui/TableColumns.h"
 #include "ui/WebFiles.h"
@@ -22,7 +23,6 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QLocale>
-#include <QMessageBox>
 #include <QPushButton>
 #include <QSplitter>
 #include <QTabWidget>
@@ -203,30 +203,30 @@ LibraryDialog::LibraryDialog(const Library &library, QWidget *parent)
     connect(buttons, &QDialogButtonBox::accepted, this, &LibraryDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(buttons->button(QDialogButtonBox::RestoreDefaults), &QPushButton::clicked, this, [this] {
-        if (QMessageBox::question(this, tr("Restore Defaults"),
-                                  tr("Replace the whole library with the approximate defaults shipped "
-                                     "with the app?"))
-            != QMessageBox::Yes)
-            return;
-        m_library = libraryStore::defaultLibrary();
-        m_original = m_library; // restored entries stay marked approximate
-        m_currentType = -1;
-        loadTypes();
-        loadSleevings();
-        m_connectorParts->load(m_library.connectorParts);
-        m_pinParts->load(m_library.pinParts);
-        m_bootParts->load(m_library.bootParts);
+        ask::yes(this, tr("Restore Defaults"),
+                 tr("Replace the whole library with the approximate defaults shipped "
+                    "with the app?"),
+                 [this] {
+                     m_library = libraryStore::defaultLibrary();
+                     m_original = m_library; // restored entries stay marked approximate
+                     m_currentType = -1;
+                     loadTypes();
+                     loadSleevings();
+                     m_connectorParts->load(m_library.connectorParts);
+                     m_pinParts->load(m_library.pinParts);
+                     m_bootParts->load(m_library.bootParts);
+                 });
     });
     connect(m_types, &QListWidget::currentRowChanged, this, [this](int row) {
         QString error;
         if (m_currentType >= 0 && !storeType(m_currentType, &error))
-            QMessageBox::warning(this, tr("Parts Library"), error);
+            ask::tell(this, tr("Parts Library"), error);
         showType(row);
     });
     connect(addType, &QPushButton::clicked, this, [this] {
         QString error;
         if (m_currentType >= 0 && !storeType(m_currentType, &error)) {
-            QMessageBox::warning(this, tr("Parts Library"), error);
+            ask::tell(this, tr("Parts Library"), error);
             return;
         }
         m_library.wireTypes.push_back(WireType{newId(), tr("New wire type"), {}, false, {}});
@@ -320,15 +320,15 @@ void LibraryDialog::readPartsCsvFile(const QString &path)
 {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
-        QMessageBox::warning(this, tr("Import Parts CSV"),
+        ask::tell(this, tr("Import Parts CSV"),
                              tr("Could not open %1: %2").arg(QDir::toNativeSeparators(path), file.errorString()));
         return;
     }
     QString summary;
     if (importPartsCsv(file.readAll(), &summary))
-        QMessageBox::information(this, tr("Import Parts CSV"), summary);
+        ask::tell(this, tr("Import Parts CSV"), summary, QMessageBox::Information);
     else
-        QMessageBox::warning(this, tr("Import Parts CSV"), summary);
+        ask::tell(this, tr("Import Parts CSV"), summary);
 }
 
 void LibraryDialog::saveCsvTemplate()
@@ -346,7 +346,7 @@ void LibraryDialog::saveCsvTemplate()
     QSaveFile file(path);
     const QByteArray data = io::partsCsvTemplate();
     if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit()) {
-        QMessageBox::warning(this, tr("Save CSV Template"),
+        ask::tell(this, tr("Save CSV Template"),
                              tr("Could not save %1: %2").arg(QDir::toNativeSeparators(path), file.errorString()));
         return;
     }
@@ -501,7 +501,7 @@ void LibraryDialog::accept()
         || !m_connectorParts->store(&m_library.connectorParts, &error)
         || !m_pinParts->store(&m_library.pinParts, &error)
         || !m_bootParts->store(&m_library.bootParts, &error)) {
-        QMessageBox::warning(this, tr("Parts Library"), error);
+        ask::tell(this, tr("Parts Library"), error);
         return;
     }
     // Entries the user changed are theirs now: no longer approximate.
@@ -754,7 +754,7 @@ bool LibraryDialog::copyOtherEntries(QList<int> rows)
         return false;
     QString error;
     if (!storeAll(&error)) { // keep the edits on the other tabs
-        QMessageBox::warning(this, tr("Parts Library"), tr("Fix this before copying: %1").arg(error));
+        ask::tell(this, tr("Parts Library"), tr("Fix this before copying: %1").arg(error));
         return false;
     }
     std::sort(rows.begin(), rows.end(), std::greater<>());
