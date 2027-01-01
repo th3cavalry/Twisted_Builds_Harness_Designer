@@ -5,6 +5,7 @@
   their own, and one Undo takes back a whole paste.
 - **Safer:** the whole site was attacked and reviewed before the beta. The pages now refuse to run any script that is not ours, and no other site can show them inside its own.
   What a module said while it was private stays private when you make it public. Limits on size and speed keep one program from slowing the site for everyone.
+- **Fixed:** on a weak signal, Save and Sign in could stay away until you reloaded the page.
 - **Fixed:** a module whose source was a broken link did not open for anyone. Parts lists saved as CSV can no longer carry a formula into your spreadsheet.
 - **One file for the desktop app and Loomwerks:** in Chrome or Edge on a computer, File > Open and keep linked opens a .tbh file and Save writes back to that same file. Keep it in a
   synced folder such as Dropbox or OneDrive and it follows you. If another program or computer saved it in the meantime, you are told, and you choose which to keep;
