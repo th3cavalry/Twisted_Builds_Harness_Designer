@@ -1307,15 +1307,21 @@ QJsonArray choices(Document *document, const QJsonObject &request)
     const QString what = request[u"what"].toString();
     const Connector *c = model->find<Connector>(request[u"id"].toString());
     QJsonArray list;
-    auto add = [&](const QString &value, QStringList details, bool best = false, bool approximate = false) {
+    auto add = [&](const QString &value, QStringList details, bool best = false, bool approximate = false, QJsonObject more = {}) {
         if (approximate)
             details << Tr::tr("approximate");
         details.removeAll(QString());
-        list.append(QJsonObject{{u"value"_s, value}, {u"detail"_s, details.join(u", "_s)}, {u"best"_s, best}});
+        more.insert(u"value"_s, value);
+        more.insert(u"detail"_s, details.join(u", "_s));
+        more.insert(u"best"_s, best);
+        list.append(more);
     };
     if (what == "housings"_L1) {
-        for (const ConnectorPart &p : library.connectorParts)
-            add(p.partNumber, {p.family, p.description}, false, p.approximate);
+        for (const ConnectorPart &p : library.connectorParts) { // the rest is what web/newmodule.js makes a plug from
+            add(p.partNumber, {p.family, p.description}, false, p.approximate,
+                {{u"labels"_s, QJsonArray::fromStringList(p.cavityLabels)}, {u"maker"_s, p.manufacturer},
+                 {u"gender"_s, p.gender == Gender::Male ? u"male"_s : p.gender == Gender::Female ? u"female"_s : u"none"_s}});
+        }
     } else if (what == "boots"_L1 && c) {
         for (const bool made : {true, false}) {
             for (const BootPart &p : library.bootParts) {

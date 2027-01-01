@@ -461,7 +461,7 @@ async function startAccount(app) {
         await showList();
       }),
     );
-    browse.push(button('Save as a module', () => modules.save()));
+    browse.push(button('New module', () => modules.create()), button('Save as a module', () => modules.save()));
     const add = button('Import', async () => ready().then(() => importPins()));
     const toFile = linked();
     const saveButton = button('Save', toFile ? saveLinked : save);
@@ -544,11 +544,12 @@ async function startAccount(app) {
   // Links from the other pages: ?designs=<id> opens a project, ?module=<id> starts with that module, ?import an import.
   const query = new URLSearchParams(location.search);
   // The app may be offering to recover unsaved work. That comes first, however long it takes to answer.
-  if (['designs', 'module', 'import'].some((k) => query.has(k)))
+  if (['designs', 'module', 'import', 'new-module'].some((k) => query.has(k)))
     while (app.tbhReady() !== true) await new Promise((done) => setTimeout(done, 200));
   if (query.get('designs')) await download(`/api/designs/${encodeURIComponent(query.get('designs'))}`, query.get('name') || 'Harness').catch((e) => alert(e.message));
   if (query.get('connector')) report(async () => addFactory(await (await api(`/api/factory/${encodeURIComponent(query.get('connector'))}`)).json()))();
   if (query.get('module')) report(() => modules.start(query.get('module')))();
   if (query.get('view') === 'sheet') dispatchEvent(new Event('opensheet'));
   if (query.has('import')) importPins();
+  if (query.has('new-module')) modules.create();
 }

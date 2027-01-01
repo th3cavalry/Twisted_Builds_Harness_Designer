@@ -2,6 +2,7 @@
 // Library > Modules in the editor: saving a selection or the whole harness as a module, and adding or swapping one in.
 import { readEntry } from './tbh.js';
 import { bring, compare, cutOut, inWords, joins, matches, regain, signalName, signalOf, toInsert, used, withFirmware, withPorts, withoutFirmware } from './blocks.js';
+import { setupNewModule } from './newmodule.js';
 import { CHECKED, PUBLIC_OR_PRIVATE, aboutFields, askFor, count, facts, formOf, pageOf, standing, tags } from './modulekit.js';
 
 const make = (tag, text = '', className = '') => {
@@ -138,11 +139,11 @@ export function setupModules(page) {
     }
     done(`Saved version ${revision} of "${m.name}".${changed ? ' It differs from the original, so it is marked modified.' : ''}`, m.id);
   }
-  function done(text, id) {
+  function done(text, id, ...more) {
     const page2 = make('a', 'See its page');
     page2.href = pageOf(id);
     page2.target = '_blank';
-    show('Saved as a module', false, [row(text, page2)], '');
+    show('Saved as a module', false, [row(text, ...more, page2)], '');
   }
 
   // Puts a module in the open design, in place of what is picked if `swap`, then offers what it could join to.
@@ -324,5 +325,9 @@ export function setupModules(page) {
     [seen, at] = [name, Date.now()];
     look().catch(() => {});
   }, 3000);
-  return { list, save, start };
+  const create = setupNewModule({ api, app, signedIn: page.signedIn, saved: (text, id) => done(text, id, button('Add to my design', async () => {
+    dialog.close();
+    await start(id);
+  })) });
+  return { list, save, start, create };
 }

@@ -208,6 +208,9 @@ private slots:
         QCOMPARE(a.pins[3].label, u"D"_s);
         QCOMPARE(model()->harness().wires.size(), size_t(1)); // pin 1 is now A, still wired
         QCOMPARE(web::choices(m_document, {{u"what"_s, u"housings"_s}}).size(), 1);
+        const QJsonObject offered = web::choices(m_document, {{u"what"_s, u"housings"_s}})[0].toObject();
+        QCOMPARE(offered[u"labels"].toArray().size(), 4); // what a new module's plug is made from
+        QCOMPARE(offered[u"maker"].toString(), u"TE"_s);
     }
 
     void drawsTheLayout()

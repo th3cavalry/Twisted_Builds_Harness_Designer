@@ -726,3 +726,24 @@ console.log('all page tests passed');
   assert.deepEqual([...turned([g('1', 'a', 'p', 3), g('2', 'b', 'p'), g('3', 'b', 'c')])], ['2']); // and on past it
   assert.deepEqual([...turned([g('1', 'a', 'b'), g('2', 'b', 'c'), g('3', 'c', 'a'), g('4', 'x', 'y')])], []); // a loop ends
 }
+
+// A new module from its plugs.
+{
+  const { moduleData, nextLabel, plugName, trouble } = await import('./newmodule.js');
+  assert.deepEqual([[], ['1', '2'], ['A', 'B'], ['X1', 'X2'], ['Z'], ['3', '9', '4']].map(nextLabel), ['1', '3', 'C', '3', '2', '10']);
+  assert.equal(plugName('My ECU ', 'A'), 'My ECU A');
+  assert.equal(plugName('My ECU', 'my ecu plug 2'), 'my ecu plug 2');
+  const plug = (id, label, pins) => ({ id, label, part: '', pins: pins.map((l) => ({ id: l, label: l, circuit: l === '1' ? 'CAN high' : '', notes: '' })) });
+  assert.match(trouble({ name: ' ', plugs: [] }).text, /name/);
+  assert.match(trouble({ name: 'E', plugs: [] }).text, /Add a plug/);
+  assert.deepEqual(trouble({ name: 'E', plugs: [plug('p', 'A', [])] }), { text: 'Plug A has no pins yet.', plug: 'p' });
+  assert.match(trouble({ name: 'E', plugs: [plug('p', 'A', ['1', '1'])] }).text, /pin 1 twice/);
+  assert.match(trouble({ name: 'E', plugs: [plug('p', 'A', ['1']), plug('q', 'a', ['1'])] }).text, /Two plugs/);
+  const two = { name: 'My ECU', plugs: [plug('p', 'A', ['1', '2']), plug('q', 'B', ['1'])] };
+  assert.equal(trouble(two), null);
+  const data = moduleData(two);
+  assert.deepEqual(data.connectors.map((c) => [c.label, c.pins.length]), [['My ECU A', 2], ['My ECU B', 1]]);
+  assert.deepEqual(data.ports.map((p) => p.name), ['CAN high', 'CAN high']);
+  const { checkedParts } = await import('../server/library.js');
+  assert.ok(checkedParts(data));
+}
