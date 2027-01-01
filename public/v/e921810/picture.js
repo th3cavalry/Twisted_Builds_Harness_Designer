@@ -41,6 +41,7 @@ function sceneOf(design, near, dressed) {
   if (!layout.segments.length || !wires.length) return loose(wires, connectors);
   const at = new Map(layout.nodes.map((n) => [n.id, { ...n, at: [n.x * near, n.y * near], legs: [] }]));
   const through = bundles(design);
+  const turned = art.turned(layout.segments.map((s) => ({ id: s.id, a: s.a, b: s.b, wires: through.get(s.id) })));
   const segments = layout.segments.map((s) => {
     const [a, b] = [at.get(s.a), at.get(s.b)];
     const mid = art.controlOf(a.at, b.at, s.bend);
@@ -48,6 +49,7 @@ function sceneOf(design, near, dressed) {
     const all = through.get(s.id).slice().sort((p, q) => (p.base + p.id < q.base + q.id ? -1 : 1));
     const step = Math.ceil(all.length / MOST) || 1;
     const some = all.filter((_, i) => i % step === 0);
+    if (turned.has(s.id)) some.reverse();
     const width = art.widthFor(all.length);
     a.legs.push({ d: art.directionAt(a.at, mid, b.at, 0), width });
     b.legs.push({ d: art.directionAt(a.at, mid, b.at, 1).map((v) => -v), width });

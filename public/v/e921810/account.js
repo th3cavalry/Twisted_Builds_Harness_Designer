@@ -405,10 +405,15 @@ async function startAccount(app) {
     pinDialog.showModal();
   }
 
-  async function refresh() {
-    // Without the server (a plain static copy of the site) the bar stays empty.
+  async function refresh(tries = 0) {
     const reply = await fetch('/api/me').catch(() => null);
-    if (!reply || !reply.ok) return;
+    if (!reply || !reply.ok) {
+      // A weak signal or a busy server: what works without an account shows now, and signing in once the server answers.
+      drawBar();
+      // Without the server at all (a plain static copy of the site) it stays at that.
+      if (reply?.status !== 404 && tries < 5) setTimeout(() => refresh(tries + 1), [2, 5, 15, 30, 60][tries] * 1000);
+      return;
+    }
     const me = await reply.json();
     const { user, providers = [], admin: moderator, reports = 0, suggestions = 0, problems = 0 } = me;
     // Not waited for: a harness that is open stays in view. Signing out instead draws the bar again.
@@ -418,9 +423,9 @@ async function startAccount(app) {
     drawBar = () => showBar({ user, providers, reports, suggestions, problems });
     drawBar();
   }
-  let drawBar = () => {};
+  let drawBar = () => showBar({ user: null, providers: [] }); // until the server has answered
   addEventListener('linkchange', () => drawBar());
-  function showBar({ user, providers, reports, suggestions, problems }) {
+  function showBar({ user, providers, reports = 0, suggestions = 0, problems = 0 }) {
     const waiting = reports + suggestions; // modules with a report (for the moderator) or a suggested fix
     const queue = { modules: waiting };
     // A button that opens a short list.
@@ -516,7 +521,7 @@ async function startAccount(app) {
   // The app may be offering to recover unsaved work. That comes first, however long it takes to answer.
   if (['designs', 'module', 'import'].some((k) => query.has(k)))
     while (app.tbhReady() !== true) await new Promise((done) => setTimeout(done, 200));
-  if (query.get('designs')) await download(`/api/designs/${query.get('designs')}`, query.get('name') || 'Harness').catch((e) => alert(e.message));
+  if (query.get('designs')) await download(`/api/designs/${encodeURIComponent(query.get('designs'))}`, query.get('name') || 'Harness').catch((e) => alert(e.message));
   if (query.get('connector')) report(async () => addFactory(await (await api(`/api/factory/${encodeURIComponent(query.get('connector'))}`)).json()))();
   if (query.get('module')) report(() => modules.start(query.get('module')))();
   if (query.get('view') === 'sheet') dispatchEvent(new Event('opensheet'));

@@ -23,7 +23,7 @@ const ICONS = {
   Select: 'M5 3l13 8-6 1.5L9 19z', Wire: 'M4 18c8 0 8-12 16-12M2 18h2M20 6h2', Segment: 'M4 12h16M4 9v6M20 9v6',
   'Add Connector': 'M4 6h11v12H4zM15 9h5M15 12h5M15 15h5', 'Add Splice': 'M2 12h20M12 12l7-7M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5',
   'Add Flying Lead': 'M2 12h13M15 12l5-4M15 12l5 4M15 12h6', 'Add Eyelet': 'M2 12h9M16 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10M16 11v2',
-  Branch: 'M3 12h9l7-7M12 12l7 7', Point: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 3v5M12 16v5M3 12h5M16 12h5', Label: 'M4 6h10l6 6-6 6H4zM8 12h.1',
+  Branch: 'M3 12h9l7-7M12 12l7 7', 'Branch point': 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 3v5M12 16v5M3 12h5M16 12h5', Label: 'M4 6h10l6 6-6 6H4zM8 12h.1',
   'Zip tie': 'M3 12h18M9 7v10M12 7v10M9 7V4h3v3', Note: 'M5 4h14v11l-5 5H5zM14 20v-5h5M8.5 8.5h7M8.5 12h4', 'Zoom to fit': 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   'Add Ground': 'M12 3v9M5 12h14M8 16h8M10.5 20h3', 'Zoom to Fit': 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', 'Add Branch Point': 'M3 12h9l7-7M12 12l7 7',
 };

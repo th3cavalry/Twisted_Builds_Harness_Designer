@@ -141,6 +141,12 @@ export function fillList(list, items, empty, step = 8) {
   else if (empty) list.append(make('li', empty, 'empty'));
 }
 
+// Where someone says they have it from: a link if it is a whole https address, else the words as they are.
+export function sourceOf(text, tag = 'span') {
+  const at = /^https:\/\/\S+$/.test(text) && URL.canParse(text) ? new URL(text) : null;
+  return at ? make('a', at.hostname, { href: at.href, rel: 'noopener noreferrer nofollow' }) : make(tag, text);
+}
+
 export async function whoIs(place) {
   const me = await fetch('/api/me').then((r) => r.json()).catch(() => ({ user: null }));
   const { user, providers = [] } = me;
