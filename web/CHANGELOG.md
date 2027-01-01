@@ -1,3 +1,10 @@
+## 2027-01-01
+
+- **Signing in keeps your work:** sign in from the editor and you come back to it, with the harness you had open, saved or not.
+- **Fixed:** in windows such as Recover Unsaved Work, Export and the parts library, a question or a drop-down list that opened on top did not react, and the editor froze.
+- **Fixed:** the editor could fail to start with an unsaved harness that had something to check.
+- **Fixed:** after you closed the window that offers unsaved work, the properties panel stayed empty until you picked something.
+
 ## 2026-12-31
 
 - **Spreadsheet view:** every project is also a spreadsheet, on the tab beside Layout. One row for each wire: type, paste from Excel, fill down, sort and search. New plugs, pins,
@@ -15,7 +22,6 @@
   Thanks to Dale of Twisted Builds for the report.
 - **Fixed:** wire colors swapped sides at some branch points. Each color now keeps its side all the way through.
 - **Fixed:** on smaller laptops and tablets the two sign-in buttons pushed the menus under the tabs. There is now one Sign in button with both choices.
-- **Fixed:** after you closed the window that offers unsaved work, the properties panel stayed empty until you picked something.
 - **Shorter pages:** modules and factory connectors are listed once you search or pick a kind, eight at a time, instead of all of them at once.
 - **Import** also opens .tbh files.
 - **Fixed:** pasting with Ctrl+V into the pin table did nothing.
@@ -54,12 +60,6 @@
   gone, and only a missing file of our own can hold up a page.
 - **Fixed:** after an update, a page could say "The site is being updated" over and over and never open. An old file kept by the phone or the connection can no
   longer be mixed with new ones, and if a file still does not arrive, the page says which, and you can try again or open it anyway.
-
-## 2027-01-01
-
-- **Signing in keeps your work:** sign in from the editor and you come back to it, with the harness you had open, saved or not.
-- **Fixed:** in windows such as Recover Unsaved Work, Export and the parts library, a question or a drop-down list that opened on top did not react, and the editor froze.
-- **Fixed:** the editor could fail to start with an unsaved harness that had something to check.
 
 ## 2026-12-30
 
