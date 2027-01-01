@@ -16,7 +16,7 @@ const ALSO = { chevy: 'Chevrolet', vw: 'Volkswagen', mercedes: 'Mercedes-Benz', 
 const bare = (s) => s.toLowerCase().replace(/[\s.-]/g, '');
 const tidy = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 // One spelling for each make, so that Chevy and Chevrolet are one place to look.
-export const makeName = (typed) => MAKES.find((m) => bare(m) === bare(tidy(typed))) || ALSO[bare(tidy(typed))] || tidy(typed);
+export const makeName = (typed) => MAKES.find((m) => bare(m) === bare(tidy(typed))) || (Object.hasOwn(ALSO, bare(tidy(typed))) && ALSO[bare(tidy(typed))]) || tidy(typed);
 
 // Plugs that can fire an airbag or carry a deadly voltage.
 export const isSafety = (...texts) => /air ?bag|\bsrs\b|squib|pre ?-?tension|seat ?belt|\bacsm\b|inflator|high ?-?voltage|\bhv\b|traction battery|inverter/i.test(texts.join(' '));

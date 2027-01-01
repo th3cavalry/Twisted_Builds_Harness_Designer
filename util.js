@@ -43,5 +43,33 @@ export const octets = (data) =>
     headers: { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' },
   });
 
-export const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
-export const bodyOf = async (request) => (await request.json().catch(() => null)) || {};
+// Without control characters and those that turn the direction of writing around, with which one text can pass for another.
+const HIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+export const text = (value, max) => (typeof value === 'string' ? value.slice(0, 4 * max + 100).replace(HIDDEN, '').trim().slice(0, max) : '');
+// What a request brings, as an object. Too long, damaged or not an object: {}.
+const MAX_BODY = 300_000;
+export async function bodyOf(request, most = MAX_BODY) {
+  try {
+    const body = JSON.parse(new TextDecoder().decode((await readLimited(request, most)) || new Uint8Array()));
+    return body && typeof body === 'object' && !Array.isArray(body) ? body : {};
+  } catch {
+    return {};
+  }
+}
+
+// What every answer says to the browser. The pages get the rest from public/_headers (web/stamp.py).
+const HEADERS = {
+  'strict-transport-security': 'max-age=31536000', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin',
+};
+export function guarded(reply) {
+  let sent = reply;
+  try {
+    sent.headers.set('x-content-type-options', 'nosniff');
+  } catch { // a redirect or a fetched answer cannot be changed, only copied
+    sent = new Response(reply.body, reply);
+  }
+  for (const [name, value] of Object.entries(HEADERS)) sent.headers.set(name, value);
+  // An answer that is no page has nothing to run or show.
+  if (!sent.headers.has('content-security-policy')) sent.headers.set('content-security-policy', "default-src 'none'; frame-ancestors 'none'");
+  return sent;
+}

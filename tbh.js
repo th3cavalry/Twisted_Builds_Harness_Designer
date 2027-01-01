@@ -4,8 +4,8 @@
 const MAX_UNPACKED = 8_000_000; // bytes of one entry
 
 // One JSON entry of a .tbh file, or null if there is none. Throws on a damaged file.
-export async function readEntry(bytes, wanted) {
-  const text = await readText(bytes, wanted);
+export async function readEntry(bytes, wanted, most) {
+  const text = await readText(bytes, wanted, most);
   return text === null ? null : JSON.parse(text);
 }
 
@@ -26,7 +26,7 @@ const viewOf = (bytes) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byt
 export const entryNames = (bytes) => [...entriesOf(bytes, viewOf(bytes))].map(([name]) => name);
 
 // One text entry of a zip, or null if there is none. Throws on a damaged file.
-export async function readText(bytes, wanted) {
+export async function readText(bytes, wanted, most = MAX_UNPACKED) {
   const view = viewOf(bytes);
   for (const [name, at] of entriesOf(bytes, view)) {
     if (name === wanted) {
@@ -40,7 +40,7 @@ export async function readText(bytes, wanted) {
       let size = 0;
       for await (const chunk of method ? stream.pipeThrough(new DecompressionStream('deflate-raw')) : stream) {
         size += chunk.byteLength;
-        if (size > MAX_UNPACKED) throw new Error('too large');
+        if (size > most) throw new Error('too large');
         chunks.push(chunk);
       }
       return new Blob(chunks).text();

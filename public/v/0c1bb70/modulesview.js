@@ -37,7 +37,7 @@ export function setupModules(page) {
   };
 
   const full = async (id, revision) => {
-    const m = await (await api(`/api/modules/${id}${revision ? `?revision=${revision}` : ''}`)).json();
+    const m = await (await api(`/api/modules/${encodeURIComponent(id)}${revision ? `?revision=${revision}` : ''}`)).json();
     return { ...m, id };
   };
 
@@ -255,7 +255,9 @@ export function setupModules(page) {
 
   async function list() {
     page.searching(); // the search box now looks for modules
-    const { modules } = await (await api(`/api/modules?q=${encodeURIComponent(words.value.trim())}`)).json();
+    const query = words.value.trim();
+    // Nothing until someone looks for it, but one's own are close at hand.
+    const { modules } = !query && !page.signedIn() ? { modules: [] } : await (await api(query ? `/api/modules?q=${encodeURIComponent(query)}` : '/api/modules?from=mine')).json();
     const swappable = !!picked().connectors.length;
     const rows = modules.map((m) => {
       const about = [m.name, `${facts(m)}. By ${m.mine && !m.official ? 'you' : m.author}, ${CHECKED[m.status].toLowerCase()}`, standing(m)];
@@ -273,7 +275,7 @@ export function setupModules(page) {
       return item;
     });
     words.placeholder = 'Name, kind, vehicle or part number';
-    show('Modules', true, rows, 'No module matches. Try fewer words.');
+    show('Modules', true, rows, query ? 'No module matches. Try fewer words.' : 'Type what you are looking for, such as Haltech, CAN gateway or power box.');
   }
 
   // For ?module=<id> links: a whole harness opens as it is, layout and all; anything else goes into the harness that is open.

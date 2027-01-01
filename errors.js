@@ -6,6 +6,7 @@
 import { bodyOf, fail, isAdmin, json, now, sha256, text } from './util.js';
 
 const MOST = 500; // different problems kept
+const MOST_OF_PAGES = 400; // of those, reported by browsers: anyone can send these, and they must not crowd out the server's own
 const KEEP_SECONDS = 90 * 24 * 3600;
 const PER_VISITOR = 20; // a minute, counted in memory only
 
@@ -35,7 +36,7 @@ export async function record(env, { kind, message, stack, page, version, browser
     env.DB.prepare(
       `INSERT INTO errors (id, kind, message, place, page, version, browser, first, last)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8
-       WHERE EXISTS (SELECT 1 FROM errors WHERE id = ?1) OR (SELECT COUNT(*) FROM errors) < ${MOST}
+       WHERE EXISTS (SELECT 1 FROM errors WHERE id = ?1) OR (SELECT COUNT(*) FROM errors WHERE ?2 = 'server' OR kind = 'page') < CASE ?2 WHEN 'server' THEN ${MOST} ELSE ${MOST_OF_PAGES} END
        ON CONFLICT (id) DO UPDATE SET count = count + 1, last = excluded.last, place = excluded.place, page = excluded.page,
          fixed = CASE WHEN fixed = excluded.version THEN fixed ELSE '' END, version = excluded.version, browser = excluded.browser`,
     ).bind(id, kind, what, where, cleaned(page, 80), text(version, 20), text(browser, 60), at),

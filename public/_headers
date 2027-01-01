@@ -1,2 +1,10 @@
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-1XkBqvx/I7tj/Ey14NuLyX/hS8eBZECJXRfwxaB0x2Y=' 'sha256-8PB22tsrByUZSwYnHnS3ijXwNuVm733zrtUDYeP+Pks=' 'sha256-VfPN4Kayj6gRtWfqDsFgwzfno9QQGwCgS/oEhc2P4wM=' 'sha256-yAmqo7BUWq2+s8Z49DCIG4ITjXqz07hPGqP1t6FL5u8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Cross-Origin-Opener-Policy: same-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=()
+  Referrer-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
 /v/*
   Cache-Control: public, max-age=31536000, immutable

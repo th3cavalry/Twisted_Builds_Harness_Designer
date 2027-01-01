@@ -14,7 +14,7 @@ const keyOf = (end) => (end.type === 'pin' ? `pin ${end.connectorId}` : `${end.t
 // What a name on a pin, wire, splice or ground means, so that two blocks can be matched: { kind, level, bus }.
 // Null when it is not something blocks share (an injector, a sensor's own ground).
 export function signalOf(text) {
-  const t = ` ${text.toLowerCase().replace(/[\s_,;:()/-]+/g, ' ')} `;
+  const t = ` ${String(text).slice(0, 200).toLowerCase().replace(/[\s_,;:()/-]+/g, ' ')} `;
   const has = (pattern) => pattern.test(t);
   if (has(/\bcan\b|\bptcan\b|\bkcan\b/)) {
     const level = has(/ (high|hi|h|p) /) ? 'high' : has(/ (low|lo|l|n) /) ? 'low' : '';

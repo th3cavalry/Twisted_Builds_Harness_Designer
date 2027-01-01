@@ -9,6 +9,7 @@ import { startSheet } from './sheet.js';
 import { startSchematic, TOOLS as SCHEMATIC_TOOLS } from './schematic.js';
 import { icon as mark, say, el } from './kit.js';
 import { simple } from './start.js';
+import { canLink, linked, openLinked, openRecent, saveLinked, saveToNew, setupLinked, unlink } from './linked.js';
 import { facesToPrint } from './faces.js';
 
 const $ = (id) => document.getElementById(id);
@@ -59,7 +60,9 @@ export async function startShell(app) {
   // Typing goes back to the drawing after a press.
   const canvases = (node) => [...node.querySelectorAll('*')].flatMap((n) => (n.shadowRoot ? canvases(n.shadowRoot) : n.tagName === 'CANVAS' ? [n] : []));
   const typeInDrawing = () => board ? board.focus() : ($('screen').shadowRoot ? canvases($('screen').shadowRoot) : canvases($('screen')))[0]?.focus();
+  const trouble = (work) => work().catch((e) => say(e.message, true));
   const press = (id, text) => {
+    if (text === 'Save' && linked()) return trouble(saveLinked);
     if (board?.menu(text)) return;
     app.tbhPress(id);
     setTimeout(() => board?.update(), 90); // the View menu's switches
@@ -105,6 +108,13 @@ export async function startShell(app) {
       if (['Arrange', 'Window'].includes(menu.text)) box.classList.add('deep');
       // Read again each time: what is possible changes with the selection.
       const own = () => {
+        if (menu.text === 'File') {
+          const file = linked();
+          const item = (text, run) => Object.assign(make('button', text), { onclick: () => trouble(run) });
+          return [make('hr'), ...(canLink() ? [make('h4', file ? `Linked to ${file.name}` : 'File on this computer'), item('Open and keep linked...', openLinked),
+            item(file ? 'Save to another file...' : 'Save and keep linked...', saveToNew), ...(file ? [item('Stop linking', async () => unlink())] : [])] : []),
+            item('Export as JSON', async () => parts.json())];
+        }
         if (menu.text !== 'View') return [];
         const plain = make('button', 'Simple view');
         plain.setAttribute('aria-checked', simple.on);
@@ -171,12 +181,24 @@ export async function startShell(app) {
     kept('tbh-sheet', on);
     if (on) partsOpen = false;
   }
+  setupLinked(app);
+  addEventListener('linkchange', () => show());
+  addEventListener('openfile', ({ detail }) => (canLink() ? trouble(() => (detail ? openRecent(detail) : openLinked())) : pressNamed('Open...')));
+  // Before the drawing and the app see it: they would save a copy.
+  addEventListener('keydown', (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== 's' || document.querySelector('dialog[open]') || !linked()) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    document.activeElement?.blur?.(); // what is being typed counts
+    trouble(saveLinked);
+  }, true);
   addEventListener('opensheet', () => {
     openSheet(true);
     show();
   });
   let last = '';
   let lastSaid = 'Ready';
+  let appSaid = '';
   let lastName;
   let narrow = innerWidth <= 760;
   let panel = !narrow; // the properties panel is out
@@ -353,15 +375,17 @@ export async function startShell(app) {
       sheet.reset();
     }
     lastName = name;
-    const text = JSON.stringify([!!board, board?.mode, now.tools, now.tabs, now.tab, name, window.tbhUnsaved, partsOpen, sheetOpen]);
+    const text = JSON.stringify([!!board, board?.mode, now.tools, now.tabs, now.tab, name, window.tbhUnsaved, linked()?.name, partsOpen, sheetOpen]);
     if (now.status !== lastSaid) {
       lastSaid = now.status;
-      say(/^(Ready|\d+ .*selected.*|.*selected|Wire .*)?$/s.test(now.status) ? '' : now.status.replace('/tmp/web-files/', ''));
+      const words = /^(Ready|\d+ .*selected.*|.*selected|Wire .*)?$/s.test(now.status) ? '' : now.status.replace('/tmp/web-files/', '');
+      if (words || $('said').textContent === appSaid) say(words); // what the page says stays its full time
+      appSaid = words;
     }
     if (text === last) return;
     last = text;
     $('project-name').textContent = name || 'Untitled harness';
-    $('project-state').textContent = window.tbhUnsaved ? 'Unsaved changes' : '';
+    $('project-state').textContent = window.tbhUnsaved ? 'Unsaved changes' : linked() ? `Saved in ${linked().name}` : '';
     const pick = (title, on, run) => {
       const b = make('button', title);
       if (on) b.setAttribute('aria-current', 'page');

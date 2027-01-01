@@ -2,6 +2,7 @@
 // What an empty harness offers, and the simple view.
 import { el, icon } from './kit.js';
 import { TEMPLATES } from './templates.js';
+import { canLink, forgetFile, recentFiles } from './linked.js';
 
 // web/account.js listens: it can add to the design, import and open files.
 // It starts a moment after this screen shows, so a choice made before that waits for it.
@@ -17,6 +18,8 @@ globalThis.addEventListener?.('startready', () => {
   early = '';
 });
 let listed = false; // the templates are open
+let refreshRecent = () => {};
+globalThis.addEventListener?.('linkchange', () => refreshRecent());
 
 export function startScreen(add) {
   const box = el('div.starts');
@@ -31,9 +34,20 @@ export function startScreen(add) {
       choice('Import a list', 'Pins or wires from Excel, a PDF or a picture', 'file', () => ask('import')),
       choice('Start with an ECU or module', 'With every pin named by its maker', 'connector', () => ask('modules')),
       choice('Type it in a spreadsheet', 'One row for each wire, and the drawing makes itself', 'segment', () => dispatchEvent(new Event('opensheet'))),
+      choice('Open a file', canLink() ? 'A .tbh from here or the desktop app. Save goes back to it' : 'A .tbh from here or the desktop app', 'folder', () => openFile()),
       choice('Start from nothing', 'Add a connector, then drag from pin to pin', 'plus', add)),
-    el('button.quiet', { type: 'button', onclick: () => ask('example') }, 'Look around a finished harness'),
+    el('button.quiet', { type: 'button', onclick: () => ask('example') }, 'Look around a finished harness'), recent,
   ]));
+  // Files of this computer that were open before.
+  const recent = el('div.recent', { hidden: true });
+  const openFile = (file) => dispatchEvent(new CustomEvent('openfile', { detail: file }));
+  const drawRecent = () => recentFiles().then((files) => {
+    recent.hidden = !files.length;
+    recent.replaceChildren(el('h3', {}, 'Files on this computer'), ...files.slice(0, 4).map((file) => el('div', {}, el('button.quiet', { type: 'button', onclick: () => openFile(file) }, icon('file'), file.name),
+      el('button.quiet', { type: 'button', title: 'Remove from this list', 'aria-label': `Remove ${file.name} from this list`, onclick: () => forgetFile(file.id).then(drawRecent) }, icon('close')))));
+  });
+  drawRecent();
+  refreshRecent = drawRecent;
   const show = (on) => {
     listed = on;
     draw();

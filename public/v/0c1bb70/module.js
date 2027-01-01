@@ -3,12 +3,12 @@
 import { KINDS_OF_MODULE, compare, firmwareInWords, firmwareNames, inWords, withFirmware } from './blocks.js';
 import { drawFace, faceOf } from './faces.js';
 import { colorName, paint } from './kit.js';
-import { CHECKED, aboutFields, api, askFor, count, day, facts, forkIt, make, pageOf, post, standing, tags, votes, whoIs } from './modulekit.js';
+import { CHECKED, aboutFields, api, askFor, count, day, facts, forkIt, make, pageOf, post, standing, tags, votes, sourceOf, whoIs } from './modulekit.js';
 import { harnessPicture } from './picture.js';
 import { readDesign } from './tbh.js';
 
 const place = document.getElementById('module');
-const id = new URLSearchParams(location.search).get('id') || '';
+const id = new URLSearchParams(location.search).get('id')?.match(/^[0-9a-f-]{36}$/)?.[0] || '00000000-0000-0000-0000-000000000000';
 let me = {};
 let m = null;
 
@@ -189,7 +189,7 @@ function firmwareList() {
   if (!m.data.firmware?.length) return [];
   return [make('h2', 'Firmware'), list(m.data.firmware.map((f) => {
     const row = entry(make('strong', f.name), saysFirmware(f));
-    if (f.source) row.append(/^https:\/\/\S+$/.test(f.source) ? make('a', new URL(f.source).hostname, { href: f.source, rel: 'noopener nofollow' }) : make('small', f.source));
+    if (f.source) row.append(sourceOf(f.source, 'small'));
     if (m.mine) row.append(button('Remove', async () => {
       if (!confirm(`Remove firmware ${f.name}? Harnesses that have it picked keep their pins.`)) return;
       await post(path('/firmware'), { remove: f.name });
@@ -337,7 +337,7 @@ async function draw() {
   fact("Checked, in the owner's word", CHECKED[m.status]);
   if (m.source) {
     const from = make('dd');
-    from.append(/^https:\/\//.test(m.source) ? make('a', new URL(m.source).hostname, { href: m.source, rel: 'noopener nofollow' }) : m.source);
+    from.append(sourceOf(m.source));
     fact('Information from', from);
   }
   if (!me.user || m.mine) fact('Votes', votes(m));

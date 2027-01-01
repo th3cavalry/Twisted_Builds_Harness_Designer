@@ -267,3 +267,4 @@ dialog.whatchanged { width: min(820px, 100vw); max-width: none; max-height: 92vh
   #tabs button { font-size: 14px; } #sheet header { flex-wrap: wrap; padding: 8px; } #sheet .find { flex: 1; } #sheet .find input { width: 100%; font-size: 16px; } #sheet .told { order: 9; flex-basis: 100%; margin: 0; } #sheet header button span { display: none; } #sheet .told button { min-height: 38px; }
   #sheet td { height: 42px; } #sheet td input { font-size: 16px; min-height: 40px; } #sheet thead button { min-height: 40px; } #sheet nav button { flex: 1; min-height: 46px; } #sheet nav { padding-bottom: env(safe-area-inset-bottom); }
 }
+.recent { margin-top: 14px; text-align: left; } .recent h3 { margin: 0 0 4px; font-size: 15px; } .recent div { display: flex; justify-content: space-between; } .recent div button { width: auto; margin: 0; } .recent[hidden] { display: none; }
