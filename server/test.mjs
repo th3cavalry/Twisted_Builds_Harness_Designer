@@ -623,4 +623,48 @@ for (const table of ['versions', 'bench']) assert.equal(rows(table), 0, table);
   assert.equal(rows('factory') + rows('factory_fits'), 0);
   assert.equal(rows('ideas', 'item_id NOT IN (SELECT id FROM modules)'), 0);
 }
+{ // what the security review of 2026-12-31 found
+  const reply = async (path, cookie, method = 'GET', body) => { const r = await call(path, { method, cookie, body: body && JSON.stringify(body) }); return [r.status, await r.json().catch(() => null), r]; };
+  person = 31;
+  const me = await signIn('github');
+  person = 32;
+  const them = await signIn('github');
+  const say = { name: 'Quiet', kind: 'ecu', fits: '', about: '', source: '', status: 'untested', visibility: 'private', origin: 'stock', change: 'x' };
+  const data = (label, more = {}) => ({ connectors: [{ id: 'c', label, pins: [{ id: 'p', label: '1' }] }], wires: [], splices: [], freeEnds: [], ports: [], ...more });
+  const put = async (path, method, about) => { const body = new FormData(); body.append('about', JSON.stringify(about)); const r = await call(path, { method, cookie: me, body }); return [r.status, await r.json()]; };
+  // What a module said while it was private stays private, even if all happens within a second.
+  const [, { id }] = await put('/api/modules', 'POST', { ...say, data: data('VIN 123') });
+  assert.equal((await put(`/api/modules/${id}`, 'PUT', { ...say, data: data('Clean') }))[0], 200);
+  assert.equal((await reply(`/api/modules/${id}/about`, me, 'PUT', { ...say, visibility: 'public' }))[0], 200);
+  assert.equal((await reply(`/api/modules/${id}?revision=1`, them))[0], 404);
+  assert.deepEqual((await reply(`/api/modules/${id}`, them))[1].versions.map((v) => v.revision), [2]);
+  assert.equal((await reply(`/api/modules/${id}?revision=1`, me))[0], 200, 'its owner still has it');
+  // Too many items, and words that a slow pattern would take minutes over.
+  assert.equal((await put('/api/modules', 'POST', { ...say, data: data('Many', { connectors: Array.from({ length: 1001 }, (_, i) => ({ id: `c${i}`, pins: [] })) }) }))[0], 400);
+  const { signalOf } = await import('./blocks.js');
+  const start = performance.now();
+  signalOf('map '.repeat(250_000));
+  assert.ok(performance.now() - start < 200);
+  assert.equal((await reply('/api/factory?make=constructor'))[0], 200);
+  // A long body is not read to its end, and names cannot hide or turn text around.
+  assert.equal((await reply(`/api/modules/${id}/comments`, them, 'POST', { text: 'x'.repeat(400_000) }))[0], 400);
+  assert.equal((await reply(`/api/modules/${id}/comments`, them, 'POST', { text: 'a\u202eb\u0000c' }))[0], 200);
+  assert.equal((await reply(`/api/modules/${id}/comments`))[1].comments[0].text, 'abc');
+  // Every answer says what the browser must not do with it.
+  for (const path of ['/api/me', '/source', '/api/nothing', '/auth/github']) {
+    const { headers } = (await reply(path))[2];
+    for (const [name, value] of [['x-content-type-options', 'nosniff'], ['x-frame-options', 'DENY'], ['content-security-policy', "default-src 'none'; frame-ancestors 'none'"]]) assert.equal(headers.get(name), value, `${path} ${name}`);
+  }
+  // Too much at once.
+  env.READS = env.WRITES = { limit: async () => ({ success: false }) };
+  assert.equal((await reply('/api/me'))[0], 429);
+  delete env.READS;
+  delete env.WRITES;
+  // Browsers cannot crowd the server's own faults out of the list.
+  const { record } = await import('./errors.js');
+  for (let i = 0; i < 420; i++) await record(env, { kind: 'page', message: `Fault ${'abcdefghij'[i % 10]}${'abcdefghij'[Math.floor(i / 10) % 10]}${'abcdefghij'[Math.floor(i / 100)]}`, stack: '', page: 'x', version: '', browser: '' });
+  await record(env, { kind: 'server', message: 'Ours', stack: '', page: 'x', version: '', browser: '' });
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM errors WHERE kind = 'page'").get().n, 400);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM errors WHERE message = 'Ours'").get().n, 1);
+}
 console.log('all server tests passed');

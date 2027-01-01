@@ -16,8 +16,23 @@ class Tr
 
 namespace {
 
-QString field(const QString &value)
+// A cell that a spreadsheet would run as a formula gets a leading ', as in web/benchlist.js: a harness can come from anyone.
+QString plain(const QString &value)
 {
+    if (value.startsWith(QLatin1Char('=')) || value.startsWith(QLatin1Char('@')))
+        return QLatin1Char('\'') + value;
+    if (value.startsWith(QLatin1Char('+')) || value.startsWith(QLatin1Char('-'))) {
+        for (const QChar c : value) {
+            if (c == QLatin1Char('(') || c == QLatin1Char('|') || c == QLatin1Char('!'))
+                return QLatin1Char('\'') + value;
+        }
+    }
+    return value;
+}
+
+QString field(const QString &typed)
+{
+    const QString value = plain(typed);
     if (value.contains(QLatin1Char(',')) || value.contains(QLatin1Char('"')) || value.contains(QLatin1Char('\n'))
         || value.contains(QLatin1Char('\r'))) {
         QString escaped = value;

@@ -18,11 +18,15 @@ const MAX_STORED = 40_000_000; // per person, earlier versions included
 const MAX_PUBLISHED = 20; // made public per person in a day
 const KEEP = 20; // versions of each module
 const PAGE = 100;
+const MOST_ITEMS = { connectors: 1000, wires: 10_000, splices: 5000, freeEnds: 5000, ports: 10_000, cables: 5000 }; // in one module
+const MOST_PINS = 10_000;
 export const OFFICIAL = 'project2'; // users.id of project2.build, who owns the modules in web/modules.js
 
 // Only what a module may hold, with every reference pointing at something in it. Null if it is not a module.
 export function checkedParts(data) {
   if (!data || typeof data !== 'object' || LISTS.some((l) => !Array.isArray(data[l]))) return null;
+  if (Object.entries(MOST_ITEMS).some(([l, most]) => data[l]?.length > most)) return null;
+  if (data.connectors.reduce((n, c) => n + (c?.pins?.length || 0), 0) > MOST_PINS) return null;
   const ends = new Set();
   const add = (key) => !ends.has(key) && !!ends.add(key);
   const named = (x) => x && typeof x === 'object' && typeof x.id === 'string' && x.id.length > 0 && x.id.length < 80;
@@ -44,7 +48,7 @@ export function checkedParts(data) {
 // The same lists out of a .tbh file. A pin that carries something shared and has no wire is where other things join.
 export async function partsOf(bytes) {
   const lists = {};
-  for (const l of ['connectors', 'wires', 'splices', 'freeEnds', 'cables']) lists[l] = (await readEntry(bytes, `${l}.json`)) || [];
+  for (const l of ['connectors', 'wires', 'splices', 'freeEnds', 'cables']) lists[l] = (await readEntry(bytes, `${l}.json`, 4 * MAX_DATA)) || [];
   if (Object.values(lists).some((l) => !Array.isArray(l))) return null;
   if (!checkedParts({ ...lists, ports: [] })) return null;
   lists.wires = lists.wires.map((w) => ({ ...w, routeSegmentIds: [] }));
@@ -301,13 +305,13 @@ export async function modules(request, env, user, url, id, action, other, answer
   if (method === 'GET' && !action) {
     if (url.searchParams.has('revision')) {
       const wanted = Number(url.searchParams.get('revision'));
-      const row = wanted === 0 && !own ? null
+      const row = !mine && wanted < m.shown_from ? null
         : await db.prepare('SELECT data, change FROM module_versions WHERE module_id = ? AND revision = ?').bind(id, wanted).first();
       return row ? json({ id, name: m.name, revision: wanted, change: row.change, data: JSON.parse(row.data) }) : fail(404, 'That version is no longer kept.');
     }
     const [module, versions, forks, suggestions, ideas, data] = await Promise.all([
       db.prepare(`SELECT ${COLUMNS} WHERE m.id = ?3`).bind(me, admin ? 1 : 0, id).first(),
-      db.prepare('SELECT revision, change, updated FROM module_versions WHERE module_id = ? AND revision > 0 ORDER BY revision DESC').bind(id).all(),
+      db.prepare('SELECT revision, change, updated FROM module_versions WHERE module_id = ? AND revision >= ? ORDER BY revision DESC').bind(id, mine ? 1 : m.shown_from).all(),
       db.prepare(`SELECT f.id, f.name, users.name AS author, f.origin, f.changed FROM modules AS f JOIN users ON users.id = f.user_id
         WHERE f.fork_of = ? AND (f.visibility = 'public' OR f.user_id = ?) ORDER BY f.updated DESC LIMIT 50`).bind(id, me).all(),
       user ? db.prepare(`SELECT s.id, s.note, s.state, s.reply, s.created, users.name AS author, s.user_id = ?2 AS yours FROM suggestions AS s JOIN users ON users.id = s.user_id
@@ -371,8 +375,9 @@ export async function modules(request, env, user, url, id, action, other, answer
     await db.batch([
       db.prepare(
         `UPDATE modules SET name = ?, kind = ?, fits = ?, about = ?, source = ?, status = ?, visibility = ?, origin = ?,
+           shown_from = CASE WHEN visibility = 'private' AND ? = 'public' THEN revision ELSE shown_from END,
            published = CASE WHEN visibility = 'private' AND ? = 'public' THEN ? ELSE published END, notice = CASE WHEN ? = 'public' THEN '' ELSE notice END WHERE id = ?`,
-      ).bind(about.name, about.kind, about.fits, about.about, about.source, about.status, about.visibility, origin, about.visibility, now(), about.visibility, id),
+      ).bind(about.name, about.kind, about.fits, about.about, about.source, about.status, about.visibility, origin, about.visibility, about.visibility, now(), about.visibility, id),
       ...(origin === m.origin ? [] : [db.prepare(
         'UPDATE modules SET fork_origin = ?1, origin = CASE WHEN changed THEN origin ELSE ?1 END WHERE fork_of = ?2 AND fork_revision = ?3',
       ).bind(origin, id, m.revision)]),

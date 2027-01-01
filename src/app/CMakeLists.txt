@@ -148,4 +148,6 @@ qt_add_translations(TARGETS tbh_app_lib
 target_sources(tbh_app_lib PRIVATE ui/WebData.h ui/WebData.cpp ui/WebLayout.h ui/WebLayout.cpp ui/WebSchematic.h ui/WebSchematic.cpp ui/WebChecks.h ui/WebChecks.cpp)
 if(EMSCRIPTEN)
     target_sources(tbh_app_lib PRIVATE ui/WebBridge.h ui/WebBridge.cpp ui/WebShell.h ui/WebShell.cpp)
+    # No code made from text: the pages forbid it (web/stamp.py).
+    target_link_options(tbh_app_lib INTERFACE -sDYNAMIC_EXECUTION=0)
 endif()

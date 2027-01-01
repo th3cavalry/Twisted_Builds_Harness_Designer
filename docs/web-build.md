@@ -193,3 +193,26 @@ web/suppliers.js has the search addresses (checked by hand on 2026-12-31). They 
   SHA-256 is compared with what was last read or written; if it differs the person chooses. It is also looked at every 4 seconds and when the page gets the focus.
   Handles of the last files are in IndexedDB `loomwerks-linked`. The desktop app needs no change: it opens and saves the same file.
 - `web/json.js`: export and import, documented in `docs/json.md`.
+
+## Security
+
+Reviewed and attacked on 2026-12-31: `server/test.mjs` (last block) keeps what was found from coming back.
+
+- **Policy:** `web/stamp.py` writes `_headers` with a Content-Security-Policy: scripts only from files of ours or by the hash of what is inside a page. No `onclick="..."` in
+  a page, no `eval`; the engine is linked with `-sDYNAMIC_EXECUTION=0`. `server/worker.js` widens `connect-src` for `/edit` only, for a person's own AI. Before the
+  built-in page reader opens, `https://challenges.cloudflare.com` has to go into `script-src` and `frame-src` for its bot check.
+- **Other people's text** goes into a page with `textContent` only, and links with `sourceOf()` in `web/modulekit.js`.
+- **Limits:** `bodyOf()` reads at most 300,000 bytes; `MOST_ITEMS` in `server/library.js` caps what is in a module; the bindings `READS` and `WRITES`
+  (`ratelimits` in `wrangler.jsonc`) cap requests for each address in a minute.
+- **Modules made public** show versions from `shown_from` on. Earlier ones are their owner's.
+
+## Getting the database back
+
+D1 keeps its own history (Time Travel) without being asked: 30 days on the paid Workers plan, 7 on the free one. To see where it can go back to, and to go back:
+
+```sh
+wrangler d1 time-travel info loomwerks
+wrangler d1 time-travel restore loomwerks --timestamp=2026-12-31T12:00:00Z
+```
+
+A restore replaces the whole database, and prints a bookmark that undoes it. For a copy outside Cloudflare: `wrangler d1 export loomwerks --remote --output=loomwerks.sql`.

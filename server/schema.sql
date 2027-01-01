@@ -142,6 +142,9 @@ CREATE TABLE IF NOT EXISTS modules (
   created INTEGER NOT NULL,
   updated INTEGER NOT NULL,
   published INTEGER NOT NULL, -- when it was made public, 0 if never
+  -- The oldest version others may see: the one it had when it was made public. Added 2026-12-31; on an older database first run
+  -- ALTER TABLE modules ADD COLUMN shown_from INTEGER NOT NULL DEFAULT 1;
+  shown_from INTEGER NOT NULL DEFAULT 1,
   notice TEXT NOT NULL DEFAULT '', -- why the moderator made it private
   -- Of a fork: the original (which can be gone), the version it last matched and that version's tag, and whether it differs from it.
   fork_of TEXT,

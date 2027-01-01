@@ -94,3 +94,5 @@ if (user) {
   $('hero').hidden = false;
   design('example.tbh').then((d) => $('hero-picture').append(harnessPicture(d, { near: 0.8, lens: true }))).catch(() => {});
 }
+
+$('beta-report').onclick = () => window.reportProblem?.();

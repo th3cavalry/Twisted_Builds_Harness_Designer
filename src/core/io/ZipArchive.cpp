@@ -17,7 +17,7 @@ class Tr
 
 namespace {
 
-// Refuse absurd entries (corrupt or malicious files) instead of allocating them.
+// Refuse absurd entries (corrupt or malicious files) instead of allocating them: this many bytes in all of them together.
 constexpr mz_uint64 kMaxEntryBytes = 256ull * 1024 * 1024;
 
 void setError(QString *error, const QString &message)
@@ -38,6 +38,7 @@ std::optional<ZipEntries> readZip(const QByteArray &archive, QString *error)
 
     ZipEntries entries;
     std::optional<ZipEntries> result;
+    mz_uint64 total = 0;
     const mz_uint count = mz_zip_reader_get_num_files(&zip);
     for (mz_uint i = 0; i < count; ++i) {
         mz_zip_archive_file_stat stat;
@@ -49,7 +50,8 @@ std::optional<ZipEntries> readZip(const QByteArray &archive, QString *error)
         if (stat.m_is_directory)
             continue;
         const QString name = QString::fromUtf8(stat.m_filename);
-        if (stat.m_uncomp_size > kMaxEntryBytes) {
+        total += stat.m_uncomp_size;
+        if (stat.m_uncomp_size > kMaxEntryBytes || total > kMaxEntryBytes) {
             setError(error, Tr::tr("The container entry \"%1\" is too large.").arg(name));
             mz_zip_reader_end(&zip);
             return std::nullopt;

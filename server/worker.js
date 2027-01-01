@@ -11,7 +11,7 @@ import { factory, findFactory, removeFactory } from './factory.js';
 import { OFFICIAL, findConnectors, modules, removeModules } from './library.js';
 import { agree, mustAgree, notices, termsFor } from './notices.js';
 import { promptFor, SCHEMA } from './prompt.js';
-import { bodyOf, fail, isAdmin, json, now, octets, randomToken, readLimited, sha256, text } from './util.js';
+import { bodyOf, fail, guarded, isAdmin, json, now, octets, randomToken, readLimited, sha256, text } from './util.js';
 
 const SOURCE = 'https://github.com/th3cavalry/loomwerks'; // the one place to change it
 const HOME = 'loomwerks.project2.build';
@@ -22,6 +22,7 @@ const SESSION_SECONDS = 30 * 24 * 3600;
 const KEEP_VERSIONS = 10; // earlier saves kept per design
 const MAX_STORED = 40_000_000; // bytes per person, earlier saves included
 const MAX_NOTES = 400_000; // characters of bench notes per person and design
+const MAX_ALL_NOTES = 8_000_000; // and per person
 
 const PROVIDERS = {
   google: {
@@ -43,7 +44,10 @@ const PROVIDERS = {
 };
 
 // Nobody may look like the site itself.
-const displayName = (name) => (/project\s*2\W*build|loomwerks/i.test(name || '') ? 'User' : String(name || 'User').slice(0, 100));
+const displayName = (name) => {
+  const shown = text(String(name || ''), 100);
+  return !shown || /project\s*2\W*build|loomwerks/i.test(shown.normalize('NFKC').replace(/[\u200b-\u200d\u2060]/g, '')) ? 'User' : shown;
+};
 
 function cookie(request, name) {
   for (const part of (request.headers.get('cookie') || '').split(';')) {
@@ -211,14 +215,21 @@ async function bench(request, env, user, item) {
     return json({ notes: row ? JSON.parse(row.data) : {} });
   }
   if (request.method !== 'PUT') return fail(405, 'Method not allowed.');
-  const changes = await request.json().catch(() => null);
+  const sent = await readLimited(request, 4 * MAX_NOTES);
+  if (!sent) return fail(413, 'Too many notes.');
+  let changes = null;
+  try {
+    changes = JSON.parse(new TextDecoder().decode(sent));
+  } catch {
+    // answered below
+  }
   if (!changes || typeof changes !== 'object' || Array.isArray(changes)) return fail(400, 'Those are not notes.');
   const patch = JSON.stringify(changes);
   if (patch.length > MAX_NOTES) return fail(413, 'Too many notes.');
-  const { others } = await env.DB.prepare('SELECT COUNT(*) AS others FROM bench WHERE user_id = ? AND item_id != ?')
+  const { others, size } = await env.DB.prepare('SELECT COUNT(*) AS others, COALESCE(SUM(length(data)), 0) AS size FROM bench WHERE user_id = ? AND item_id != ?')
     .bind(user.id, item)
     .first();
-  if (others >= 2 * MAX_DESIGNS) return fail(409, 'You have notes on too many designs.');
+  if (others >= 2 * MAX_DESIGNS || size + patch.length > MAX_ALL_NOTES) return fail(409, 'You have notes on too many designs.');
   const saved = await env.DB.prepare(
     `INSERT INTO bench (user_id, item_id, data) VALUES (?1, ?2, json_patch('{}', ?3))
      ON CONFLICT (user_id, item_id) DO UPDATE SET data = json_patch(data, ?3) WHERE length(json_patch(data, ?3)) <= ?4
@@ -272,6 +283,13 @@ async function designs(request, env, user, url, id) {
   return fail(405, 'Method not allowed.');
 }
 
+// A person clicking about never gets here; a program that copies or fills the site does. Counted by Cloudflare for each address
+// (`ratelimits` in wrangler.jsonc). Without the bindings nothing is counted.
+async function tooFast(request, env) {
+  const limit = request.method === 'GET' ? env.READS : env.WRITES;
+  return !!limit && !(await limit.limit({ key: request.headers.get('cf-connecting-ip') || '' }).catch(() => ({ success: true }))).success;
+}
+
 async function handle(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -292,6 +310,8 @@ async function handle(request, env) {
 
   if (/^\/engine-[0-9a-f]{12}(\.wasm|-\d+\.part)$/.test(path)) return engine(request, env);
   if (!path.startsWith('/api/')) return env.ASSETS ? page(env, request) : fail(404, 'Not found.');
+
+  if (await tooFast(request, env)) return fail(429, 'That was a lot at once. Wait a minute and try again.');
 
   // The machine that reads pages signs in with its own key, not a cookie.
   if (path.startsWith('/api/reader/')) return reader(request, env, path.slice('/api/reader/'.length));
@@ -433,6 +453,9 @@ async function page(env, request) {
   const send = (body, from, status) => {
     const sent = new Response(body, { status: status || from.status, headers: from.headers });
     sent.headers.set('Cache-Control', 'public, max-age=0, must-revalidate, no-transform');
+    // The editor can ask an AI of the person's own, wherever that is.
+    const policy = sent.headers.get('Content-Security-Policy');
+    if (policy && /^\/edit(\.html)?$/.test(url.pathname)) sent.headers.set('Content-Security-Policy', policy.replace("connect-src 'self'", "connect-src 'self' https: http://localhost:* http://127.0.0.1:*"));
     if (status || typeof body === 'string') for (const name of ['ETag', 'Content-Length']) sent.headers.delete(name); // no longer the published file
     return sent;
   };
@@ -453,6 +476,9 @@ async function page(env, request) {
 
 // A fault of ours is written down (server/errors.js) and answered plainly, instead of with Cloudflare's error page.
 async function answer(request, env, context) {
+  return guarded(await reply(request, env, context));
+}
+async function reply(request, env, context) {
   try {
     return await handle(request, env);
   } catch (e) {

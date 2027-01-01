@@ -516,7 +516,7 @@ async function startAccount(app) {
   // The app may be offering to recover unsaved work. That comes first, however long it takes to answer.
   if (['designs', 'module', 'import'].some((k) => query.has(k)))
     while (app.tbhReady() !== true) await new Promise((done) => setTimeout(done, 200));
-  if (query.get('designs')) await download(`/api/designs/${query.get('designs')}`, query.get('name') || 'Harness').catch((e) => alert(e.message));
+  if (query.get('designs')) await download(`/api/designs/${encodeURIComponent(query.get('designs'))}`, query.get('name') || 'Harness').catch((e) => alert(e.message));
   if (query.get('connector')) report(async () => addFactory(await (await api(`/api/factory/${encodeURIComponent(query.get('connector'))}`)).json()))();
   if (query.get('module')) report(() => modules.start(query.get('module')))();
   if (query.get('view') === 'sheet') dispatchEvent(new Event('opensheet'));

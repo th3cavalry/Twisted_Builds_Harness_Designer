@@ -13,11 +13,13 @@ Checked on 2026-12-31, on the unpublished branch. The AI page reader is left out
 ## Still to do
 
 - [ ] Sign in with Google and with GitHub on the live site: save, open on a phone, share a module, sign out, delete a test account.
-- [ ] Try the editor and Bench view on an iPhone and in Firefox.
+- [x] Firefox 162 and WebKit 2.52 (the engine of Safari) on Linux: every page, the editor, spreadsheet, Bench view (2026-12-31).
+- [ ] Try the editor and Bench view on a real iPhone.
 - [ ] Print a cut list, labels and a full-size board on a real printer, and measure the board.
 - [ ] Send a test message to help@project2.build and see it arrive.
 - [ ] Register the copyright agent, and put its number on the terms page.
 - [ ] Decide how the database is backed up, and restore a copy once to see that it works.
-- [ ] Say "beta" on the home page, with where to send problems.
+- [x] Say "beta" on the home page, with where to send problems.
+- [x] Security review and attack tests (docs/web-build.md, Security).
 - [ ] Ask three to five people to build a small harness without help, and write down where they stop.
 - [ ] If a donation page is ever added: one small footer link, nothing extra for donors, and look again at "noncommercial" in the Terms and footers first.

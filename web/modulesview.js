@@ -37,7 +37,7 @@ export function setupModules(page) {
   };
 
   const full = async (id, revision) => {
-    const m = await (await api(`/api/modules/${id}${revision ? `?revision=${revision}` : ''}`)).json();
+    const m = await (await api(`/api/modules/${encodeURIComponent(id)}${revision ? `?revision=${revision}` : ''}`)).json();
     return { ...m, id };
   };
 

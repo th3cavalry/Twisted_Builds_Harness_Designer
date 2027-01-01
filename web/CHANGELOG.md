@@ -3,6 +3,9 @@
 - **Spreadsheet view:** every project is also a spreadsheet, on the tab beside Layout. One row for each wire: type, paste from Excel, fill down, sort and search. New plugs, pins,
   splices and grounds are made as you name them, and the drawing follows at once. On a wide screen, "Drawing beside it" shows both. Pins and Plugs have sheets of
   their own, and one Undo takes back a whole paste.
+- **Safer:** the whole site was attacked and reviewed before the beta. The pages now refuse to run any script that is not ours, and no other site can show them inside its own.
+  What a module said while it was private stays private when you make it public. Limits on size and speed keep one program from slowing the site for everyone.
+- **Fixed:** a module whose source was a broken link did not open for anyone. Parts lists saved as CSV can no longer carry a formula into your spreadsheet.
 - **One file for the desktop app and Loomwerks:** in Chrome or Edge on a computer, File > Open and keep linked opens a .tbh file and Save writes back to that same file. Keep it in a
   synced folder such as Dropbox or OneDrive and it follows you. If another program or computer saved it in the meantime, you are told, and you choose which to keep;
   nothing is overwritten without asking. Files you used are listed on the start screen. In other browsers, open and download files as before.

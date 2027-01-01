@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """stamp.py FOLDER VERSION: marks the published pages and scripts, for web/load.js, and compresses the app."""
+import base64
 import gzip
 import hashlib
 import json
@@ -84,4 +85,24 @@ if not {"bench.js", "tbh.js", "agree.js", "site.css"} <= bench or not fonts:
 for page in folder.glob("*.html"):
     text = re.sub(r'(\b(?:src|href)=")([\w-]+\.(?:js|css))(?=")', moved, page.read_text())
     page.write_text(re.sub(r"((?:from |import\()'\./)([\w-]+\.js)(?=')", moved, text))
-(folder / "_headers").write_text("/v/*\n  Cache-Control: public, max-age=31536000, immutable\n")
+# What the pages may do. Only scripts of ours run: those in files, and the ones inside the pages by their hash, so that text
+# someone typed can never run as one. Nobody can show the site inside theirs. server/worker.js lets the editor reach further.
+inside = {body for page in folder.glob("*.html") for body in re.findall(r"<script(?: type=\"module\"| data-version=\"[^\"]*\")*>(.*?)</script>", page.read_text(), re.S)}
+if any(re.search(r"<[^>]+ on[a-z]+=", re.sub(r"<script.*?</script>", "", page.read_text(), flags=re.S)) for page in folder.glob("*.html")):
+    sys.exit("a page has a script in an attribute, which would not run")
+hashes = " ".join(sorted("'sha256-" + base64.b64encode(hashlib.sha256(body.encode()).digest()).decode() + "'" for body in inside))
+policy = "; ".join(["default-src 'self'", f"script-src 'self' 'wasm-unsafe-eval' {hashes}", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:",
+                    "connect-src 'self'", "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"])
+if len(policy) > 1900: # Cloudflare takes 2000 characters a line
+    sys.exit("the content security policy is too long")
+(folder / "_headers").write_text(f"""/*
+  Content-Security-Policy: {policy}
+  Cross-Origin-Opener-Policy: same-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=()
+  Referrer-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+/v/*
+  Cache-Control: public, max-age=31536000, immutable
+""")

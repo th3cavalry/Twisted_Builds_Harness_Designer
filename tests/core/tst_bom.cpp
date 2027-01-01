@@ -223,6 +223,19 @@ private slots:
         QVERIFY(!bomToCsv(buildBom(bomSample(), bomLibrary()), Units::Millimeters).contains(u"Splice coverings"_s));
     }
 
+    // A harness can come from anyone: a cell that a spreadsheet would run as a formula gets a leading '.
+    void csvHasNoFormulas()
+    {
+        Harness h = bomSample();
+        QVERIFY(h.wires.size() > 1);
+        h.wires[0].name = u"=HYPERLINK(\"http://x\")"_s;
+        h.wires[1].name = u"+12V"_s;
+        const QString csv = bomToCsv(buildBom(h, bomLibrary()), Units::Millimeters);
+        QVERIFY(csv.contains(u"\"'=HYPERLINK(\"\"http://x\"\")\""_s));
+        QVERIFY(!csv.contains(u"\"=HYPERLINK"_s));
+        QVERIFY(csv.contains(u",+12V,"_s));
+    }
+
     // A splice with only factory wires is already in the vehicle: its covering is not cut or
     // bought, nor checked. With one wire to build landing on it, it is (S1: w2 and w3).
     void factorySpliceCoverings()

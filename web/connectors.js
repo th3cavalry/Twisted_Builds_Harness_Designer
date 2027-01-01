@@ -343,10 +343,10 @@ function fill(was, start) {
   me = await whoIs(document.getElementById('who'));
   const query = new URLSearchParams(location.search);
   const edit = query.get('edit');
-  if (query.get('id')) return one(query.get('id'));
+  if (query.get('id')) return one(encodeURIComponent(query.get('id')));
   if (query.has('add') || edit) {
     if (!me.user) return void place.replaceChildren(make('h1', 'Sign in first'), make('p', 'What you share has your name on it, so that people can ask and you can correct it.'), signIn('Sign in'));
-    return fill(edit ? await get(`/api/factory/${edit}`) : null, query.has('add') ? sharedConnector() : null);
+    return fill(edit ? await get(`/api/factory/${encodeURIComponent(edit)}`) : null, query.has('add') ? sharedConnector() : null);
   }
   return browse();
 })().catch((e) => {
