@@ -62,30 +62,40 @@ export function setupModules(page) {
     if (!page.signedIn()) throw new Error('Sign in first. Modules are saved to your account.');
     await ready();
     const opened = last?.name === app.tbhName() ? last.id : null; // null once another harness is open
-    const chosen = picked();
-    const some = !whole && chosen.connectors.length > 0;
+    let chosen = picked();
     const bytes = snapshot();
     const now = await design(bytes);
     if (!now.connectors.length) throw new Error('There is nothing to save yet. Add a connector first.');
     const everything = Object.fromEntries(['connectors', 'splices', 'freeEnds'].map((l) => [l, now[l].map((x) => x.id)]));
-    const data = withPorts(cutOut(now, some ? chosen : everything));
     const { modules } = await (await api('/api/modules?from=mine')).json();
     const own = modules.filter((m) => !m.official);
+    // The plug drawn last is still picked, and alone it is rarely all that was meant. So with several plugs they are listed.
+    const all = now.connectors;
+    const copies = new Set(all.filter((c) => c.block && chosen.connectors.includes(c.id)).map((c) => c.block.copy));
+    const start = new Set(!chosen.connectors.length || (chosen.connectors.length === 1 && !now.wires.length && !copies.size) ? everything.connectors
+      : all.filter((c) => chosen.connectors.includes(c.id) || copies.has(c.block?.copy)).map((c) => c.id));
+    const plugs = !whole && all.length > 1 && all.length <= 60
+      ? [['plugs', 'Plugs in this module', { check: all.map((c) => [c.id, c.label || 'No name', count(c.pins.length, 'pin'), start.has(c.id)]) }]] : [];
     // The one these parts came from, or this page was opened with.
-    const marks = new Set(data.connectors.map((c) => c.block?.id));
+    const marks = new Set(all.filter((c) => start.has(c.id)).map((c) => c.block?.id));
     const from = own.find((m) => marks.has(m.id)) || own.find((m) => m.id === opened);
-    const names = [...new Set(data.ports.map((p) => p.name))];
-    const what = `${some ? 'What you picked' : 'The whole harness'}: ${count(data.connectors.length, 'plug')} and ${count(data.wires.length, 'wire')}.${some ? '' : ' To save only a part of it, pick its plugs first.'}`;
     // Someone else's module, opened here and changed, is a fork: the credit stays, and it hears of later changes.
     const theirs = opened && !own.some((m) => m.id === opened) ? await full(opened).catch(() => null) : null;
     let target = '';
-    if (own.length || theirs) {
-      const answer = await askFor('Save as a module', what, [['target', 'Save it as', { value: from?.id || (theirs ? 'fork' : 'new'), required: true, options: [
+    if (plugs.length || own.length || theirs) {
+      const answer = await askFor('Save as a module', plugs.length ? 'An ECU or other box with several plugs is one module. Tick all of its plugs.' : '', [...plugs, ...(!own.length && !theirs ? [] : [['target', 'Save it as', { value: from?.id || (theirs ? 'fork' : 'new'), required: true, options: [
         ...(theirs ? [['fork', `A fork of ${theirs.name}, by ${theirs.author}`]] : []), ['new', 'A new module'], ...own.map((m) => [m.id, `A newer version of ${m.name}`]),
-      ] }]], 'Next');
+      ] }]])], 'Next');
       if (!answer) return;
-      target = answer.target === 'new' ? '' : answer.target;
+      target = !answer.target || answer.target === 'new' ? '' : answer.target;
+      if (answer.plugs) chosen = { ...chosen, connectors: answer.plugs };
     }
+    // Plugs alone are a box. A whole harness keeps its layout too.
+    const box = !now.wires.length && !(target === 'fork' ? theirs : own.find((m) => m.id === target))?.harness;
+    const some = !whole && chosen.connectors.length > 0 && (chosen.connectors.length < all.length || box);
+    const data = withPorts(cutOut(now, some ? chosen : everything));
+    const names = [...new Set(data.ports.map((p) => p.name))];
+    const what = `${some ? 'What you picked' : 'The whole harness'}: ${count(data.connectors.length, 'plug')} and ${count(data.wires.length, 'wire')}.`;
     if (target === 'fork') {
       const answer = await askFor(`Fork "${theirs.name}"`, `Your copy, with credit to ${theirs.author}. It is marked modified if you changed its wiring.`,
         [['name', 'Name', { value: theirs.name, max: 100, required: true }], PUBLIC_OR_PRIVATE], 'Next');

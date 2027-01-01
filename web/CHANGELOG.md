@@ -1,6 +1,7 @@
 ## 2027-01-01
 
 - **Pick the plugs you use:** adding a module with several plugs, such as an ECU, asks which of them you want. Add the same module again to give it the plugs it still lacks.
+- **Your own module with several plugs:** Library > Save as a module lists the plugs of your harness to tick, so none is left out by accident.
 - **Autosport Labs ESP32-CAN-X2:** both versions now have their two 20-pin headers, with every IO pin named.
 - **Signing in keeps your work:** sign in from the editor and you come back to it, with the harness you had open, saved or not.
 - **Fixed:** in windows such as Recover Unsaved Work, Export and the parts library, a question or a drop-down list that opened on top did not react, and the editor froze.
