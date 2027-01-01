@@ -47,6 +47,19 @@ export function askFor(title, lead, fields, yes) {
   error.setAttribute('role', 'alert');
   form.append(make('h3', title), ...[].concat(lead || []).map((t) => (typeof t === 'string' ? make('p', t) : t)));
   for (const [name, label, how = {}] of fields) {
+    if (how.check) { // any number of things, one at least: [value, name, what it is, ticked]
+      const set = make('fieldset');
+      set.append(make('legend', label));
+      for (const [value, word, meaning, on] of how.check) {
+        const line = make('label', '', 'pick');
+        const words = make('span');
+        words.append(make('strong', word), make('small', meaning));
+        line.append(make('input', '', { type: 'checkbox', name, value, checked: !!on }), words);
+        set.append(line);
+      }
+      form.append(set);
+      continue;
+    }
     if (how.pick) { // a choice that has to be made, with what each means
       const set = make('fieldset');
       set.append(make('legend', label));
@@ -79,7 +92,15 @@ export function askFor(title, lead, fields, yes) {
   return new Promise((done) => {
     let sent = null;
     form.onsubmit = (event) => {
-      if (event.submitter?.value === 'yes') sent = Object.fromEntries(new FormData(form));
+      if (event.submitter?.value !== 'yes') return;
+      const all = new FormData(form);
+      const ticked = fields.filter(([, , how]) => how?.check).map(([name]) => [name, all.getAll(name)]);
+      if (ticked.some(([, values]) => !values.length)) {
+        event.preventDefault();
+        error.textContent = 'Pick at least one.';
+        return;
+      }
+      sent = { ...Object.fromEntries(all), ...Object.fromEntries(ticked) };
     };
     box.onclose = () => {
       box.remove();

@@ -138,7 +138,27 @@ export function setupModules(page) {
   // Puts a module in the open design, in place of what is picked if `swap`, then offers what it could join to.
   async function put(whole, swap) {
     let block = whole;
-    if (whole.data.firmware?.length) { // some pins only do something with later firmware
+    // A box with several plugs: few people use all of them. One that is in the harness already can get the plugs it lacks.
+    const all = whole.data.connectors;
+    let plugs = null;
+    let copy = crypto.randomUUID();
+    let same = null;
+    if (all.length > 1 && !whole.data.wires.length) {
+      await ready();
+      const here = (await design()).connectors.filter((c) => c.block?.id === whole.id && c.block.revision === whole.revision);
+      const one = !swap && new Set(here.map((c) => c.block.copy)).size === 1;
+      const have = new Set(one ? here.map((c) => c.block.item) : []);
+      const lacks = have.size > 0 && have.size < all.length;
+      const answer = await askFor(`Which plugs of ${whole.name}?`, lacks ? `The one in your harness has ${here.map((c) => c.label).join(', ')}. Pick only what it lacks to add that to it.` : 'Each plug is a part of its own in your harness. You can add the others later.',
+        [['plugs', 'Plugs', { check: all.map((c, i) => [i, c.label, ((what) => (/\d-pin/.test(what) ? what : [count(c.pins.length, 'pin'), what].filter(Boolean).join(', ')))(c.description.split('. ').at(-1)),
+          lacks ? !have.has(i) : !/pin header/.test(c.description) || all.every((x) => /pin header/.test(x.description))]) }]], 'Add');
+      if (!answer) return;
+      plugs = answer.plugs.map(Number);
+      if (lacks && plugs.every((i) => !have.has(i))) [same] = here.map((c) => c.block);
+      if (same) copy = same.copy;
+    }
+    if (same) block = { ...whole, firmware: same.firmware || '', data: withFirmware(whole.data, same.firmware || '') };
+    else if (whole.data.firmware?.length) { // some pins only do something with later firmware
       const names = whole.data.firmware.map((f) => f.name);
       const answer = await askFor('Which firmware is on it?', 'Later firmware gives some pins a function they did not have. You can change this later in the panel of its connector.',
         [['firmware', 'Firmware', { required: true, value: '-', options: [['-', 'Baseline, or not sure'], ...names.map((n) => [`=${n}`, `${n} or later`])] }]], 'Add');
@@ -153,14 +173,13 @@ export function setupModules(page) {
       loose = out.ports;
       edit({ op: 'takeOut', ...Object.fromEntries(['connectors', 'splices', 'freeEnds'].map((l) => [l, out[l].map((x) => x.id)])) });
     }
-    const many = block.data.connectors.length > 6;
+    const many = (plugs || all).length > 6;
     if (many) { // a sheet of its own
       edit({ op: 'schematic.addSheet' });
       const sheets = JSON.parse(app.tbhSchematic());
       edit({ op: 'schematic.renameSheet', id: sheets.sheet ?? sheets.sheets.at(-1).id, text: block.name.slice(0, 60) });
     }
-    const copy = crypto.randomUUID();
-    const error = app.tbhAddConnectors(JSON.stringify(toInsert(block, copy)));
+    const error = app.tbhAddConnectors(JSON.stringify(toInsert(block, copy, plugs)));
     if (error) throw new Error(error);
     if (many || swap) edit({ op: 'schematic.tidy' });
     look().catch(() => {});

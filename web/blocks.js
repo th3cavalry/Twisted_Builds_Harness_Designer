@@ -195,10 +195,11 @@ export const BUILT_IN = MODULES.map(moduleBlock);
 // the app keeps fields it does not know, so this stays in the harness file.
 // `firmware` is the version picked for it, and `firmwares` those there are to pick from.
 const markOf = ({ id, name, revision, data, firmware = '' }, copy) => ({ id, name, revision, copy, ...(data?.firmware?.length && { firmware, firmwares: firmwareNames(data) }) });
-export function toInsert(block, copy) {
+// `plugs`: the places in the module's list of the plugs to add, or all of them.
+export function toInsert(block, copy, plugs = null) {
   const { data } = block;
   const mark = (list) => list.map((x, i) => ({ ...x, block: { ...markOf(block, copy), item: i } }));
-  return { connectors: mark(data.connectors), splices: mark(data.splices), freeEnds: mark(data.freeEnds), wires: data.wires, cables: data.cables || [] };
+  return { connectors: mark(data.connectors).filter((c, i) => !plugs || plugs.includes(i)), splices: mark(data.splices), freeEnds: mark(data.freeEnds), wires: data.wires, cables: data.cables || [] };
 }
 
 // Where a port of the block ended up in the design, once the app has given everything new ids. Null if it is not there.

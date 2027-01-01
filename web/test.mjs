@@ -183,7 +183,7 @@ const sizes = Object.fromEntries(MODULES.map((m) => [m.id, m.connectors.map((c) 
 assert.deepEqual(sizes, {
   'ecumaster-emu-pro-16': [34, 26, 34, 26], 'ecumaster-emu-black': [39, 24], 'haltech-elite-1500': [34, 26],
   'hptuners-core-ecu': [34, 26, 34, 26], 'maxxecu-gen2-race': [34, 34, 34, 34], 'holley-terminator-x': [34, 26], 'turbolamik-tcu': [90], 'ecumaster-pmu-16': [39, 1], 'bussmann-15303-1': [20, 2],
-  'autosportlabs-esp32-can-x2': [4, 4], 'autosportlabs-esp32-can-x2-revc': [6],
+  'autosportlabs-esp32-can-x2': [4, 4, 20, 20], 'autosportlabs-esp32-can-x2-revc': [6, 20, 20],
   'ecumaster-emu-pro-8': [34, 26, 34], 'haltech-elite-2500': [34, 26], 'haltech-nexus-r5': [34, 26, 34, 26, 4], 'haltech-pd16': [34, 4], 'aem-infinity-506-508': [80],
   'ampefi-ms3pro-evo-plus': [35, 35, 23], 'ecumaster-pmu-24': [39, 1], 'ecumaster-adu': [35],
   'motec-m130': [34, 26], 'motec-m150': [34, 26, 34, 26], 'link-g4x-furyx': [34, 34], 'link-g4x-xtremex': [34, 34], 'link-g4x-stormx': [34, 34],
