@@ -15,6 +15,7 @@
   Thanks to Dale of Twisted Builds for the report.
 - **Fixed:** wire colors swapped sides at some branch points. Each color now keeps its side all the way through.
 - **Fixed:** on smaller laptops and tablets the two sign-in buttons pushed the menus under the tabs. There is now one Sign in button with both choices.
+- **Fixed:** after you closed the window that offers unsaved work, the properties panel stayed empty until you picked something.
 - **Shorter pages:** modules and factory connectors are listed once you search or pick a kind, eight at a time, instead of all of them at once.
 - **Import** also opens .tbh files.
 - **Fixed:** pasting with Ctrl+V into the pin table did nothing.

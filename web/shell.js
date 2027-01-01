@@ -97,6 +97,7 @@ export async function startShell(app) {
     if (document.body.classList.contains('waiting')) {
       document.body.classList.remove('waiting');
       place(); // the panel takes its room now
+      setTimeout(() => dispatchEvent(new Event('tbhchange'))); // what asked while that window was open got no answer
     }
     menusDrawn = true;
     $('menus').replaceChildren(...now.menus.map((menu, i) => {
