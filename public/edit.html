@@ -8,7 +8,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4.5c6 0 6 5.5 11.5 6.5' stroke='%23d62728'/%3E%3Cpath d='M2 12h11.5' stroke='%23f2b61b'/%3E%3Cpath d='M2 19.5c6 0 6-5.5 11.5-6.5' stroke='%231f5fd6'/%3E%3Cpath d='M14.5 12h7' stroke='%2358626b' stroke-width='8' stroke-linecap='butt'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/loomwerks.webmanifest">
-<script data-version="6cc86bd">
+<script data-version="d0a4d3a">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Gets a page going again when one of its files does not arrive: the site was updated a moment ago, or the connection
 // dropped it. web/stamp.py puts this inside each published page. All scripts and styles of a version are in one folder, so an
@@ -85,11 +85,11 @@ window.pageFiles = { version: document.currentScript.dataset.version };
   });
 })();
 </script>
-<script src="v/6cc86bd/report.js"></script>
-<script src="v/6cc86bd/theme.js"></script>
-<link rel="stylesheet" href="v/6cc86bd/site.css">
-<link rel="stylesheet" href="v/6cc86bd/module.css">
-<link rel="stylesheet" href="v/6cc86bd/editor.css">
+<script src="v/d0a4d3a/report.js"></script>
+<script src="v/d0a4d3a/theme.js"></script>
+<link rel="stylesheet" href="v/d0a4d3a/site.css">
+<link rel="stylesheet" href="v/d0a4d3a/module.css">
+<link rel="stylesheet" href="v/d0a4d3a/editor.css">
 <style>
   dialog { box-sizing: border-box; width: min(640px, 94vw); max-height: 85vh; }
   dialog ul { padding: 0; }
@@ -161,7 +161,7 @@ window.pageFiles = { version: document.currentScript.dataset.version };
 <p id="said" role="status"></p>
 <dialog id="designs">
   <h3 id="title">My projects</h3>
-  <form id="search" hidden><input id="words"> <button>Search</button></form>
+  <form id="search" hidden><input id="words"> <button>Search</button> <button type="button" id="new-module" hidden>Create new module</button></form>
   <ul id="list"></ul>
   <form method="dialog"><button>Close</button></form>
 </dialog>
@@ -285,21 +285,21 @@ window.pageFiles = { version: document.currentScript.dataset.version };
   <p><button id="reader-close">Close</button> <a id="moderator-link" href="readers.html" target="_blank" hidden>Moderator: reader controls</a></p>
 </dialog>
 
-<script src="v/6cc86bd/twisted-harness-designer.js"></script>
-<script src="v/6cc86bd/qtloader.js"></script>
-<script src="v/6cc86bd/account.js"></script>
+<script src="v/d0a4d3a/twisted-harness-designer.js"></script>
+<script src="v/d0a4d3a/qtloader.js"></script>
+<script src="v/d0a4d3a/account.js"></script>
 <script>
   window.loadsMore = true;
   const engineFile = 'engine-1cfc9b35f334.wasm'; // web/stamp.py puts the published name here, and the sizes of its pieces
   const enginePieces = [5242880, 5242880, 5242880, 5242880, 5242880, 407074];
   const status = document.querySelector('#status');
   // The app's own files are read first, so that they are in place when it starts.
-  Promise.all([import('./v/6cc86bd/keepfiles.js').then((keep) => keep.openKept()), import('./v/6cc86bd/appfile.js')]).then(([restore, { appFile }]) => qtLoad({ preRun: [restore], locateFile: (name) => (name.endsWith('.wasm') ? engineFile : name), qt: {
+  Promise.all([import('./v/d0a4d3a/keepfiles.js').then((keep) => keep.openKept()), import('./v/d0a4d3a/appfile.js')]).then(([restore, { appFile }]) => qtLoad({ preRun: [restore], locateFile: (name) => (name.endsWith('.wasm') ? engineFile : name), qt: {
     module: appFile(engineFile, enginePieces),
     onExit: (exit) => { window.tellError?.(new Error(exit?.text || `code ${exit?.code}`), 'The app closed'); status.textContent = 'The app closed. Reload the page to start again.'; status.style.display = 'block'; },
     entryFunction: window.twisted_harness_designer_entry,
     containerElements: [document.querySelector('#screen')],
-  } })).then((app) => import('./v/6cc86bd/shell.js').then(({ startShell }) => startShell(app)).then(() => {
+  } })).then((app) => import('./v/d0a4d3a/shell.js').then(({ startShell }) => startShell(app)).then(() => {
     startAccount(app);
     try { sessionStorage.removeItem('loadTries'); } catch {}
   })).catch(async (e) => {

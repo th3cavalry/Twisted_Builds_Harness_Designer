@@ -111,7 +111,7 @@ export function suggest(input, load, picked) {
     const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
     const found = all.filter((c) => words.every((w) => `${c.value} ${c.detail || ''}`.toLowerCase().includes(w))).slice(0, 60);
     if (!found.length) return close();
-    if (!list) document.body.append((list = el('div.suggest', { role: 'listbox' })));
+    if (!list) (input.closest('dialog') || document.body).append((list = el('div.suggest', { role: 'listbox' })));
     at = -1;
     list.replaceChildren(...found.map((c) => el('button', { type: 'button', role: 'option', tabindex: -1, onpointerdown: (e) => e.preventDefault(), onclick: () => choose(c.value) },
       el('strong', {}, c.value), c.detail ? el('small', {}, c.detail) : null)));

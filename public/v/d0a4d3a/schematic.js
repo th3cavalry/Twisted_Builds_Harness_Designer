@@ -55,6 +55,7 @@ export function startSchematic(box, engine, { changed }) {
   let pointer = null; // drawing position of the pointer
   let looks = new Map(); // sheet id -> the camera when it was last looked at
   let found = null; // pins found: connector id -> Set of pin ids
+  let blank = false; // somebody chose to start from nothing
   let mine = false; // the selection changed because of something done here
   let lastPins = 4;
   let c = art.palette(theme.isDark());
@@ -1172,10 +1173,17 @@ export function startSchematic(box, engine, { changed }) {
     drawTabs();
     if (JSON.stringify(data.next) !== colorsBefore) drawColors();
     const nothing = !Object.keys(data.at).length;
-    empty.hidden = !nothing;
+    if (nothing && had) { // another new harness offers the choices again; one that was emptied does not
+      const { undo, redo } = engine.selection() || {};
+      if (!undo && !redo) blank = false;
+    }
+    empty.hidden = !nothing || (blank && !data.elsewhere.length);
     if (nothing) empty.replaceChildren(...(data.elsewhere.length ? [el('h2', {}, 'An empty sheet'), el('p', {}, 'Add parts here, or right-click to show some from another sheet.')]
-      : [startScreen(() => put('connector', [cam.x, cam.y]))]));
-    empty.classList.toggle('start', nothing && !data.elsewhere.length);
+      : [startScreen(() => {
+        blank = true;
+        empty.hidden = true;
+        canvas.focus({ preventScroll: true });
+      })]));
     empty.classList.toggle('start', nothing && !data.elsewhere.length);
     if (moved) {
       glides = new Map();

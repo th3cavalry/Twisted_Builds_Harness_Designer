@@ -97,6 +97,7 @@ export async function startShell(app) {
     if (document.body.classList.contains('waiting')) {
       document.body.classList.remove('waiting');
       place(); // the panel takes its room now
+      setTimeout(() => dispatchEvent(new Event('tbhchange'))); // what asked while that window was open got no answer
     }
     menusDrawn = true;
     $('menus').replaceChildren(...now.menus.map((menu, i) => {
@@ -204,6 +205,7 @@ export async function startShell(app) {
   let panel = !narrow; // the properties panel is out
   let partsOpen = false;
   let classic = false; // the app's own panel, for its rarer settings
+  let original = false; // the original Twisted Builds window, whole
   const inspector = startInspector($('inspector'), engine, {
     press: pressNamed,
     editPins: (id) => pins.show(id),
@@ -229,7 +231,6 @@ export async function startShell(app) {
     },
   });
   // The original Twisted Builds window, whole, for those who know it or like it better. Not on a phone: it is laid out for a computer.
-  let original = false;
   const LOOK = 'look';
   const wantsOriginal = () => {
     try {
@@ -339,8 +340,15 @@ export async function startShell(app) {
     $('status').style.display = 'none';
   }
   function raise(on) {
-    if (on === windowOpen) return;
     const root = canvases($('screen'))[0]?.getRootNode();
+    const toTop = () => {
+      const top = [...(root?.querySelectorAll('.qt-window.has-border') || [])].at(-1);
+      (top && canvases(top)[0])?.focus();
+    };
+    if (on === windowOpen) {
+      if (on && document.activeElement === document.body) toTop(); // a question on top of it has closed, and took the keys with it
+      return;
+    }
     if (on && !started) {
       if (!root?.querySelector('.qt-window.has-border')) return; // still busy starting
       reveal();
@@ -348,8 +356,7 @@ export async function startShell(app) {
     windowOpen = on;
     for (const node of [$('screen'), root?.host]) node?.classList.toggle('over', on && !!(board || partsOpen || !started));
     if (on) {
-      const top = [...(root?.querySelectorAll('.qt-window.has-border') || [])].at(-1);
-      (top && canvases(top)[0])?.focus();
+      toTop();
     } else if (!document.activeElement || $('screen').contains(document.activeElement) || document.activeElement === document.body) typeInDrawing();
   }
   function show() {
