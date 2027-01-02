@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/WebData.h"
 #include "ui/WebChecks.h"
+#include "ui/WebSizing.h"
 #include "ui/WebLayout.h"
 #include "ui/WebSchematic.h"
 
@@ -199,6 +200,21 @@ QJsonObject connectorData(Document *document, const Connector &c)
         pins[i] = row;
     }
     o[u"pins"] = pins;
+    if (componentOf(c).type == Component::Type::None && c.extra[kDrawsAmps].toDouble() > 0) { // what its wires should be
+        QJsonArray way;
+        const QHash<QString, SizeAdvice> sizes = sizeAdvice(h);
+        for (const Wire &w : h.wires) {
+            if (!sizes.contains(w.id) || !sizes[w.id].load.parts.contains(c.id))
+                continue;
+            QJsonObject wire = wireColors(w);
+            wire[u"text"] = w.name.isEmpty() ? describeWire(h, w) : w.name;
+            wire[u"now"] = copperAreaMm2(w.gauge) > 0 ? gaugeText(w.gauge) : QString();
+            wire[u"size"] = sizeData(h, w, sizes[w.id]);
+            way.append(wire);
+        }
+        o[u"feeds"] = way;
+        o[u"drawTrouble"] = drawTrouble(h, c);
+    }
     if (componentOf(c).type == Component::Type::Fuse) {
         QJsonArray wires;
         for (const Wire *w : protectedBy(h, c).wires) {
@@ -238,6 +254,8 @@ QJsonObject wiresSummary(Document *document, const std::vector<Wire> &wires)
         o[u"lengthKnown"] = length.isKnown();
         if (const QJsonObject drop = dropData(h, w, length.cutMm, length.isKnown()); !drop.isEmpty())
             o[u"drop"] = drop;
+        if (const QHash<QString, SizeAdvice> sizes = sizeAdvice(h); sizes.contains(w.id))
+            o[u"size"] = sizeData(h, w, sizes[w.id]);
         for (const Connector &c : h.connectors) { // the fuses it is behind, the smallest first
             const Component fuse = componentOf(c);
             if (fuse.type != Component::Type::Fuse)
@@ -1171,6 +1189,8 @@ QJsonObject selectionData(Document *document, const SelectionModel *selection)
         if (const Note *note = model->find<Note>(*s.notes.begin()))
             give(u"note"_s, {QJsonObject{{u"id"_s, note->id}, {u"text"_s, note->text}, {u"flag"_s, note->flag}, {u"layout"_s, note->canvas == NoteCanvas::Layout}}});
     }
+    o[u"basis"] = QJsonObject{{kWirePlace, model->harness().settings.extra[kWirePlace]}, {kWireBundle, model->harness().settings.extra[kWireBundle]},
+                              {kInsulation, model->harness().settings.extra[kInsulation]}}; // of the sizes it advises
     if (!o.contains(u"kind")) {
         o[u"kind"] = u"mixed"_s;
         o[u"count"] = int(total + s.cables.size() + s.notes.size());
@@ -1472,6 +1492,19 @@ static QJsonObject doEdit(Document *document, SelectionModel *selection, const Q
         return changeTable(document, selection, change);
     } else if (op == "pins"_L1) {
         return changePins(document, change);
+    } else if (op == "sizeWires"_L1) { // {"ids"}: each that is too thin, or has no size yet, as thick as it should be
+        const QHash<QString, SizeAdvice> sizes = sizeAdvice(model->harness());
+        std::vector<Wire> updated;
+        for (const QJsonValue &one : change[u"ids"].toArray()) {
+            const Wire *w = model->find<Wire>(one.toString());
+            const auto advice = w ? sizes.constFind(w->id) : sizes.cend();
+            if (advice == sizes.cend() || !advice->use || (copperAreaMm2(w->gauge) > 0 && advice->reason == SizeAdvice::Reason::None))
+                continue;
+            updated.push_back(*w);
+            updated.back().gauge = *advice->use;
+        }
+        if (!updated.empty())
+            document->undoStack()->push(updateWires(model, updated, Tr::tr("Set wire sizes")).release());
     } else if (op == "component"_L1) { // {"id", "set": {"amps", "size", "partNumber"}, "pins": 4 or 5 of a relay}
         const Connector *c = model->find<Connector>(id);
         if (!c || componentOf(*c).type == Component::Type::None)

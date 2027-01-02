@@ -7,6 +7,7 @@
 #include "ui/WebData.h"
 #include "ui/WebLayout.h"
 #include "ui/WebSchematic.h"
+#include "ui/WebSizing.h"
 #include "schematic/SchematicView.h"
 
 #include <QStandardPaths>
@@ -895,6 +896,118 @@ private slots:
             QVERIFY2(lines.contains(line), qPrintable(lines.join(u", "_s)));
         delete m_document; // before its window
         m_document = new Document(this); // for cleanup()
+    }
+
+    // Battery -feed- fuse -main- relay -out- fan -gnd- ground. 1, 0.5, 3 and 1.5 m: 6 m there and back.
+    void sizesTheWiresOfAPart()
+    {
+        Settings settings;
+        const auto awg = [](double v) { return Gauge{v, GaugeSystem::Awg}; };
+        // 33 CFR 183.425, 80 C: 18 AWG 15 A, in an engine space * 0.78, with 4 to 6 wires * 0.6.
+        QVERIFY(std::abs(*web::heatLimit(awg(18), settings) - 7.02) < 1e-9);
+        QVERIFY(std::abs(*web::heatLimit(awg(10), settings) - 23.4) < 1e-9); // 50 * 0.78 * 0.6
+        QVERIFY(!web::heatLimit(awg(20), settings));
+        QVERIFY(std::abs(*web::heatLimit({2.5, GaugeSystem::Mm2}, settings) - 11.7) < 1e-9); // at least 14 AWG: 25 * 0.78 * 0.6
+        QVERIFY(!web::heatLimit({0.75, GaugeSystem::Mm2}, settings));
+        settings.extra = {{u"wirePlace"_s, u"cabin"_s}, {u"wireBundle"_s, u"1"_s}, {u"insulationC"_s, u"105"_s}};
+        QCOMPARE(*web::heatLimit(awg(18), settings), 20.0);
+
+        Harness h;
+        h.info.units = Units::Inches;
+        Connector fuse = connector(u"fuse"_s, 2), relay = connector(u"relay"_s, 4), fan = connector(u"fan"_s, 2);
+        fuse.extra[kComponent] = QJsonObject{{u"type"_s, u"fuse"_s}};
+        relay.extra[kComponent] = QJsonObject{{u"type"_s, u"relay"_s}}; // coil 1 and 2, then 3 to 4
+        fan.extra[u"drawsAmps"] = 15;
+        h.connectors = {fuse, relay, fan};
+        for (const QString &id : {u"battery"_s, u"ground"_s}) {
+            FreeEnd f;
+            f.id = f.label = id;
+            f.kind = FreeEndKind::Eyelet;
+            h.freeEnds.push_back(f);
+        }
+        const auto wire = [&](const QString &id, const WireEnd &a, const WireEnd &b, double mm) {
+            Wire w;
+            w.id = w.name = id;
+            w.endA = a;
+            w.endB = b;
+            w.gauge = {18, GaugeSystem::Awg};
+            w.lengthOverrideMm = mm;
+            h.wires.push_back(w);
+        };
+        wire(u"feed"_s, FreeEndRef{u"battery"_s}, PinRef{u"fuse"_s, u"fuse1"_s}, 1000);
+        wire(u"main"_s, PinRef{u"fuse"_s, u"fuse2"_s}, PinRef{u"relay"_s, u"relay3"_s}, 500);
+        wire(u"out"_s, PinRef{u"relay"_s, u"relay4"_s}, PinRef{u"fan"_s, u"fan1"_s}, 3000);
+        wire(u"gnd"_s, PinRef{u"fan"_s, u"fan2"_s}, FreeEndRef{u"ground"_s}, 1500);
+        wire(u"coil"_s, PinRef{u"relay"_s, u"relay1"_s}, FreeEndRef{u"ground"_s}, 1500);
+        model()->reset(h);
+        QHash<QString, web::WireLoad> loads = web::wireLoads(model()->harness());
+        QCOMPARE(loads.size(), 4); // not the coil's
+        for (const QString &id : {u"feed"_s, u"main"_s, u"out"_s, u"gnd"_s}) {
+            QCOMPARE(loads[id].amps, 15.0);
+            QCOMPARE(loads[id].wayMm, 6000.0);
+        }
+        QCOMPARE(web::drawTrouble(model()->harness(), *model()->find<Connector>(u"fan"_s)), QString());
+
+        // 18 AWG may carry 7.02 A. 12 AWG would do for heat (35 * 0.78 * 0.6 = 16.4 A), but 3% of 12 V is 0.36 V over
+        // 6 m: 15 * 0.01724 * 6 / 0.36 = 4.31 mm2, and 12 AWG is 3.31, 10 AWG 5.26.
+        web::SizeAdvice a = web::sizeAdvice(model()->harness())[u"out"_s];
+        QVERIFY(a.reason == web::SizeAdvice::Reason::Heat);
+        QCOMPARE(a.use->value, 10.0);
+        QVERIFY(std::abs(a.wayLost - 1.885) < 0.001); // 15 * 0.01724 * 6 / 0.8231
+        // Without lengths only heat counts.
+        Harness unlaid = h;
+        for (Wire &w : unlaid.wires)
+            w.lengthOverrideMm = std::nullopt;
+        QCOMPARE(web::sizeAdvice(unlaid)[u"out"_s].use->value, 12.0);
+        // A 30 A fuse lets 30 A through what is behind it: 8 AWG, 70 * 0.78 * 0.6 = 32.8 A. The feed is before it.
+        unlaid.connectors[0].extra[kComponent] = QJsonObject{{u"type"_s, u"fuse"_s}, {u"amps"_s, 30}};
+        QCOMPARE(web::sizeAdvice(unlaid)[u"out"_s].use->value, 8.0);
+        QCOMPARE(web::sizeAdvice(unlaid)[u"feed"_s].use->value, 12.0);
+        unlaid.wires[2].gauge.value = 12;
+        QVERIFY(web::sizeAdvice(unlaid)[u"out"_s].reason == web::SizeAdvice::Reason::Fuse);
+
+        // All of them at once, as one step; then nothing is left to say.
+        const QJsonObject panel = pick(u"connector"_s, u"fan"_s)[u"items"][0].toObject();
+        QCOMPARE(panel[u"feeds"].toArray().size(), 4);
+        const auto thin = [&] {
+            int count = 0;
+            for (const QJsonValue &p : web::ownProblems(model()->harness()))
+                count += p[u"text"].toString().contains(u"AWG"_s);
+            return count;
+        };
+        QCOMPARE(thin(), 4);
+        const int steps = m_document->undoStack()->index();
+        change({{u"op"_s, u"sizeWires"_s}, {u"ids"_s, QJsonArray{u"feed"_s, u"main"_s, u"out"_s, u"gnd"_s, u"coil"_s}}});
+        QCOMPARE(m_document->undoStack()->index(), steps + 1);
+        QCOMPARE(model()->find<Wire>(u"gnd"_s)->gauge.value, 10.0);
+        QCOMPARE(model()->find<Wire>(u"coil"_s)->gauge.value, 18.0);
+        QCOMPARE(thin(), 0);
+
+        // A lamp of 5 A off the relay by a splice: the shared wires carry both. Two grounds still leave its own wire sure.
+        h = model()->harness();
+        Splice s;
+        s.id = s.label = u"s"_s;
+        h.splices = {s};
+        Connector lamp = connector(u"lamp"_s, 2);
+        lamp.extra[u"drawsAmps"] = 5;
+        h.connectors.push_back(lamp);
+        h.wires[2].endB = SpliceRef{u"s"_s};
+        wire(u"fan+"_s, SpliceRef{u"s"_s}, PinRef{u"fan"_s, u"fan1"_s}, 100);
+        wire(u"lamp+"_s, SpliceRef{u"s"_s}, PinRef{u"lamp"_s, u"lamp1"_s}, 100);
+        loads = web::wireLoads(h);
+        QCOMPARE(loads[u"out"_s].amps, 20.0);
+        QCOMPARE(loads[u"feed"_s].amps, 20.0);
+        QCOMPARE(loads[u"fan+"_s].amps, 15.0);
+        QCOMPARE(loads[u"lamp+"_s].amps, 5.0);
+        QCOMPARE(loads[u"gnd"_s].amps, 15.0);
+        // A second wire beside another shares its current in a way nobody knows: neither is given any.
+        wire(u"out2"_s, PinRef{u"relay"_s, u"relay4"_s}, SpliceRef{u"s"_s}, 3000);
+        loads = web::wireLoads(h);
+        QVERIFY(!loads.contains(u"out"_s) && !loads.contains(u"out2"_s));
+        QCOMPARE(loads[u"feed"_s].amps, 20.0);
+        // What was typed on the wire goes first.
+        h.wires[0].extra[u"loadAmps"] = 18;
+        QCOMPARE(web::wireLoads(h)[u"feed"_s].amps, 18.0);
     }
 
     void drawsAModuleAsOneBox()

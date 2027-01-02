@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/WebChecks.h"
+#include "ui/WebSizing.h"
 
 #include "calc/WireLength.h"
 #include "model/Components.h"
@@ -115,17 +116,13 @@ QJsonObject dropData(const Harness &harness, const Wire &wire, double lengthMm, 
 QJsonArray ownProblems(const Harness &h)
 {
     QJsonArray list;
-    const calc::LayoutGraph graph(h);
-    const double volts = systemVolts(h);
+    const QHash<QString, SizeAdvice> sizes = sizeAdvice(h);
     for (const Wire &w : h.wires) {
-        const double amps = w.extra[kLoadAmps].toDouble();
-        if (amps <= 0)
+        const auto advice = sizes.constFind(w.id);
+        if (advice == sizes.cend())
             continue;
-        const calc::WireLength length = calc::wireLength(h, graph, w);
-        const double lost = length.isKnown() ? voltageDrop(w.gauge, length.cutMm, amps) : 0;
-        if (lost > volts * kMostDropPercent / 100)
-            list.append(problem(u"wire"_s, w.id, Tr::tr("%1 loses %2 V at %3 A (%4%). A thicker wire would lose less.")
-                                                     .arg(nameOf(h, w), number(lost, 2), number(amps, 1), number(lost / volts * 100, 1))));
+        if (const QString text = sizeProblem(h, w, *advice); !text.isEmpty())
+            list.append(problem(u"wire"_s, w.id, text));
     }
 
     // A fuse has to give way before the thinnest wire behind it, or the relay, does.
@@ -136,16 +133,22 @@ QJsonArray ownProblems(const Harness &h)
         const Protected behind = protectedBy(h, c);
         for (const Wire *w : behind.wires) {
             const double most = w->extra[kMaxAmps].toDouble();
-            const double load = w->extra[kLoadAmps].toDouble();
             if (most > 0 && fuse.amps > most) {
                 QJsonObject o = problem(u"wire"_s, w->id, Tr::tr("%1 may carry %2, but %3 is %4. The wire could burn before the fuse blows.")
                                                               .arg(nameOf(h, *w), ampsText(most), c.label, ampsText(fuse.amps)));
                 o[u"error"] = true;
                 list.append(o);
             }
-            if (load > fuse.amps)
-                list.append(problem(u"wire"_s, w->id, Tr::tr("%1 carries %2, more than %3 (%4).").arg(nameOf(h, *w), ampsText(load), c.label, ampsText(fuse.amps))));
         }
+        // What goes through it: the most on any wire on its pins.
+        double through = 0;
+        for (const Wire &w : h.wires) {
+            const auto onIt = [&](const WireEnd &end) { const auto *pin = std::get_if<PinRef>(&end); return pin && pin->connectorId == c.id; };
+            if (sizes.contains(w.id) && (onIt(w.endA) || onIt(w.endB)))
+                through = std::max(through, sizes[w.id].load.amps);
+        }
+        if (through > fuse.amps)
+            list.append(problem(u"connector"_s, c.id, Tr::tr("%1 is %2, but %3 goes through it.").arg(c.label, ampsText(fuse.amps), ampsText(through))));
         for (const Connector *relay : behind.relays) {
             const double most = componentOf(*relay).amps;
             if (most > 0 && fuse.amps > most)

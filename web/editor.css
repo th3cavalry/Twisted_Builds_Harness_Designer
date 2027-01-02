@@ -270,6 +270,7 @@ dialog.whatchanged { width: min(820px, 100vw); max-width: none; max-height: 92vh
 }
 .recent { margin-top: 14px; text-align: left; } .recent h3 { margin: 0 0 4px; font-size: 15px; } .recent div { display: flex; justify-content: space-between; } .recent div button { width: auto; margin: 0; } .recent[hidden] { display: none; }
 
+#inspector section > details.fold { margin: 12px 0 0; padding: 0; border: 0; } #inspector section > details.fold > summary { padding: 6px 0; color: var(--quiet); font-weight: 500; } #inspector .picks + .explain { margin-top: 10px; } #inspector .advice { margin: 8px 0; font-size: 16px; } #inspector .wires li > button > :is(svg, .trouble) { margin-left: auto; flex: none; }
 /* New module (newmodule.js) */
 dialog.newmod { width: min(1040px, 96vw); max-width: none; height: min(760px, 92vh); max-height: none; padding: 0; border-radius: 14px; border-color: var(--edge); overflow: hidden; } .newmod[open] { display: flex; flex-direction: column; }
 .newmod header { display: flex; align-items: center; gap: 18px; padding: 16px 20px; border-bottom: 1px solid var(--edge); } .newmod h3 { margin: 0; flex: none; } .newmod header input { flex: 1; max-width: 420px; }

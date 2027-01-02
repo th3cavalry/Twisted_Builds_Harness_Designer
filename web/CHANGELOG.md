@@ -1,5 +1,6 @@
 ## 2027-01-01
 
+- **Wire sizes from current:** enter what a pump, fan or light draws and every wire on its way, through fuses, relays and splices and back to ground, gets a size: thick enough for the heat, for the fuse in front of it and for its length. Press one button to use them all. The heat limits are from the US rule for boat wiring (33 CFR 183.425), with allowance for the engine bay and for bundles.
 - **Relays and fuses:** both have their own button, look like what they are, and come with their pins named. Set a fuse's amps and it shows on the drawing in the color of a blade fuse. Say what a wire may carry and you are warned when the fuse in front of it is too big, also through splices and relays. The parts list counts the relay or fuse and its socket or holder.
 - **A module looks like one thing:** an ECU or other box with several plugs is now drawn as one box with its name on top and its plugs inside. It moves, copies and deletes as one, and its plugs stay together when you tidy up, fold them or add pins. Right-click it to pull the plugs apart. In a harness you drew before, press Tidy up, or right-click a plug to put them together.
 - **Start from nothing** opens a blank board and no longer places a connector for you.
