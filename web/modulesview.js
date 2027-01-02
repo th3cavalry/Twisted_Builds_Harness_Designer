@@ -2,7 +2,7 @@
 // Library > Modules in the editor: saving a selection or the whole harness as a module, and adding or swapping one in.
 import { readEntry } from './tbh.js';
 import { bring, compare, cutOut, inWords, joins, matches, regain, signalName, signalOf, toInsert, used, withFirmware, withPorts, withoutFirmware } from './blocks.js';
-import { setupNewModule } from './newmodule.js';
+import { setupNewModule, waitsForSignIn } from './newmodule.js';
 import { CHECKED, PUBLIC_OR_PRIVATE, aboutFields, askFor, count, facts, formOf, pageOf, standing, tags } from './modulekit.js';
 
 const make = (tag, text = '', className = '') => {
@@ -305,7 +305,7 @@ export function setupModules(page) {
       return item;
     });
     words.placeholder = 'Name, kind, vehicle or part number';
-    show('Modules', true, rows, query ? 'No module matches. Try fewer words.' : 'Type what you are looking for, such as Haltech, CAN gateway or power box.');
+    show('Modules', true, rows, query ? 'No module matches. Try fewer words, or create it.' : 'Type what you are looking for, such as Haltech, CAN gateway or power box.');
   }
 
   // For ?module=<id> links: a whole harness opens as it is, layout and all; anything else goes into the harness that is open.
@@ -325,9 +325,9 @@ export function setupModules(page) {
     [seen, at] = [name, Date.now()];
     look().catch(() => {});
   }, 3000);
-  const create = setupNewModule({ api, app, signedIn: page.signedIn, saved: (text, id) => done(text, id, button('Add to my design', async () => {
+  const create = setupNewModule({ api, app, signedIn: page.signedIn, signInLinks: page.signInLinks, saved: (text, id) => done(text, id, button('Add to my design', async () => {
     dialog.close();
     await start(id);
   })) });
-  return { list, save, start, create };
+  return { list, save, start, create, waiting: waitsForSignIn };
 }

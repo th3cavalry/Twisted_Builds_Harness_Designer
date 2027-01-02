@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Library > New module: an ECU or other box made from its plugs, without drawing it first. Each plug is made new or taken from
+// New module, from the module search or the home page: an ECU or other box made from its plugs, without drawing it first. Each plug is made new or taken from
 // a search. What is typed waits in this browser until the module is saved.
 import { withPorts } from './blocks.js';
 import { el, suggest } from './kit.js';
@@ -8,6 +8,7 @@ import { aboutFields, askFor, count, formOf } from './modulekit.js';
 import { functionChoices, nameAll } from './names.js';
 
 const PLACE = 'tbh-new-module';
+const WAITING = 'tbh-new-module-waits';
 const MOST_PINS = 400; // for one plug
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const plain = (detail = '') => detail.replace(/, approximate$/, ''); // a note on the library's sizes, not on the plug
@@ -55,8 +56,19 @@ export const moduleData = ({ name, plugs }) => withPorts({
   wires: [], splices: [], freeEnds: [], ports: [],
 });
 
-// `page`: { api, app, signedIn(), saved(text, id) }.
-export function setupNewModule({ api, app, signedIn, saved }) {
+// True once after signing in to save one.
+export function waitsForSignIn() {
+  try {
+    const waits = sessionStorage.getItem(WAITING);
+    sessionStorage.removeItem(WAITING);
+    return !!waits;
+  } catch {
+    return false;
+  }
+}
+
+// `page`: { api, app, signedIn(), signInLinks(before), saved(text, id) }.
+export function setupNewModule({ api, app, signedIn, signInLinks, saved }) {
   let draft = emptyDraft();
   let at = null; // the plug that shows, or 'search'
   let past = [];
@@ -283,7 +295,16 @@ export function setupNewModule({ api, app, signedIn, saved }) {
       if (!no.plug && !draft.name.trim()) name.focus();
       return;
     }
-    if (!signedIn()) return void (said.textContent = 'Sign in to save it. Close this window and press Sign in: what you typed waits here.');
+    if (!signedIn()) {
+      said.replaceChildren('Sign in to save it. It waits here and opens again afterwards.', ...signInLinks(() => {
+        try {
+          sessionStorage.setItem(WAITING, '1');
+        } catch {
+          // It is in the module search then.
+        }
+      }));
+      return;
+    }
     const data = moduleData(draft);
     const pins = data.connectors.reduce((n, c) => n + c.pins.length, 0);
     const about = await askFor('Save the module', `${count(data.connectors.length, 'plug')} with ${count(pins, 'pin')}.`, aboutFields({ name: draft.name.trim() }), 'Save module');
@@ -318,7 +339,8 @@ export function setupNewModule({ api, app, signedIn, saved }) {
     box.addEventListener('cancel', (event) => grid.busy && event.preventDefault()); // Escape leaves the cell first
     document.body.append(box);
   }
-  return async () => {
+  return async (called = '') => {
+    if (called && !draft.name && !draft.plugs.length) draft.name = called.slice(0, 60);
     if (!box) build();
     if (!plug() && at !== 'search') at = draft.plugs[0]?.id || null;
     said.textContent = '';
