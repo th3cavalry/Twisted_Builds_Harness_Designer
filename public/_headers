@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-3FbYFPPZ2+lRixnpbQZvvhd8GdOMTzpRyka+7Oc+IKU=' 'sha256-8PB22tsrByUZSwYnHnS3ijXwNuVm733zrtUDYeP+Pks=' 'sha256-JORTv8iVXMTHR3YMwpdbfUyx9CqR/JG/IIna4QL79F4=' 'sha256-VfPN4Kayj6gRtWfqDsFgwzfno9QQGwCgS/oEhc2P4wM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-/YCf4DyhlYxttIenRqj0GwxWUDZKOwJsyPLPuC3/pIw=' 'sha256-8PB22tsrByUZSwYnHnS3ijXwNuVm733zrtUDYeP+Pks=' 'sha256-EzxdmjMzg0cNEXOWioLZnXPSDALMd9gQXWMwkajQCDA=' 'sha256-VfPN4Kayj6gRtWfqDsFgwzfno9QQGwCgS/oEhc2P4wM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   Cross-Origin-Opener-Policy: same-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=()
   Referrer-Policy: same-origin

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Reads .tbh files (docs/file-format.md). Used by the server and by the bench page.
 
+// As in web/components.js, which the server does without.
+const componentText = ({ component, pins }) => (!component?.type ? '' : [component.type === 'fuse' ? 'Fuse' : `Relay, ${pins?.length || 0}-pin`, component.size, component.amps > 0 && `${Number(component.amps)} A`].filter(Boolean).join(', ').slice(0, 80));
+
 const MAX_UNPACKED = 8_000_000; // bytes of one entry
 
 // One JSON entry of a .tbh file, or null if there is none. Throws on a damaged file.
@@ -88,7 +91,7 @@ export async function readDesign(source) {
   }
   const benchConnectors = connectors.map((c) => ({
     id: c.id, label: c.label || '', factoryCode: c.factoryCode || '', partNumber: c.partNumber || '', manufacturer: c.manufacturer || '',
-    description: c.description || '', gender: c.gender || 'none',
+    description: [componentText(c), c.description].filter(Boolean).join('. '), gender: c.gender || 'none',
     face: c.face || null, sameFace: (c.partNumber && connectors.find((x) => x.partNumber === c.partNumber && x.face)?.face) || null,
     pins: c.pins.map((p) => ({
       id: p.id, label: p.label || '', circuit: p.circuitText || '', notes: p.notes || '',

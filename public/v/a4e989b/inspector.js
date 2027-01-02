@@ -3,6 +3,7 @@
 import { shareConnector } from './shareplug.js';
 import { shopLinks } from './suppliers.js';
 import { plan, showPlan } from './twist.js';
+import { AMPS, ampsText, componentText, pinHint, pinJobs, readAmps, SIZES } from './components.js';
 import { deep, simpleSwitch } from './start.js';
 import { byPins, connectorChoices, functionChoices, nameAll, shortName } from './names.js';
 import { editFace, faceSection, wireFaces } from './faceview.js';
@@ -158,7 +159,7 @@ export function startInspector(box, engine, act) {
         deep(fold('Waste and bundles', row('Wire waste', input('settings.wasteFactorWirePercent', { number: true, suffix: '%' })), row('Sleeving waste', input('settings.wasteFactorSleevingPercent', { number: true, suffix: '%' })),
           row('Twist take-up', input('settings.twistTakeUpPercent', { number: true, suffix: '%' })), row('Sleeving margin', input('settings.sleevingDiameterMarginPercent', { number: true, suffix: '%' })),
           row('Packing factor', input('settings.packingFactor', { number: true })))),
-        deep(fold('Electrical', row('System voltage', input('settings.systemVolts', { number: true, suffix: 'V', placeholder: '12' }), 'For voltage drop: enter a wire\'s current in its panel')), h.settings?.systemVolts),
+        deep(fold('Electrical', row('System voltage', input('settings.systemVolts', { number: true, suffix: 'V', placeholder: '12' }), 'For wire sizes')), h.settings?.systemVolts),
         deep(fold('Title block', row('Author', input('author')), row('Copyright', input('copyrightOwner', { placeholder: 'None set' }))))];
     },
     wire(items) {
@@ -186,18 +187,20 @@ export function startInspector(box, engine, act) {
         one ? wireFaces([s.endA, s.endB], () => draw(true)) : null,
         section(null, row('Function', functionBox(items), one ? null : 'A name with a number counts up, such as Injector 1 to 8'), one ? deep(row('Circuit ID', input('circuitId'))) : null, row('Size', size),
           row('Type', select('wireTypeId', [['', 'None'], ...s.wireTypes.map((t) => [t.value, t.text])], { disabled: supplied }), one && s.diameter ? `${s.diameter} across${s.diameterNote ? `, ${s.diameterNote}` : ''}` : null)),
+        one ? section('Current', row('Carries', input('loadAmps', { number: true, suffix: 'A', placeholder: s.size ? `${Number(s.size.amps.toFixed(1))}` : 'Not known' }), s.size && !s.size.typed ? `For ${s.size.from.join(', ')}` : s.size ? null : 'Or pick the pump, fan or light and enter what it draws'),
+          s.size ? [s.size.facts.map((f) => el(f.ok ? 'p.fit.good' : 'p.fit.poor', {}, icon(f.ok ? 'check' : 'warn'), f.text)), sizeLine(s.size), supplied || !s.size.use || (s.size.ok && known.length) || s.size.use.same ? null : el('div.picks', {}, el('button.small', { type: 'button', onclick: () => set('gauge', { system: s.size.use.system, value: s.size.use.value }) }, `Use ${s.size.use.text}`)), sizeBasis()] : null) : null,
         data.cables.length ? section(data.cables.length === 1 ? 'Part of a cable' : 'Part of cables', data.cables.map(jump)) : one || supplied ? null : group(items),
         colors(supplied),
-        deep(section('Voltage drop', row('Current', input('loadAmps', { number: true, suffix: 'A', placeholder: 'What it carries' })),
-          one && s.drop ? el(s.drop.waiting ? 'p.explain' : s.drop.ok ? 'p.fit.good' : 'p.fit.poor', {}, s.drop.waiting ? null : icon(s.drop.ok ? 'check' : 'warn'), s.drop.text) : null,
-          one && s.drop?.better && !supplied ? el('div.picks', {}, el('button.small', { type: 'button', onclick: () => set('gauge', { system: s.drop.better.system, value: s.drop.better.value }) }, s.drop.better.text)) : null,
-          one && s.drop && !s.drop.waiting ? el('p.explain', {}, 'One way, for copper at room temperature; the ground wire loses its own share. This does not check how warm the wire gets: go by its maker\'s current rating.') : null), items.some((w) => w.loadAmps)),
+        one && s.fuse ? section('Behind a fuse', row('Fuse', el('button.jump', { type: 'button', onclick: () => engine.change({ op: 'select', kind: 'connector', id: s.fuse.id }) }, el('span', {}, [s.fuse.label, ampsText(s.fuse.amps)].filter(Boolean).join(', ')), icon('go'))),
+          row('Wire limit', input('maxAmps', { number: true, suffix: 'A', placeholder: 'Not set' }), 'The most this wire may carry, by its maker, where it runs: heat and a tight bundle lower it'),
+          first.maxAmps > 0 && s.fuse.amps > 0 ? el(first.maxAmps >= s.fuse.amps ? 'p.fit.good' : 'p.fit.poor', {}, icon(first.maxAmps >= s.fuse.amps ? 'check' : 'warn'), first.maxAmps >= s.fuse.amps ? 'The fuse blows first' : 'The wire could burn before the fuse blows') : null) : null,
         section('Length', row('Set by hand', input('lengthOverrideMm', { length: true, placeholder: 'From the layout', disabled: supplied })),
           s.trimmable ? row('Trim to', input('trimToMm', { length: true, placeholder: 'What the route needs' })) : null),
         deep(section(null, toggle('factory', 'Factory wire', 'Already in the vehicle: not cut or counted')), items.some((w) => w.factory)),
         supplied ? more(`Comes with ${first.premade?.partNumber || 'a pre-made part'}: options`) : null];
     },
     connector([c]) {
+      if (c.component) return component(c);
       const wired = c.pins.filter((p) => p.wires.length).length;
       const lines = c.pins.slice(0, 60);
       const pinCount = el('input', { type: 'number', min: 1, max: 999, value: c.pins.length, 'data-key': 'pinCount' });
@@ -210,6 +213,7 @@ export function startInspector(box, engine, act) {
           const p = c.pins.find((x) => x.id === pin.id);
           p.wires.length ? engine.change({ op: 'select', kind: 'wire', id: p.wires[0].id }) : act.editPins(c.id);
         } }),
+        c.pins.length > 12 && !c.drawsAmps ? deep(draws(c)) : draws(c),
         firmware(c),
         el('section.pinlist', {}, el('div.label', {}, el('h3', {}, 'Pins'), el('button.small', { type: 'button', onclick: () => act.editPins(c.id) }, icon('grow'), 'Edit pins')),
           el('ol', {}, lines.map((p) => {
@@ -308,6 +312,83 @@ export function startInspector(box, engine, act) {
   const wireList = (wires) => el('ul.wires', {}, wires.map((w) => el('li', {}, el('button', { type: 'button', onclick: () => engine.change({ op: 'select', kind: 'wire', id: w.id }) }, dot(w.base, w.stripe), el('span', {}, w.text)))));
   const points = () => (data.points.length ? section('Joins', el('ul.wires', {}, data.points.map((p) => el('li', {}, el('button', { type: 'button', disabled: !p.wire, onclick: () => engine.change({ op: 'select', kind: 'wire', id: p.wire.id }) },
     p.wire ? dot(p.wire.base, p.wire.stripe) : el('span.dot.empty'), el('span', {}, p.wired || 'Open', p.circuit ? el('small', {}, p.circuit) : null)))))) : null);
+
+  // What size a wire should be, in a sentence.
+  const sizeLine = (size) => {
+    if (!size.use) return el('p.fit.poor', {}, icon('warn'), 'No size up to 1/0 is enough. Split the load over more wires.');
+    if (!size.ok) return el('p.advice', {}, 'Use ', el('b', {}, size.use.text), ' or thicker.', size.lengthKnown ? null : ' Its length is not known yet, so this looks at heat only.');
+    return el('p.explain', {}, size.use.same ? 'The thinnest that will do.' : `${size.use.text} would be enough.`, size.lengthKnown ? null : ' Its length is not known yet, so this looks at heat only.');
+  };
+  // Where the numbers come from, and what they take for granted.
+  const PLACES = [['engine', 'Engine bay'], ['cabin', 'Cabin or trunk']];
+  const BUNDLES = [['1', 'None or one'], ['3', '2 others'], ['4', '3 to 5 others'], ['7', '6 to 23 others'], ['25', '24 or more']];
+  const INSULATION = [['80', '80 \u00b0C (GPT)'], ['105', '105 \u00b0C'], ['125', '125 \u00b0C (GXL, TXL, SXL)']];
+  function sizeBasis() {
+    const now = data.basis || {};
+    const pick = (key, choices, standard) => {
+      const node = el('select', { onchange: () => engine.change({ op: 'set', kind: 'harness', set: { [`settings.${key}`]: node.value } }) }, choices.map(([v, text]) => el('option', { value: v, selected: v === String(now[key] || standard) }, text)));
+      return node;
+    };
+    return fold('How this is worked out', row('Where', pick('wirePlace', PLACES, 'engine')), row('Loaded wires beside it', pick('wireBundle', BUNDLES, '4')), row('Insulation', pick('insulationC', INSULATION, '80')),
+      el('p.explain', {}, 'These three are for the whole harness. Heat: the US rule for boat wiring, 33 CFR 183.425, which allows for a hot engine space and for wires in a bundle. Voltage: at most 3% lost there and back, for copper at room temperature. A guide, not a guarantee: the maker of your wire has the last word, and a motor draws more as it starts.'));
+  }
+  // What the part behind a plug draws, and what that asks of its wires.
+  function draws(c) {
+    const feeds = c.feeds || [];
+    const thin = feeds.filter((w) => !w.size.ok && w.size.use);
+    return section('Current', row('Draws', input('drawsAmps', { number: true, suffix: 'A', placeholder: 'For a pump, fan or light' }), c.drawsAmps ? null : 'Then its wires get a size that suits them'),
+      c.drawTrouble ? el('p.fit.poor', {}, icon('warn'), c.drawTrouble) : null,
+      feeds.length ? el('ul.wires', {}, feeds.map((w) => el('li', {}, el('button', { type: 'button', onclick: () => engine.change({ op: 'select', kind: 'wire', id: w.id }) }, dot(w.base, w.stripe),
+        el('span', {}, w.text, el('small', {}, [`${ampsText(Number(w.size.amps.toFixed(1)))}, ${w.now || 'no size yet'}`, w.size.ok ? '' : w.size.use ? `use ${w.size.use.text}` : 'too much for one wire'].filter(Boolean).join(': '))), w.size.ok ? icon('check') : el('i.trouble', {}, icon('warn')))))) : null,
+      thin.length ? el('div.picks', {}, el('button.small', { type: 'button', onclick: () => engine.change({ op: 'sizeWires', ids: thin.map((w) => w.id) }) }, thin.length === 1 ? `Set it to ${thin[0].size.use.text}` : `Set these ${thin.length} sizes`)) : feeds.length ? el('p.fit.good', {}, icon('check'), 'Its wires are thick enough') : null,
+      feeds.some((w) => !w.size.lengthKnown) ? el('p.explain', {}, 'Some lengths are not known yet, so this looks at heat only. Lay it out, or set lengths by hand, to count the voltage too.') : null, feeds.length ? sizeBasis() : null);
+  }
+
+  // A relay or fuse, with its socket or holder.
+  function component(c) {
+    const part = c.component;
+    const fuse = part.type === 'fuse';
+    const jobs = pinJobs(c);
+    const put = async (values, more = {}) => {
+      if (!(await engine.change({ op: 'component', id: c.id, set: values, ...more }))) draw(true);
+    };
+    const field = (key, { placeholder = '', options, read = (v) => v.trim(), suffix, value = part[key] || '' } = {}) => {
+      const node = el('input', { 'data-key': key, placeholder, inputmode: suffix ? 'decimal' : null });
+      node.value = value;
+      let before = node.value;
+      const commit = () => {
+        if (node.value === before) return;
+        const now = read(node.value);
+        if (now === null) return draw(true);
+        before = node.value;
+        put({ [key]: now });
+      };
+      node.onchange = commit;
+      node.onkeydown = (event) => event.key === 'Enter' && node.blur();
+      node.isBusy = () => node.value !== before;
+      if (options) suggest(node, options, commit);
+      return suffix ? el('span.unit', {}, node, el('span', {}, suffix)) : node;
+    };
+    const amps = field('amps', { suffix: 'A', placeholder: fuse ? 'Such as 15' : 'If you know it', options: () => AMPS.map((v) => ({ value: String(v) })), read: (v) => (v.trim() ? readAmps(v) : 0) });
+    const size = el('select', { 'data-key': 'size', onchange: () => put({ size: size.value }) }, [...new Set(['', ...SIZES, part.size || ''])].map((v) => el('option', { value: v, selected: v === (part.size || '') }, v || 'Not chosen')));
+    const pins = el('select', { 'data-key': 'pins', onchange: () => put({}, { pins: Number(pins.value) }) },
+      [[4, '4-pin, on or off'], [5, '5-pin, switches over']].map(([v, text]) => el('option', { value: v, selected: v === c.pins.length }, text)));
+    const thin = fuse && c.protects.filter((w) => w.limit > 0 && part.amps > w.limit);
+    const open = fuse && c.protects.filter((w) => !w.limit);
+    return [head(part.type, c.label || (fuse ? 'Fuse' : 'Relay'), componentText(c)),
+      section(null, row('Name', input('label', { placeholder: fuse ? 'Fuel pump fuse' : 'Fuel pump relay', options: () => connectorChoices(labels(), c.label) })),
+        row(fuse ? 'Size' : 'Rated for', amps), fuse ? row('Kind', size) : row('Pins', pins)),
+      fuse ? section('It protects', c.protects.length ? el('ul.wires', {}, c.protects.map((w) => el('li', {}, el('button', { type: 'button', onclick: () => engine.change({ op: 'select', kind: 'wire', id: w.id }) },
+        dot(w.base, w.stripe), el('span', {}, w.text, el('small', {}, w.limit ? `Up to ${ampsText(w.limit)}${thin.includes(w) ? ', less than the fuse' : ''}` : 'No limit set')))))) : el('p.explain', {}, 'Nothing yet. Draw a wire from Power out.'),
+      c.protects.length && part.amps ? el(thin.length ? 'p.fit.poor' : open.length ? 'p.explain' : 'p.fit.good', {}, thin.length ? icon('warn') : open.length ? null : icon('check'),
+        thin.length ? 'A wire could burn before this fuse blows' : open.length ? 'Pick a wire to say what it may carry. Then this fuse is checked against it.' : 'The fuse blows before any of these wires is overloaded') : null)
+        : section(null, el('p.explain', {}, 'Power on the coil (85 and 86) joins 30 to 87. Check the pin numbers on your relay: some small ones are numbered 1 to 5.')),
+      el('section.pinlist', {}, el('div.label', {}, el('h3', {}, 'Pins'), el('button.small', { type: 'button', onclick: () => act.editPins(c.id) }, icon('grow'), 'Edit pins')),
+        el('ol', {}, c.pins.map((p, i) => el('li', { class: p.wires.length ? null : 'spare' }, el('button', { type: 'button', onclick: () => (p.wires.length ? engine.change({ op: 'select', kind: 'wire', id: p.wires[0].id }) : act.editPins(c.id)) },
+          el('b', {}, p.label), p.wires.length ? p.wires.slice(0, 3).map((w) => dot(w.base, w.stripe)) : el('span.dot.empty'), el('span', {}, p.circuitText || pinHint(part, jobs[i]))))))),
+      section('Parts', row(fuse ? 'Fuse' : 'Relay', field('partNumber', { placeholder: 'Part number' })), shopLinks(part.partNumber), row(fuse ? 'Holder' : 'Socket', input('partNumber', { placeholder: 'Part number' })), shopLinks(c.partNumber)),
+      section(null, row('Notes', input('notes', { area: true })), deep(toggle('factory', fuse ? 'Factory fuse' : 'Factory relay', 'Already in the vehicle: not bought or counted'), c.factory))];
+  }
 
   // A module can do more with later firmware (web/blocks.js). Picking one changes what its pins are called.
   function firmware(c) {
