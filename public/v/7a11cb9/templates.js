@@ -15,8 +15,8 @@ const twist = (label, wires) => ({ id: `cable-${label}`, label, wireIds: wires, 
 
 function relay() {
   const h = new Harness();
-  const [fuseIn, fuseOut] = plug(h, 'Fuse', [[1, 'From battery'], [2, 'To relay']], { description: 'Inline fuse holder, close to the battery', notes: 'Choose the fuse for the load, and wires that can carry more than the fuse.' });
-  const [r30, r87, r85, r86] = plug(h, 'Relay', [[30, 'Power in'], [87, 'Power out'], [85, 'Coil, switched to ground'], [86, 'Coil, switched +12V']], { description: 'Four-pin relay socket' });
+  const [fuseIn, fuseOut] = plug(h, 'Fuse', [[1, 'From battery'], [2, 'To relay']], { component: { type: 'fuse' }, description: 'Inline fuse holder, close to the battery', notes: 'Choose the fuse for the load, and wires that can carry more than the fuse.' });
+  const [r85, r86, r30, r87] = plug(h, 'Relay', [[85, 'Coil, switched to ground'], [86, 'Coil, switched +12V'], [30, 'Power in'], [87, 'Power out']], { component: { type: 'relay' }, description: 'Four-pin relay socket' });
   const [plus, minus] = plug(h, 'Fan or pump', [[1, '+12V'], [2, 'Ground']], { description: 'The load\'s plug' });
   wire(h, h.loose('Battery +'), fuseIn, 'Battery feed', 'RED');
   Object.assign(h.freeEnds.at(-1), { kind: 'eyelet' });
@@ -25,7 +25,11 @@ function relay() {
   wire(h, minus, h.loose('Ground'), 'Load ground', 'BLK');
   wire(h, r86, h.loose('Ignition +12V'), 'Switched +12V', 'YEL');
   wire(h, r85, h.loose('Switch or ECU output'), 'Relay control', 'WHT');
-  return h.finish();
+  const made = h.finish();
+  const { pins } = made.connectors.find((c) => c.component?.type === 'relay');
+  pins.push(...['85', '86', '30', '87'].map((label) => pins.find((p) => p.label === label)).filter(Boolean)); // the coil first, as the symbol is drawn
+  pins.splice(0, 4);
+  return made;
 }
 
 function can() {

@@ -3,14 +3,15 @@
 // in it; wires are insulation, ends are bare copper. All in drawing units, so text grows with the zoom.
 import { paint } from './kit.js';
 
+import { ampsText, fuseColor, pinHint } from './components.js';
 export const HEAD = 46;
 export const ROW = 20;
 export const LEAD = 14;
 const FONT = 'Barlow';
 
 export const palette = (dark) => dark
-  ? { dark: true, sheet: '#1b1e22', dots: '#2f343b', ink: '#eceff2', quiet: '#a3adb6', faint: '#59626b', card: '#262a30', line: '#363c44', blue: '#7aa7f7', glow: '#3b6fd0', wash: '#2c3d5e', warn: '#f2b84b', shell: ['#5b646e', '#3d454d'], shellInk: '#ffffff', shellQuiet: '#c9d0d6', rim: '#0c0e10', edge: '#00000080', shadow: '#0009', note: '#38331f', noteInk: '#f1e7c4', frame: '#8b96a1', frameFill: '#ffffff07', pill: '#2f343b' }
-  : { sheet: '#fbfcfc', dots: '#dde2e6', ink: '#20262b', quiet: '#58626b', faint: '#a9b2ba', card: '#ffffff', line: '#e3e8eb', blue: '#1f5fd6', glow: '#7ba7f5', wash: '#e3edfe', warn: '#a35400', shell: ['#59636d', '#3b434b'], shellInk: '#ffffff', shellQuiet: '#cfd6db', rim: '#22272c', edge: '#0000004d', shadow: '#1a253030', note: '#fff6d6', noteInk: '#4a3e12', frame: '#7f8b95', frameFill: '#1f5fd606', pill: '#ffffff' };
+  ? { dark: true, sheet: '#1b1e22', dots: '#2f343b', ink: '#eceff2', quiet: '#a3adb6', faint: '#59626b', card: '#262a30', line: '#363c44', blue: '#7aa7f7', glow: '#3b6fd0', wash: '#2c3d5e', warn: '#f2b84b', shell: ['#5b646e', '#3d454d'], part: '#333941', shellInk: '#ffffff', shellQuiet: '#c9d0d6', rim: '#0c0e10', edge: '#00000080', shadow: '#0009', note: '#38331f', noteInk: '#f1e7c4', frame: '#8b96a1', frameFill: '#ffffff07', pill: '#2f343b' }
+  : { sheet: '#fbfcfc', dots: '#dde2e6', ink: '#20262b', quiet: '#58626b', faint: '#a9b2ba', card: '#ffffff', line: '#e3e8eb', blue: '#1f5fd6', glow: '#7ba7f5', wash: '#e3edfe', warn: '#a35400', shell: ['#59636d', '#3b434b'], part: '#e6eaed', shellInk: '#ffffff', shellQuiet: '#cfd6db', rim: '#22272c', edge: '#0000004d', shadow: '#1a253030', note: '#fff6d6', noteInk: '#4a3e12', frame: '#7f8b95', frameFill: '#1f5fd606', pill: '#ffffff' };
 
 const COPPER = ['#e9b48c', '#c77b45', '#8a4e2b'];
 export const wireColor = (w) => paint(w?.base) || '#8c8c8c';
@@ -221,6 +222,49 @@ export function tagBox(ctx, b, [x, y]) {
 }
 
 // ---- connectors ----
+// The symbol at the right of a relay or fuse: what its pins have to do with each other. `y(i)`: the height of the pin with job i.
+function drawSymbol(ctx, n, c) {
+  const [w] = n.size;
+  const { type } = n.component;
+  const ys = new Map(n.rows.map((r) => [r.row, r.y]));
+  const { pins } = n.component;
+  const count = pins.length;
+  if (!count || ys.size !== count) return;
+  const y = (i) => ys.get(pins[i]);
+  const line = (...points) => {
+    ctx.beginPath();
+    points.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
+    stroke(ctx, c.quiet, 1.6, null, 'round');
+  };
+  const x = w - 46;
+  const middle = (y(0) + y(1)) / 2;
+  line([w - 5, y(0)], [x, y(0)], [x, y(1)], [w - 5, y(1)]);
+  if (type === 'fuse') {
+    const color = fuseColor(n.component);
+    box(ctx, x - 20, middle - 9, 40, 18, 4, color || c.card);
+    stroke(ctx, color ? c.edge : c.quiet, 1.2);
+    write(ctx, n.component.amps ? String(n.component.amps) : '?', x, middle + 0.6, `700 12.5px ${FONT}`, color ? inkOn(color) : c.ink, 36, 'center');
+    return;
+  }
+  box(ctx, x - 13, middle - 7, 26, 14, 2, c.card);
+  stroke(ctx, c.quiet, 1.5);
+  line([x - 13, middle + 7], [x + 13, middle - 7]);
+  const [hinge, tip] = [w - 70, w - 27];
+  line([w - 5, y(2)], [hinge, y(2)]);
+  for (let i = 3; i < count; i++) line([w - 5, y(i)], [tip, y(i)]);
+  // At rest: on 87a, or open.
+  const end = count === 5 ? [tip - 2, y(4)] : [tip - 5, y(3) - Math.sign(y(3) - y(2)) * 8];
+  line([hinge, y(2)], end);
+  ctx.setLineDash([3, 3]);
+  line([x, middle + Math.sign(y(1) - y(0)) * 8], [x, y(2) + ((x - hinge) / (end[0] - hinge)) * (end[1] - y(2))]);
+  ctx.setLineDash([]);
+  for (const p of [[hinge, y(2)], ...Array.from({ length: count - 3 }, (_, i) => [tip, y(i + 3)])]) {
+    ctx.beginPath();
+    ctx.arc(...p, 2.6, 0, 7);
+    ctx.fillStyle = c.quiet;
+    ctx.fill();
+  }
+}
 export function headParts(n) {
   const [w] = n.size;
   return { fold: [8, 13, 20, 20], less: [w - 92, 11, 24, 24], more: [w - 32, 11, 24, 24], count: [w - 68, 11, 36, 24] };
@@ -242,16 +286,18 @@ export function drawConnector(ctx, n, c, zoom) {
   ctx.shadowColor = c.shadow;
   ctx.shadowBlur = 12 * zoom;
   ctx.shadowOffsetY = 3 * zoom;
+  if (n.inside) ctx.shadowColor = 'transparent';
   box(ctx, 0, 0, w, h, 9, c.card);
   ctx.restore();
-  // The housing: its latch, then the shell.
+  // The housing: its latch, then the shell. A plug of a module is a part of its box, in quieter colors.
+  if (n.inside) c = { ...c, shellInk: c.ink, shellQuiet: c.quiet };
   const shade = ctx.createLinearGradient(0, 0, 0, HEAD);
   shade.addColorStop(0, c.shell[0]);
   shade.addColorStop(1, c.shell[1]);
-  box(ctx, w / 2 - 24, -4, 48, 8, 3, c.shell[1]);
-  box(ctx, 0, 0, w, HEAD, h > HEAD ? [9, 9, 0, 0] : 9, shade);
+  if (!n.inside) box(ctx, w / 2 - 24, -4, 48, 8, 3, c.shell[1]);
+  box(ctx, 0, 0, w, HEAD, h > HEAD ? [9, 9, 0, 0] : 9, n.inside ? c.part : shade);
   ctx.fillStyle = '#ffffff2e';
-  ctx.fillRect(9, 0.8, w - 18, 1);
+  if (!n.inside) ctx.fillRect(9, 0.8, w - 18, 1);
   const far = zoom * 12 < 5.5; // rows could not be read: one large name instead
   const under = [n.code, n.part].filter(Boolean).join(', ') || n.about;
   if (!far) {
@@ -262,19 +308,20 @@ export function drawConnector(ctx, n, c, zoom) {
     n.collapsed ? (ctx.moveTo(fx - 2.5, fy - 4.5), ctx.lineTo(fx + 2.5, fy), ctx.lineTo(fx - 2.5, fy + 4.5)) : (ctx.moveTo(fx - 4.5, fy - 2.5), ctx.lineTo(fx, fy + 2.5), ctx.lineTo(fx + 4.5, fy - 2.5));
     stroke(ctx, c.shellQuiet, 1.8, null, 'round');
     const room = w - 34 - (n.chosen ? 100 : 76) - (n.warn ? 18 : 0);
-    write(ctx, n.label || 'Unnamed', 32, under ? 16.5 : 24, `600 17px ${FONT}`, c.shellInk, room);
+    write(ctx, n.short || n.label || 'Unnamed', 32, under ? 16.5 : 24, `600 17px ${FONT}`, c.shellInk, room);
     if (under) write(ctx, under, 32, 34, `400 12px ${FONT}`, c.shellQuiet, room);
-    if (n.chosen) {
+    if (n.component) write(ctx, ampsText(n.component.amps) || (n.component.type === 'fuse' ? 'Set amps' : `${n.count}-pin`), w - 12, 23.5, `600 ${n.component.amps ? 17 : 13}px ${FONT}`, n.component.amps ? c.shellInk : c.shellQuiet, 76, 'right');
+    else if (n.chosen) {
       for (const [r, sign] of [[p.less, 0], [p.more, 1]]) {
-        box(ctx, ...r, 7, n.hover?.part === (sign ? 'more' : 'less') ? '#ffffff40' : '#ffffff1f');
+        box(ctx, ...r, 7, n.inside ? (n.hover?.part === (sign ? 'more' : 'less') ? c.faint : c.card) : n.hover?.part === (sign ? 'more' : 'less') ? '#ffffff40' : '#ffffff1f');
         const [x, y] = [r[0] + 12, r[1] + 12];
         ctx.beginPath();
         ctx.moveTo(x - 4.5, y);
         ctx.lineTo(x + 4.5, y);
         if (sign) ctx.moveTo(x, y - 4.5), ctx.lineTo(x, y + 4.5);
-        stroke(ctx, '#fff', 1.7, null, 'round');
+        stroke(ctx, c.shellInk, 1.7, null, 'round');
       }
-      write(ctx, String(n.count), p.count[0] + 18, 23.5, `600 14px ${FONT}`, '#fff', 40, 'center');
+      write(ctx, String(n.count), p.count[0] + 18, 23.5, `600 14px ${FONT}`, c.shellInk, 40, 'center');
     } else write(ctx, `${n.count} pin${n.count === 1 ? '' : 's'}`, w - 12, 23.5, `400 12px ${FONT}`, c.shellQuiet, 70, 'right');
     if (n.warn) mark(ctx, w - (n.chosen ? 106 : 84), 23, 7, c);
   }
@@ -322,10 +369,11 @@ export function drawConnector(ctx, n, c, zoom) {
       stroke(ctx, c.faint, 0.8);
       write(ctx, r.label, x + wide / 2, y + tall / 2 + 0.6, `500 11.5px ${FONT}`, c.quiet, wide - 5, 'center');
     }
-    write(ctx, r.text || (r.plugged ? 'Plugged' : ''), 64, r.y + 0.6, `${r.text ? 500 : 400} 13px ${FONT}`, r.text ? c.ink : c.faint, w - 76 - (r.warn ? 20 : 0));
+    write(ctx, r.text || (r.plugged ? 'Plugged' : n.component ? pinHint(n.component, n.component.pins.indexOf(r.row)) : ''), 64, r.y + 0.6, `${r.text ? 500 : 400} 13px ${FONT}`, r.text ? c.ink : n.component ? c.quiet : c.faint, w - 76 - (r.warn ? 20 : 0) - (n.component ? 82 : 0));
     if (r.warn) mark(ctx, w - 15, r.y, 6, c);
     ctx.restore();
   }
+  if (n.component && !far && !n.collapsed) drawSymbol(ctx, n, c);
   if (n.shown > n.rows.length && n.rows.length) { // more rows than fit: how far down this is
     const all = n.rows.length * ROW;
     box(ctx, w - 5, HEAD + (n.first / n.shown) * all + 2, 3, Math.max(12, (n.rows.length / n.shown) * all - 4), 1.5, c.faint);
@@ -337,7 +385,7 @@ export function drawConnector(ctx, n, c, zoom) {
     const left = h > HEAD * 1.5 ? 34 : 8;
     const room = w - left - 10;
     const fontOf = (size) => `600 ${size}px ${FONT}`;
-    const words = (n.label || 'Unnamed').split(/\s+/);
+    const words = [n.short || n.label || 'Unnamed', n.component ? ampsText(n.component.amps) : ''].join(' ').trim().split(/\s+/);
     const wanted = Math.min(13.5 / zoom, 90);
     ctx.font = fontOf(wanted);
     let lines = [words.join(' ')];
@@ -543,6 +591,32 @@ export function drawNote(ctx, n, c, zoom) {
   if (n.chosen || n.hover) box(ctx, -3.5, -3.5, w + 7, h + 7, 9, n.chosen ? c.glow : c.dots);
   box(ctx, 0, 0, w, h, 6, c.note);
   if (zoom * 13 > 4.5) noteLines(ctx, n.text).forEach((l, i) => write(ctx, l, 10, 15.5 + i * 17, `400 13px ${FONT}`, c.noteInk));
+  ctx.restore();
+}
+// The box of a module with several plugs, under the plugs: its name, and a body that holds them.
+export const DEVICE = { head: 44, margin: 8 };
+export function drawDevice(ctx, n, c, zoom) {
+  const [w, h] = n.size;
+  const { head } = DEVICE;
+  ctx.save();
+  ctx.translate(...n.at);
+  if (n.chosen || n.hover) box(ctx, -5, -5, w + 10, h + 10, 17, n.chosen ? c.glow : c.dots);
+  ctx.save();
+  ctx.shadowColor = c.shadow;
+  ctx.shadowBlur = 14 * zoom;
+  ctx.shadowOffsetY = 4 * zoom;
+  const shade = ctx.createLinearGradient(0, 0, 0, head);
+  shade.addColorStop(0, c.shell[0]);
+  shade.addColorStop(1, c.shell[1]);
+  box(ctx, 0, 0, w, h, 13, c.shell[1]);
+  ctx.restore();
+  box(ctx, 0, 0, w, head, [13, 13, 0, 0], shade);
+  ctx.fillStyle = '#ffffff2e';
+  ctx.fillRect(13, 0.8, w - 26, 1);
+  const size = Math.min(34, Math.max(19, 13.5 / zoom));
+  const far = zoom * 12 < 5.5;
+  write(ctx, n.name || 'Module', 16, head / 2 + 1, `600 ${size}px ${FONT}`, c.shellInk, w - (far ? 32 : 100));
+  if (!far) write(ctx, `${n.plugs.length} plugs`, w - 16, head / 2 + 1, `400 13px ${FONT}`, c.shellQuiet, 80, 'right');
   ctx.restore();
 }
 export function drawFrame(ctx, n, c, zoom) {

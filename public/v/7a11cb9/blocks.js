@@ -193,8 +193,9 @@ export const BUILT_IN = MODULES.map(moduleBlock);
 
 // What app.tbhAddConnectors() takes. Each item says which block it came from, which revision and which copy;
 // the app keeps fields it does not know, so this stays in the harness file.
+// `box`: its plugs are on one box, such as an ECU, and are drawn as that. A whole harness with wires in it is not.
 // `firmware` is the version picked for it, and `firmwares` those there are to pick from.
-const markOf = ({ id, name, revision, data, firmware = '' }, copy) => ({ id, name, revision, copy, ...(data?.firmware?.length && { firmware, firmwares: firmwareNames(data) }) });
+const markOf = ({ id, name, revision, data, firmware = '' }, copy) => ({ id, name, revision, copy, ...(data?.connectors?.length > 1 && !data.wires?.length && { box: true }), ...(data?.firmware?.length && { firmware, firmwares: firmwareNames(data) }) });
 // `plugs`: the places in the module's list of the plugs to add, or all of them.
 export function toInsert(block, copy, plugs = null) {
   const { data } = block;

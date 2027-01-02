@@ -4,7 +4,8 @@ import { COLORS, dot, el, icon, say, lengthText } from './kit.js';
 import * as art from './schematicdraw.js';
 import { popMenu, typer } from './floating.js';
 import { startScreen } from './start.js';
-import { connectorChoices, functionChoices } from './names.js';
+import { AMPS, ampsText, readAmps } from './components.js';
+import { connectorChoices, functionChoices, shortName } from './names.js';
 
 const { HEAD, ROW, LEAD } = art;
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -13,19 +14,20 @@ const plus = (p, q, k = 1) => [p[0] + k * q[0], p[1] + k * q[1]];
 const snap = (p) => p.map((v) => Math.round(v / 10) * 10);
 const inside = (r, p, more = 0) => p[0] >= r[0] - more && p[0] <= r[0] + r[2] + more && p[1] >= r[1] - more && p[1] <= r[1] + r[3] + more;
 const KINDS = ['connectors', 'splices', 'freeEnds', 'wires', 'cables', 'notes'];
-const EMPTY = { at: {}, shapes: {}, bundles: {}, sheets: [], connectors: [], splices: [], freeEnds: [], wires: [], cables: [], notes: [], elsewhere: [], units: 'in', picked: { connectors: [], pins: [], splices: [], freeEnds: [], wires: [], cables: [], notes: [] } };
+const EMPTY = { at: {}, shapes: {}, bundles: {}, sheets: [], connectors: [], splices: [], freeEnds: [], wires: [], cables: [], notes: [], devices: [], scattered: [], elsewhere: [], units: 'in', picked: { connectors: [], pins: [], splices: [], freeEnds: [], wires: [], cables: [], notes: [] } };
 const NAMED = { connectors: 'connector', splices: 'splice', freeEnds: 'freeEnd', wires: 'wire', cables: 'cable' };
 
 export const TOOLS = [
   { id: 'select', text: 'Select', keys: 'V' }, { id: 'wire', text: 'Wire', keys: 'W', title: 'Draw wires: from one pin to another' }, { line: true },
   { id: 'connector', text: 'Connector', keys: 'C' }, { id: 'splice', text: 'Splice', keys: 'S' }, { id: 'lead', text: 'Flying lead', keys: 'L' },
   { id: 'eyelet', text: 'Eyelet', keys: 'E' }, { id: 'ground', text: 'Ground', keys: 'G' }, { line: true },
-  { id: 'note', text: 'Note', keys: 'N' }, { id: 'outline', text: 'Outline', keys: 'O', title: 'Draw a box around parts that belong together' }, { line: true },
+  { id: 'fuse', text: 'Fuse', keys: 'U' }, { id: 'relay', text: 'Relay', keys: 'R' }, { line: true },
+  { id: 'note', text: 'Note', keys: 'N' }, { id: 'outline', text: 'Outline', keys: 'O', title: 'Draw a box around parts that belong together', off: true }, { line: true }, // `off`: in the menus only
   { id: 'tidy', text: 'Tidy up', title: 'Set this sheet out afresh, with straight, short wires' }, { id: 'find', text: 'Find', keys: 'Ctrl+F' }, { id: 'fit', text: 'Zoom to fit', keys: 'F' },
 ];
 const HINTS = {
   wire: 'Tap a pin, then where its wire goes', connector: 'Tap where the connector goes', splice: 'Tap where the splice goes', lead: 'Tap where the loose end goes',
-  eyelet: 'Tap where the eyelet goes', ground: 'Tap where the ground goes', note: 'Tap where the note goes', outline: 'Drag a box around the parts',
+  fuse: 'Tap where the fuse goes', relay: 'Tap where the relay goes', eyelet: 'Tap where the eyelet goes', ground: 'Tap where the ground goes', note: 'Tap where the note goes', outline: 'Drag a box around the parts',
 };
 
 export function startSchematic(box, engine, { changed }) {
@@ -70,10 +72,13 @@ export function startSchematic(box, engine, { changed }) {
   const back = () => canvas.focus({ preventScroll: true });
   const picked = (kind, id) => data.picked[kind].includes(id);
   const chosen = () => KINDS.flatMap((kind) => data.picked[kind].map((id) => ({ kind, id })));
+  // The plugs of the box that this connector is in, or only itself.
+  const mates = (id) => data.devices.find((d) => d.plugs.includes(id))?.plugs || [id];
+  const asItems = (ids) => ids.map((id) => ({ kind: 'connectors', id }));
   const movable = (kind) => kind !== 'wires' && kind !== 'cables';
 
   // ---- what is drawn ----
-  let scene = { connectors: [], ends: [], wires: [], cables: [], notes: [], frames: [] };
+  let scene = { devices: [], connectors: [], ends: [], wires: [], cables: [], notes: [], frames: [] };
   let moving = false;
   let ease = 1;
   // Lines and places glide to where the engine says they are, all at one pace so that they stay together.
@@ -137,7 +142,8 @@ export function startSchematic(box, engine, { changed }) {
     const placeOf = (id) => glide(id, data.at[id]);
     const target = act?.reply?.onto;
     const connectors = data.connectors.filter((n) => data.at[n.id]).map((n) => ({
-      ...n, at: placeOf(n.id), chosen: picked('connectors', n.id) && !data.picked.pins.some((p) => p.startsWith(`${n.id}/`)), here: picked('connectors', n.id),
+      ...n, ...(picked('connectors', n.id) && !data.picked.pins.length && { rows: n.rows.map((r) => ({ ...r, dim: false })) }), // the pins of what is chosen stay readable
+      at: placeOf(n.id), chosen: picked('connectors', n.id) && !data.picked.pins.some((p) => p.startsWith(`${n.id}/`)), here: picked('connectors', n.id),
       hover: hover?.id === n.id ? hover : null, target: target?.id === n.id ? target.row : null, found: found?.get(n.id),
       pins: new Set([...data.picked.pins.filter((p) => p.startsWith(`${n.id}/`)).map((p) => p.slice(n.id.length + 1)), ...(wireFrom?.pin?.[0] === n.id ? [wireFrom.pin[1]] : [])]),
       wiresOf: (r) => r.wires.map((id) => wireById.get(id)).filter(Boolean),
@@ -156,7 +162,20 @@ export function startSchematic(box, engine, { changed }) {
     // A strand's third numbers say which wire is on top: never in between.
     for (const b of cables) for (const lane of b.lanes) if (moving) lane.points = lane.points.map((v, i) => (i % 3 === 2 ? Math.round(v) : v));
     const all = data.notes.filter((n) => data.at[n.id]).map((n) => ({ ...n, at: placeOf(n.id), size: act?.kind === 'size' && act.id === n.id ? act.size : art.noteSize(ctx, n), chosen: picked('notes', n.id), hover: hover?.id === n.id }));
-    scene = { connectors, ends, wires, cables, notes: all.filter((n) => !n.frame), frames: all.filter((n) => n.frame) };
+    const devices = data.devices.map((d) => {
+      const plugs = d.plugs.map((id) => connectors.find((n) => n.id === id)).filter(Boolean);
+      const { head, margin } = art.DEVICE;
+      const last = plugs.at(-1);
+      const whole = plugs.every((n) => n.chosen);
+      for (const n of plugs) {
+        n.inside = true;
+        n.short = shortName(n.label, d.name);
+        if (whole) n.chosen = false; // the box lights up instead
+      }
+      return { ...d, id: `device ${d.plugs[0]}`, at: plus(plugs[0].at, [-margin, -head]), size: [plugs[0].size[0] + 2 * margin, last.at[1] + last.size[1] + margin + head - plugs[0].at[1]],
+        chosen: whole, hover: hover?.kind === 'device' && hover.plugs.includes(d.plugs[0]), dim: plugs.every((n) => n.dim) };
+    });
+    scene = { devices, connectors, ends, wires, cables, notes: all.filter((n) => !n.frame), frames: all.filter((n) => n.frame) };
   }
 
   // ---- drawing ----
@@ -209,6 +228,7 @@ export function startSchematic(box, engine, { changed }) {
     const order = (w) => (w.chosen ? 3 : w.hover ? 2 : w.dim ? 0 : 1);
     for (const w of [...scene.wires].sort((a, b) => order(a) - order(b))) put(w, art.drawWire);
     for (const b of scene.cables) put(b, art.drawCable);
+    for (const n of scene.devices) if (seen(n.at, ...n.size)) put(n, art.drawDevice);
     for (const n of scene.ends) if (seen(n.at, 0, 0, 90)) put(n, art.drawEnd);
     for (const n of scene.connectors) if (seen(n.at, ...n.size)) put(n, art.drawConnector);
     for (const n of scene.notes) if (seen(n.at, ...n.size)) put(n, art.drawNote);
@@ -349,7 +369,7 @@ export function startSchematic(box, engine, { changed }) {
       if (y < HEAD) {
         if (x < 0 || x > w) continue;
         const parts = art.headParts(n);
-        const part = inside(parts.fold, [x, y], 5) ? 'fold' : n.chosen ? ['less', 'more', 'count'].find((k) => inside(parts[k], [x, y], touch ? 5 : 2)) : null;
+        const part = inside(parts.fold, [x, y], 5) ? 'fold' : n.component ? (x > w - 84 ? 'amps' : null) : n.chosen ? ['less', 'more', 'count'].find((k) => inside(parts[k], [x, y], touch ? 5 : 2)) : null;
         return { kind: 'connectors', id: n.id, part: part || 'head', n };
       }
       const r = n.rows.find((v) => y >= v.y - ROW / 2 && y < v.y + ROW / 2);
@@ -363,6 +383,8 @@ export function startSchematic(box, engine, { changed }) {
     }
     const note = scene.notes.findLast((n) => inside([...n.at, ...n.size], q));
     if (note) return { kind: 'notes', id: note.id, n: note };
+    const device = scene.devices.find((n) => inside([...n.at, ...n.size], q));
+    if (device) return { kind: 'device', id: device.id, plugs: device.plugs, n: device };
     for (const w of scene.wires) if (w.tag && inside(w.tag.box, q, slack)) return { kind: 'wires', id: w.id, tag: true, w };
     for (const b of scene.cables) if (b.tags?.some((t) => inside(art.tagBox(ctx, b, t), q, slack)) || (b.points && art.awayFrom(b.points, q) < b.radius + 3 + slack)) return { kind: 'cables', id: b.id, b };
     let best = null;
@@ -524,6 +546,17 @@ export function startSchematic(box, engine, { changed }) {
     const n = data.connectors.find((x) => x.id === id);
     typing.type({ at: () => plus(data.at[id], [250, 23]), value: String(n.count), unitText: 'pins', label: 'How many pins', done: (text) => /^\d+$/.test(text.trim()) && edit({ op: 'pinCount', id, count: Number(text) }) });
   }
+  function typeAmps(id, then) {
+    const n = data.connectors.find((x) => x.id === id);
+    if (!n?.component) return;
+    typing.type({ at: () => plus(data.at[id], [150, 23]), value: n.component.amps || '', unitText: 'A', label: n.component.type === 'fuse' ? 'Fuse size' : 'Relay rating', choices: () => AMPS.map((v) => ({ value: String(v) })),
+      done: async (text) => {
+        const amps = readAmps(text);
+        if (amps) await edit({ op: 'component', id, set: { amps } });
+        else if (text.trim()) say('Type the amps as a number, such as 15.', true);
+        if (then) setTimeout(() => typing.open || then(), 60);
+      } });
+  }
   function typeNote(id, at) {
     const n = data.notes.find((x) => x.id === id);
     typing.type({ at: () => (n ? plus(data.at[id], n.frame ? [90, 0] : [100, 20]) : at), value: n?.text || '', label: n?.frame ? 'Title' : 'Note', area: !n?.frame, done: (text) => send('note', { id: id || '', at, text }) });
@@ -541,6 +574,10 @@ export function startSchematic(box, engine, { changed }) {
   }
   async function put(kind, q) {
     if (kind === 'note') return typeNote('', snap(q));
+    if (kind === 'relay' || kind === 'fuse') {
+      const id = (await send('add', { kind, at: connectorSpot(q) }))?.added;
+      return id && (kind === 'fuse' ? typeAmps(id, () => typeName('connectors', id)) : typeName('connectors', id));
+    }
     if (kind !== 'connector') return send('add', { kind, at: snap(q) });
     const at = connectorSpot(q);
     const add = (text) => {
@@ -748,10 +785,14 @@ export function startSchematic(box, engine, { changed }) {
     if (hit?.part === 'row' && (!touch || hit.edge || pinPicked)) act = { kind: 'wire', from: startOf(hit), moved: true, touch };
     else if (hit?.lead) act = { kind: 'wire', from: startOf(hit), moved: true, touch };
     else if (hit && movable(hit.kind) && !(touch && hit.part === 'row')) {
-      if (!picked(hit.kind, hit.id)) select([hit.kind === 'connectors' ? { kind: hit.kind, id: hit.id } : hit]);
-      act = { kind: 'drag', id: hit.id, grab: toDrawing(p), start: data.at[hit.id], moved: true, touch };
-      act.others = [...scene.connectors, ...scene.ends].filter((n) => !picked(n.group || 'connectors', n.id)).map((n) => ({ at: data.at[n.id], connector: !n.group }));
-      act.connector = hit.kind === 'connectors';
+      // Whatever plug of a box is dragged, the whole box comes along.
+      const box2 = hit.kind === 'device' ? hit.plugs : hit.kind === 'connectors' ? mates(hit.id) : null;
+      const list = box2 ? asItems(box2) : [hit];
+      if (!list.every((x) => picked(x.kind, x.id))) select(list.some((x) => picked(x.kind, x.id)) ? [...chosen().filter((x) => !list.some((y) => y.id === x.id)), ...list] : list);
+      const id = list[0].id;
+      act = { kind: 'drag', id, grab: toDrawing(p), start: data.at[id], moved: true, touch };
+      act.others = [...scene.connectors, ...scene.ends].filter((n) => !picked(n.group || 'connectors', n.id) && !list.some((x) => x.id === n.id)).map((n) => ({ at: data.at[n.id], connector: !n.group }));
+      act.connector = !!box2;
       hover = null;
     } else if (hit?.kind === 'wires' && hit.w.run !== undefined && !hit.tag && (!touch || picked('wires', hit.id))) {
       if (!picked('wires', hit.id)) select([hit]);
@@ -900,6 +941,7 @@ export function startSchematic(box, engine, { changed }) {
     if (hit.part === 'fold') return send('display', { id, collapsed: !hit.n.collapsed });
     if (hit.part === 'less' || hit.part === 'more') return edit({ op: 'pinCount', id, count: hit.n.count + (hit.part === 'more' ? 1 : -1) });
     if (hit.part === 'count') return typeCount(id);
+    if (hit.part === 'amps' && (hit.n.chosen || twice)) return typeAmps(id);
     if (hit.tag && twice) return send('follow', { id });
     if (hit.part === 'row') {
       const one = { kind, id, pin: hit.pin };
@@ -914,6 +956,7 @@ export function startSchematic(box, engine, { changed }) {
       const list = allChosen().filter((x) => x.pin);
       return select(list.some((x) => x.id === id && x.pin === hit.pin) ? list.filter((x) => x.id !== id || x.pin !== hit.pin) : [...list, one]);
     }
+    if (kind === 'device') return select(more ? [...chosen().filter((x) => !hit.plugs.includes(x.id)), ...(hit.plugs.every((v) => picked('connectors', v)) ? [] : asItems(hit.plugs))] : asItems(hit.plugs));
     if (more) return select(picked(kind, id) ? chosen().filter((x) => x.id !== id) : [...chosen(), { kind, id }]);
     if (twice) return openItem({ kind, id });
     select([{ kind, id }]);
@@ -947,7 +990,8 @@ export function startSchematic(box, engine, { changed }) {
     const menu = (items, at) => showMenu(items, at, held);
     if (hit?.grip) hit = hit.grip.does === 'end' ? { kind: 'wires', id: hit.grip.id, w: scene.wires.find((w) => w.id === hit.grip.id) } : null;
     const q = toDrawing(p);
-    if (hit && !picked(hit.kind, hit.id)) select([{ kind: hit.kind, id: hit.id, pin: hit.pin }]);
+    if (hit?.kind === 'device') !hit.n.chosen && select(asItems(hit.plugs));
+    else if (hit && !picked(hit.kind, hit.id)) select([{ kind: hit.kind, id: hit.id, pin: hit.pin }]);
     const all = chosen();
     const remove = { text: all.length > 1 ? `Delete ${all.length} items` : 'Delete', keys: 'Del', bad: true, run: () => send('delete') };
     const others = data.sheets.filter((s) => s.id !== data.sheet);
@@ -956,19 +1000,28 @@ export function startSchematic(box, engine, { changed }) {
     const copy = all.some((x) => movable(x.kind) && x.kind !== 'notes') ? [{ text: 'Copy', keys: 'Ctrl+C', run: () => now('copy') }, { text: 'Duplicate', keys: 'Ctrl+D', run: () => send('duplicate') }] : [];
     const move = some ? [deeper('Move to sheet', sheet('moveTo'), p), copy.length ? deeper('Also show on sheet', sheet('showOn'), p) : null] : [];
     const group = data.picked.wires.length > 1 ? [{ text: 'Twist them into a pair or cable', run: () => edit({ op: 'makeCable', wires: data.picked.wires, preset: '' }) }, '-'] : [];
-    if (!hit) return menu([...TOOLS.slice(3, 11).filter((t) => t.id !== 'outline' && !t.line).map((t) => ({ text: `Add ${/^[aeiou]/i.test(t.text) ? 'an' : 'a'} ${t.text.toLowerCase()}`, run: () => put(t.id, q) })), '-',
+    if (!hit) return menu([...TOOLS.slice(3, TOOLS.findIndex((t) => t.id === 'tidy')).filter((t) => !t.off && !t.line).map((t) => ({ text: `Add ${/^[aeiou]/i.test(t.text) ? 'an' : 'a'} ${t.text.toLowerCase()}`, run: () => put(t.id, q) })), '-',
       { text: 'Paste', keys: 'Ctrl+V', run: () => send('paste') }, data.elsewhere.length ? deeper('Show something from another sheet', data.elsewhere.slice(0, 40).map((x) => ({ text: x.label || 'Unnamed', run: () => (now('look', { at: q }), send('existing', { id: x.id })) })), p) : null, '-',
       { text: 'Select all', keys: 'Ctrl+A', run: selectAll }, { text: 'Zoom to fit', keys: 'F', run: () => fit() }], p);
+    const pullApart = (id) => ({ text: 'Pull the plugs apart', run: () => send('apart', { id }).then(() => say('Each plug can be moved by itself now. Right-click one to put them together again.')) });
+    if (hit.kind === 'device') {
+      const shut = hit.plugs.every((id) => data.connectors.find((n) => n.id === id)?.collapsed);
+      return menu([{ text: shut ? 'Unfold the plugs' : 'Fold up the plugs', run: async () => {
+        for (const id of hit.plugs) await send('display', { id, collapsed: !shut });
+      } }, pullApart(hit.plugs[0]), '-', ...copy, ...move, '-', { ...remove, text: `Delete ${hit.n.name || 'the module'}` }], p);
+    }
     if (hit.kind === 'connectors') {
       const n = data.connectors.find((x) => x.id === hit.id);
       const pins = [['both', 'Pins on both sides'], ['left', 'Pins on the left'], ['right', 'Pins on the right']].map(([side, text]) => ({ text, on: n.side === side, run: () => send('side', { id: n.id, side }) }));
-      return menu([hit.part === 'row' ? { text: `Edit pin ${hit.r.label}'s circuit`, run: () => typeCell(n.id, hit.row, 'circuitText') } : { text: 'Rename', run: () => typeName('connectors', n.id) },
+      const sized = n.component && { text: n.component.type === 'fuse' ? 'Set the fuse size' : 'Set the relay rating', run: () => typeAmps(n.id) };
+      return menu([sized, hit.part === 'row' ? { text: `Edit pin ${hit.r.label}'s circuit`, run: () => typeCell(n.id, hit.row, 'circuitText') } : { text: 'Rename', run: () => typeName('connectors', n.id) },
         hit.part === 'row' ? { text: 'Draw a wire from here', run: () => {
           setMode('wire');
           wireFrom = startOf(hit);
           hint.textContent = 'Now tap where it goes. An empty place leaves a loose end.';
         } } : null, { text: n.collapsed ? 'Unfold' : 'Fold up', run: () => send('display', { id: n.id, collapsed: !n.collapsed }) },
         deeper('Pins', [...pins, '-', { text: 'Last pin on top', on: !!n.reversed, run: () => send('reverse', { id: n.id, on: !n.reversed }) }, '-', { text: 'Only pins with wires', run: () => send('showPins', { id: n.id, wired: true }) }, { text: 'Choose pins for this sheet', run: () => typeShownPins(n.id) }, n.only !== undefined ? { text: 'All pins', run: () => send('showPins', { id: n.id }) } : null], p),
+        mates(n.id).length > 1 ? pullApart(n.id) : data.scattered.some((ids) => ids.includes(n.id)) ? { text: 'Put its plugs together in one box', run: () => send('stack', { id: n.id }) } : null,
         '-', ...copy, ...move, '-', remove], p);
     }
     if (hit.kind === 'wires') {
@@ -1086,7 +1139,11 @@ export function startSchematic(box, engine, { changed }) {
           select([{ kind: 'connectors', id: n.id, pin: next.pin }]);
           bring([data.at[n.id][0], data.at[n.id][1] + next.y - 30, 300, 60]);
         }
-      } else if (chosen().some((x) => movable(x.kind))) send('nudge', { by });
+      } else if (chosen().some((x) => movable(x.kind))) {
+        const whole = chosen().flatMap((x) => (x.kind === 'connectors' ? asItems(mates(x.id)) : [x]));
+        if (whole.length > chosen().length) select(whole.filter((x, i) => whole.findIndex((y) => y.id === x.id) === i));
+        send('nudge', { by });
+      }
       else {
         moveCamera();
         cam.x += (by[0] * 4) / cam.z;
@@ -1118,7 +1175,7 @@ export function startSchematic(box, engine, { changed }) {
   canvas.onblur = () => (space = false);
 
   // ---- the view ----
-  const places = (only = () => true) => [...data.connectors.filter((n) => data.at[n.id] && only('connectors', n.id)).map((n) => [data.at[n.id][0] - 20, data.at[n.id][1] - 8, n.size[0] + 40, n.size[1] + 16]),
+  const places = (only = () => true) => [...data.devices.filter((d) => d.plugs.every((id) => data.at[id] && only('connectors', id))).map((d) => [data.at[d.plugs[0]][0] - 20, data.at[d.plugs[0]][1] - art.DEVICE.head - 8, 340, 60]), ...data.connectors.filter((n) => data.at[n.id] && only('connectors', n.id)).map((n) => [data.at[n.id][0] - 20, data.at[n.id][1] - 8, n.size[0] + 40, n.size[1] + 16]),
     ...data.splices.filter((n) => only('splices', n.id)).concat(data.freeEnds.filter((n) => only('freeEnds', n.id))).filter((n) => data.at[n.id]).map((n) => [data.at[n.id][0] - 45, data.at[n.id][1] - 34, 90, 60]),
     ...data.notes.filter((n) => data.at[n.id] && only('notes', n.id)).map((n) => [...data.at[n.id], ...art.noteSize(ctx, n)]),
     ...data.wires.filter((w) => data.shapes[w.id] && only('wires', w.id)).map((w) => {
