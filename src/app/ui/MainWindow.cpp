@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "ui/WebSchematic.h"
 #include "ui/MainWindow.h"
 #include "ui/WebFiles.h"
 
@@ -1479,14 +1480,32 @@ QString MainWindow::webAddConnectors(const QByteArray &json)
             tallest = 0;
         }
     };
-    for (const Connector &c : harness->connectors)
-        place(c.id, 60 + 24 * qreal(c.pins.size()));
+    // A module's plugs go one below the other, in one place of a row.
+    QHash<QString, std::pair<QPointF, qreal>> boxes; // where it starts, and how tall it is so far
+    for (const Connector &c : harness->connectors) {
+        const qreal height = 60 + 24 * qreal(c.pins.size());
+        const QJsonObject block = c.extra[QStringLiteral("block")].toObject();
+        const QString box = block[QStringLiteral("box")].toBool() ? block[QStringLiteral("copy")].toString() : QString();
+        if (const auto it = boxes.find(box); it != boxes.end()) {
+            harness->schematic.placements[c.id].position = it->first + QPointF(0, it->second);
+            it->second += height;
+            tallest = std::max(tallest, it->second);
+            continue;
+        }
+        place(c.id, height);
+        if (!box.isEmpty())
+            boxes[box] = {harness->schematic.placements[c.id].position, height};
+    }
     for (const Splice &s : harness->splices)
         place(s.id, 60);
     for (const FreeEnd &f : harness->freeEnds)
         place(f.id, 60);
     showEditor(m_schematic);
+    // The plugs of one module stand together as one box.
+    m_document->undoStack()->beginMacro(tr("Add to the harness"));
     m_schematic->insertAssembly(std::move(*harness));
+    web::stackSelected(m_document, m_selection);
+    m_document->undoStack()->endMacro();
     return {};
 }
 #endif

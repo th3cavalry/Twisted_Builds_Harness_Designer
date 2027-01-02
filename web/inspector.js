@@ -4,7 +4,7 @@ import { shareConnector } from './shareplug.js';
 import { shopLinks } from './suppliers.js';
 import { plan, showPlan } from './twist.js';
 import { deep, simpleSwitch } from './start.js';
-import { byPins, connectorChoices, functionChoices, nameAll } from './names.js';
+import { byPins, connectorChoices, functionChoices, nameAll, shortName } from './names.js';
 import { editFace, faceSection, wireFaces } from './faceview.js';
 import { el, icon, dot, wireBar, COLORS, paint, colorName, suggest, lengthText, fractionText } from './kit.js';
 
@@ -204,7 +204,7 @@ export function startInspector(box, engine, act) {
       pinCount.onchange = async () => {
         if (!(await engine.change({ op: 'pinCount', id: c.id, count: Number(pinCount.value) }))) draw(true);
       };
-      return [head('connector', c.label || 'Unnamed connector', [c.factoryCode, c.partNumber, `${wired} of ${c.pins.length} pins wired`].filter(Boolean).join(', ')),
+      return [head('connector', c.label || 'Unnamed connector', [c.block?.name && !(c.label || '').startsWith(c.block.name) ? `Plug of ${c.block.name}` : '', c.factoryCode, c.partNumber, `${wired} of ${c.pins.length} pins wired`].filter(Boolean).join(', ')),
         section(null, row('Name', input('label', { placeholder: 'DDE plug 1, ABS, Steering servo', options: () => connectorChoices(labels(), c.label) })), row('Factory code', input('factoryCode', { placeholder: 'X20008' }), c.factoryCode ? null : 'What the car maker\'s diagrams call it'), row('Housing', input('partNumber', { placeholder: 'Part number', options: () => engine.choices({ what: 'housings' }) }), c.partNumber && !c.inLibrary ? 'Not in the parts library, so parts are not checked' : null), shopLinks(c.partNumber)),
         faceSection(c, { redraw: () => draw(true), edit: (item, face) => editFace(engine, item, face), pick: (pin) => {
           const p = c.pins.find((x) => x.id === pin.id);
@@ -296,7 +296,12 @@ export function startInspector(box, engine, act) {
       return [head('note', 'Note', n.layout ? 'On the layout' : 'On the schematic'),
         section(null, row('Text', input('text', { area: true })), toggle('flag', 'Show as a number', 'With its text listed on the printed sheet'))];
     },
-    mixed: () => [head('mixed', `${data.count} items`, 'Select one kind of item to change several at once')],
+    mixed: () => (data.device ? views.device(data.device) : [head('mixed', `${data.count} items`, 'Select one kind of item to change several at once')]),
+    // All the plugs of one module.
+    device: ({ name, plugs }) => [head('connector', name || 'Module', `${plugs.length} plugs, ${plugs.reduce((n, p) => n + p.wired, 0)} of ${plugs.reduce((n, p) => n + p.pins, 0)} pins wired`),
+      section('Plugs', el('ul.wires', {}, plugs.map((p) => el('li', {}, el('button', { type: 'button', onclick: () => engine.change({ op: 'select', kind: 'connector', id: p.id }) }, icon('connector'),
+        el('span', {}, shortName(p.label, name), el('small', {}, `${p.wired} of ${p.pins} pins wired`)))))),
+      el('p.explain', {}, 'One module. Draw wires from the pins of any of its plugs. In the layout, each plug is the end of its own branch.'))],
   };
   const groups = (list) => Object.entries(Object.groupBy ? Object.groupBy(list, (s) => s.family) : list.reduce((all, s) => ((all[s.family] ||= []).push(s), all), {}))
     .map(([family, sizes]) => el('optgroup', { label: family }, sizes.map((s) => el('option', { value: s.value }, `${family} ${s.text}`))));

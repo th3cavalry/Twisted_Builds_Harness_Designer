@@ -803,6 +803,95 @@ private slots:
         QVERIFY(model()->harness().bomExtras.empty());
     }
 
+    void drawsAModuleAsOneBox()
+    {
+        QWidget window;
+        delete m_document;
+        m_document = new Document(&window);
+        m_selection = new SelectionModel(m_document->model(), m_document);
+        new SchematicView(m_document, m_selection, &window);
+        Harness h;
+        // Plugs A (4 pins), B (6) and C (2) of one module, apart, and a lamp that A is wired to.
+        for (const auto &[id, pins] : {std::pair{u"pa"_s, 4}, {u"pb"_s, 6}, {u"pc"_s, 2}}) {
+            Connector c = connector(id, pins);
+            c.extra[u"block"] = QJsonObject{{u"copy"_s, u"one"_s}, {u"name"_s, u"Test"_s}, {u"item"_s, int(h.connectors.size())}, {u"box"_s, true}};
+            h.schematic.placements[id] = SchematicPlacement{QPointF(600 * qreal(h.connectors.size()), 0), false, 0, {}};
+            h.connectors.push_back(c);
+        }
+        h.connectors.push_back(connector(u"lamp"_s, 2));
+        h.schematic.placements[u"lamp"_s] = SchematicPlacement{QPointF(0, 900), false, 0, {}};
+        Wire w;
+        w.id = u"w"_s;
+        w.endA = PinRef{u"pa"_s, u"pa1"_s};
+        w.endB = PinRef{u"lamp"_s, u"lamp1"_s};
+        h.wires = {w};
+        model()->reset(h);
+        const auto at = [&](const QString &id) { return model()->placement(id)->position; };
+        const auto boxes = [&] { return web::schematicData(m_document, m_selection)[u"devices"].toArray(); };
+        QCOMPARE(boxes().size(), 0);
+        QCOMPARE(web::schematicData(m_document, m_selection)[u"scattered"].toArray().size(), 1);
+
+        change({{u"op"_s, u"schematic.stack"_s}, {u"id"_s, u"pb"_s}});
+        // A is 46 + 4 * 20 = 126 tall, so B starts at 130; B is 46 + 6 * 20 = 166, so C starts at 130 + 170.
+        QCOMPARE(at(u"pa"_s), QPointF(0, 0));
+        QCOMPARE(at(u"pb"_s), QPointF(0, 130));
+        QCOMPARE(at(u"pc"_s), QPointF(0, 300));
+        QCOMPARE(boxes().size(), 1);
+        QCOMPARE(boxes()[0][u"name"].toString(), u"Test"_s);
+        QCOMPARE(boxes()[0][u"plugs"].toArray(), (QJsonArray{u"pa"_s, u"pb"_s, u"pc"_s}));
+
+        // A plug that grows pushes the next ones down, as one step.
+        const int steps = m_document->undoStack()->index();
+        change({{u"op"_s, u"pinCount"_s}, {u"id"_s, u"pa"_s}, {u"count"_s, 6}});
+        QCOMPARE(at(u"pb"_s), QPointF(0, 170));
+        QCOMPARE(at(u"pc"_s), QPointF(0, 340));
+        QCOMPARE(m_document->undoStack()->index(), steps + 1);
+        m_document->undoStack()->undo();
+        QCOMPARE(at(u"pb"_s), QPointF(0, 130));
+        QCOMPARE(model()->find<Connector>(u"pa"_s)->pins.size(), size_t(4));
+        change({{u"op"_s, u"schematic.display"_s}, {u"id"_s, u"pa"_s}, {u"collapsed"_s, true}}); // 46 tall
+        QCOMPARE(at(u"pb"_s), QPointF(0, 50));
+        m_document->undoStack()->undo();
+
+        // Without the middle one the others close up.
+        change({{u"op"_s, u"schematic.select"_s}, {u"connectors"_s, QJsonArray{u"pb"_s}}});
+        change({{u"op"_s, u"schematic.delete"_s}});
+        QVERIFY(!model()->find<Connector>(u"pb"_s));
+        QCOMPARE(at(u"pc"_s), QPointF(0, 130));
+        m_document->undoStack()->undo();
+        QCOMPARE(at(u"pc"_s), QPointF(0, 300));
+
+        // Tidying keeps them together, and puts together what is apart.
+        change({{u"op"_s, u"schematic.apart"_s}, {u"id"_s, u"pa"_s}});
+        QCOMPARE(boxes().size(), 0);
+        change({{u"op"_s, u"schematic.tidy"_s}});
+        QCOMPARE(boxes().size(), 1);
+        QCOMPARE(at(u"pb"_s) - at(u"pa"_s), QPointF(0, 130));
+        QVERIFY(at(u"lamp"_s).x() > at(u"pa"_s).x() + 300 || at(u"lamp"_s).x() + 300 < at(u"pa"_s).x()); // beside the box
+
+        // A duplicate is a box of its own, and stays one.
+        change({{u"op"_s, u"schematic.select"_s}, {u"connectors"_s, QJsonArray{u"pa"_s, u"pb"_s, u"pc"_s}}});
+        change({{u"op"_s, u"schematic.duplicate"_s}});
+        QCOMPARE(boxes().size(), 2);
+        change({{u"op"_s, u"schematic.tidy"_s}});
+        QCOMPARE(boxes().size(), 2);
+        m_document->undoStack()->undo();
+        m_document->undoStack()->undo();
+
+        // Connectors of a whole harness that came as a module are wired to each other: no box.
+        Harness whole = model()->harness();
+        for (Connector &c : whole.connectors) {
+            QJsonObject block = c.extra[u"block"].toObject();
+            block.remove(u"box"_s);
+            c.extra[u"block"] = block;
+        }
+        whole.wires[0].endB = PinRef{u"pb"_s, u"pb1"_s};
+        model()->reset(whole);
+        QCOMPARE(boxes().size(), 0);
+        delete m_document; // before its window
+        m_document = new Document(this); // for cleanup()
+    }
+
     void partsOfAnotherFile()
     {
         QTemporaryDir folder;

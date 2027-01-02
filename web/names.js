@@ -59,3 +59,14 @@ export function byPins(wires, connectors) {
   };
   return [...wires].sort((a, b) => at(a) - at(b));
 }
+
+// "Elite 2500 A" in the box of a "Haltech Elite 2500" is plug A.
+export function shortName(label, box) {
+  const words = (box || '').trim().split(/\s+/);
+  for (let i = 0; i < words.length; i++) { // all of the box's name, or its last words
+    const start = words.slice(i).join(' ').toLowerCase();
+    const rest = label.slice(start.length);
+    if (start && label.toLowerCase().startsWith(start) && /^[\s:,.-]+\S/.test(rest)) return rest.replace(/^[\s:,.-]+/, '');
+  }
+  return label;
+}

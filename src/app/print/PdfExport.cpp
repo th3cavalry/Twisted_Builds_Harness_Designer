@@ -7,6 +7,7 @@
 #include "calc/WireLength.h"
 #include "layout/LayoutScene.h"
 #include "model/Queries.h"
+#include "schematic/Devices.h"
 #include "schematic/SchematicScene.h"
 #include "ui/Format.h"
 #include "ui/NoteItem.h"
@@ -64,7 +65,21 @@ public:
     using SchematicScene::SchematicScene;
 
 protected:
-    void drawBackground(QPainter *painter, const QRectF &rect) override { painter->fillRect(rect, Qt::white); }
+    void drawBackground(QPainter *painter, const QRectF &rect) override
+    {
+        painter->fillRect(rect, Qt::white);
+        for (const Device &d : devices(*this)) { // the plugs of one module, in its box
+            painter->setPen(QPen(kInk, 1.5));
+            painter->setBrush(QColor(0xf1, 0xf3, 0xf5));
+            painter->drawRoundedRect(d.area, 10, 10);
+            QFont f = painter->font();
+            f.setPixelSize(20);
+            f.setBold(true);
+            painter->setFont(f);
+            painter->drawText(QRectF(d.area.left() + 14, d.area.top(), d.area.width() - 28, kDeviceHead), Qt::AlignLeft | Qt::AlignVCenter,
+                              QFontMetricsF(f).elidedText(d.name, Qt::ElideRight, d.area.width() - 28));
+        }
+    }
 };
 
 class PrintLayoutScene : public LayoutScene
@@ -763,6 +778,10 @@ QRectF visibleItemsRect(const QGraphicsScene &scene)
     for (const QGraphicsItem *item : scene.items()) {
         if (item->isVisible())
             rect |= item->sceneBoundingRect();
+    }
+    if (const auto *schematic = qobject_cast<const SchematicScene *>(&scene)) {
+        for (const Device &d : devices(*schematic))
+            rect |= d.area;
     }
     return rect;
 }

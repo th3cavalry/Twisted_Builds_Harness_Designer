@@ -10,6 +10,7 @@
 #include "commands/EditOps.h"
 #include "commands/UndoBatch.h"
 #include "model/Queries.h"
+#include "schematic/Devices.h"
 #include "schematic/SchematicScene.h"
 #include "schematic/SchematicView.h"
 #include "schematic/WireLanes.h"
@@ -48,6 +49,9 @@ public:
     }
     QJsonObject data() const;
     QJsonObject edit(const QJsonObject &change);
+    bool restack(const std::vector<Device> &before);
+    std::vector<Device> together() const { return devices(*m_scene); }
+    void stackSelected();
 
 private:
     QJsonObject where() const;
@@ -64,6 +68,8 @@ private:
     QJsonObject remove(bool sure);
     QJsonObject sheets(const QString &op, const QJsonObject &change);
     void arrange();
+    bool putTogether(const std::vector<Device> &devices, const QString &text);
+    void apart(const QStringList &plugs);
 
     Document *m_document;
     HarnessModel *m_model;
@@ -398,11 +404,21 @@ QJsonObject WebSchematic::data() const
     QJsonObject o = where();
     o[u"shapes"] = o.take(u"wires");
     o[u"bundles"] = o.take(u"cables");
+    QJsonArray boxes, scattered; // modules with several plugs; the second, those that could be put together
+    QSet<QString> joined;
+    for (const Device &d : together()) {
+        boxes.append(QJsonObject{{u"copy"_s, d.copy}, {u"name"_s, d.name}, {u"plugs"_s, QJsonArray::fromStringList(d.plugs)}});
+        joined.unite(QSet<QString>(d.plugs.begin(), d.plugs.end()));
+    }
+    for (const Device &d : scatteredDevices(*m_scene)) {
+        if (!std::all_of(d.plugs.begin(), d.plugs.end(), [&](const QString &id) { return joined.contains(id); }))
+            scattered.append(QJsonArray::fromStringList(d.plugs));
+    }
     const QJsonObject rest{
         {u"next"_s, QJsonObject{{u"base"_s, m_document->wireStyle().baseColor}, {u"stripe"_s, m_document->wireStyle().stripeColor}, {u"gauge"_s, gaugeText(m_document->wireStyle().gauge)}}},
         {u"units"_s, unitsSymbol(h.info.units)}, {u"sheets"_s, sheets}, {u"sheet"_s, m_scene->currentSheet()},
         {u"connectors"_s, connectors}, {u"splices"_s, splices}, {u"freeEnds"_s, freeEnds}, {u"wires"_s, wires},
-        {u"cables"_s, cables}, {u"notes"_s, notes}, {u"elsewhere"_s, elsewhere}, {u"lit"_s, lit != nullptr},
+        {u"cables"_s, cables}, {u"notes"_s, notes}, {u"devices"_s, boxes}, {u"scattered"_s, scattered}, {u"elsewhere"_s, elsewhere}, {u"lit"_s, lit != nullptr},
         {u"picked"_s, QJsonObject{{u"connectors"_s, arrayOf(s.connectors)}, {u"pins"_s, arrayOf(s.pins)}, {u"splices"_s, arrayOf(s.splices)},
                                   {u"freeEnds"_s, arrayOf(s.freeEnds)}, {u"wires"_s, arrayOf(s.wires)}, {u"cables"_s, arrayOf(s.cables)},
                                   {u"notes"_s, arrayOf(s.notes)}}}};
@@ -640,6 +656,7 @@ void WebSchematic::arrange()
         QString id;
         QSizeF size;
         QPointF corner; // from the item's position to its top left
+        std::map<QString, QPointF> plugs; // of a module's box: each from the top left
         bool box = false; // a connector
         std::vector<Link> links;
         std::vector<size_t> near; // connectors wired to it, straight or through a splice
@@ -654,12 +671,32 @@ void WebSchematic::arrange()
         if (!item || !item->isVisible())
             return;
         index.insert(id, items.size());
-        items.push_back({id, room.size(), room.topLeft(), box, {}, {}, {}, {}});
+        items.push_back({id, room.size(), room.topLeft(), {}, box, {}, {}, {}, {}});
         before = before.united(room.translated(item->pos()));
     };
+    // A module's plugs are set out as one box: those that stand together, and those that could.
+    std::vector<Device> boxes = scatteredDevices(*m_scene);
+    for (const Device &d : together()) {
+        if (std::none_of(boxes.begin(), boxes.end(), [&](const Device &x) { return x.plugs.contains(d.plugs.front()); }))
+            boxes.push_back(d);
+    }
+    for (const Device &d : boxes) {
+        const QPointF first(kDeviceMargin, kDeviceHead);
+        Item box{d.plugs.front(), {}, {}, stacked(*m_scene, d.plugs, first), true, {}, {}, {}, {}};
+        QRectF area;
+        for (const auto &[id, at] : box.plugs) {
+            const ConnectorItem *item = m_scene->connectorItem(id);
+            area |= item->bodyRect().translated(at);
+            before = before.united(item->bodyRect().translated(item->pos()));
+            index.insert(id, items.size());
+        }
+        box.size = QSizeF(area.right() + kDeviceMargin, area.bottom() + kDeviceMargin);
+        items.push_back(std::move(box));
+    }
     for (const Connector &c : h.connectors) {
         const ConnectorItem *item = m_scene->connectorItem(c.id);
-        put(c.id, item, item ? item->bodyRect() : QRectF(), true);
+        if (!index.contains(c.id))
+            put(c.id, item, item ? item->bodyRect() : QRectF(), true);
     }
     const QRectF small(-45, -32, 90, 64); // with its name
     for (const Splice &s : h.splices)
@@ -674,7 +711,8 @@ void WebSchematic::arrange()
             return -item.corner.y();
         const ConnectorItem *box = m_scene->connectorItem(pin->connectorId);
         const QRectF row = box->rowRect(box->rowOfPin(pin->pinId));
-        return row.isNull() ? ConnectorItem::kHeaderHeight / 2 : row.center().y();
+        const auto inBox = item.plugs.find(pin->connectorId);
+        return (row.isNull() ? ConnectorItem::kHeaderHeight / 2 : row.center().y()) + (inBox == item.plugs.end() ? 0 : inBox->second.y());
     };
     QStringList wires;
     std::map<QString, std::optional<SchematicPlacement>> changes;
@@ -894,11 +932,74 @@ void WebSchematic::arrange()
         items[i].at = QPointF(x, top);
         x += items[i].size.width() + 50;
     }
-    for (const Item &item : items)
-        changes[item.id] = m_view->placementAt(item.id, SchematicScene::snapped(before.topLeft() + item.at - item.corner));
+    for (const Item &item : items) {
+        const QPointF at = SchematicScene::snapped(before.topLeft() + item.at - item.corner + (item.plugs.empty() ? QPointF() : QPointF(kDeviceMargin, kDeviceHead)));
+        if (item.plugs.empty())
+            changes[item.id] = m_view->placementAt(item.id, at);
+        for (const auto &[id, from] : item.plugs)
+            changes[id] = m_view->placementAt(id, at + from - QPointF(kDeviceMargin, kDeviceHead));
+    }
     UndoBatch batch(m_document->undoStack(), tr("Tidy up"));
     batch.push(std::make_unique<SetPlacementsCommand>(m_model, changes, QString()));
     batch.push(newWireLanes(m_model, wires, QString()));
+}
+
+// Each module's plugs one below the other, the first where it is. False if they all are already.
+bool WebSchematic::putTogether(const std::vector<Device> &devices, const QString &text)
+{
+    std::map<QString, std::optional<SchematicPlacement>> changes;
+    for (const Device &d : devices) {
+        const ConnectorItem *first = d.plugs.isEmpty() ? nullptr : m_scene->connectorItem(d.plugs.front());
+        if (!first)
+            continue;
+        for (const auto &[id, at] : stacked(*m_scene, d.plugs, first->pos())) {
+            if (m_scene->connectorItem(id)->pos() != at)
+                changes[id] = m_view->placementAt(id, at);
+        }
+    }
+    if (changes.empty())
+        return false;
+    m_document->undoStack()->push(new SetPlacementsCommand(m_model, changes, text));
+    return true;
+}
+bool WebSchematic::restack(const std::vector<Device> &before)
+{
+    std::vector<Device> left;
+    for (const Device &was : before) {
+        Device d{was.copy, was.name, {}, {}};
+        for (const QString &id : was.plugs) {
+            const ConnectorItem *item = m_model->find<Connector>(id) ? m_scene->connectorItem(id) : nullptr;
+            if (item && item->isVisible())
+                d.plugs << id;
+        }
+        if (d.plugs.size() > 1)
+            left.push_back(std::move(d));
+    }
+    return putTogether(left, tr("Keep the plugs together"));
+}
+// Further down, with room between them, so that each can be moved by itself.
+void WebSchematic::apart(const QStringList &plugs)
+{
+    std::map<QString, std::optional<SchematicPlacement>> changes;
+    QPointF at = m_scene->connectorItem(plugs.front())->pos();
+    for (const QString &id : plugs) {
+        changes[id] = m_view->placementAt(id, at);
+        at.ry() += std::ceil((m_scene->connectorItem(id)->bodyRect().height() + 60) / 10) * 10;
+    }
+    m_document->undoStack()->push(new SetPlacementsCommand(m_model, changes, tr("Pull the plugs apart")));
+}
+void WebSchematic::stackSelected()
+{
+    const QSet<QString> &chosen = m_selection->selection().connectors;
+    std::vector<Device> found;
+    for (Device &d : scatteredDevices(*m_scene)) {
+        if (!std::any_of(d.plugs.begin(), d.plugs.end(), [&](const QString &id) { return chosen.contains(id); }))
+            continue;
+        // Plugs that were there stay where they are; the new ones go below them.
+        std::stable_partition(d.plugs.begin(), d.plugs.end(), [&](const QString &id) { return !chosen.contains(id); });
+        found.push_back(std::move(d));
+    }
+    putTogether(found, tr("Put the plugs together"));
 }
 
 QJsonObject WebSchematic::sheets(const QString &op, const QJsonObject &change)
@@ -994,6 +1095,16 @@ QJsonObject WebSchematic::edit(const QJsonObject &change)
         m_document->setWireStyle(style);
     } else if (op == "tidy"_L1) {
         arrange();
+    } else if (op == "stack"_L1) { // the plugs of the module that this connector is of
+        for (const Device &d : scatteredDevices(*m_scene)) {
+            if (d.plugs.contains(id))
+                putTogether({d}, tr("Put the plugs together"));
+        }
+    } else if (op == "apart"_L1) {
+        for (const Device &d : together()) {
+            if (d.plugs.contains(id))
+                apart(d.plugs);
+        }
     } else if (op == "straighten"_L1) { // back to the way a new wire runs
         if (m_model->placement(id))
             stack->push(new SetPlacementsCommand(m_model, {{id, std::nullopt}}, tr("Reset wire path")));
@@ -1128,6 +1239,41 @@ SchematicView *viewOf(Document *document)
     return document->parent() ? document->parent()->findChild<SchematicView *>() : nullptr;
 }
 } // namespace
+
+QJsonObject keepDevices(Document *document, SelectionModel *selection, const std::function<QJsonObject()> &edit)
+{
+    SchematicView *view = viewOf(document);
+    if (!view)
+        return edit();
+    WebSchematic schematic(document, selection, view);
+    const std::vector<Device> before = schematic.together();
+    if (before.empty())
+        return edit();
+    QUndoStack *stack = document->undoStack();
+    const int index = stack->index();
+    const Selection chosen = selection->selection();
+    QJsonObject reply = edit();
+    if (stack->index() == index || !schematic.restack(before))
+        return reply;
+    if (stack->index() != index + 2)
+        return reply; // it joined the step before it
+    // Both again, as one step.
+    const QString text = stack->text(index);
+    stack->undo();
+    stack->undo();
+    selection->setSelection(chosen);
+    stack->beginMacro(text);
+    reply = edit();
+    schematic.restack(before);
+    stack->endMacro();
+    return reply;
+}
+
+void stackSelected(Document *document, SelectionModel *selection)
+{
+    if (SchematicView *view = viewOf(document))
+        WebSchematic(document, selection, view).stackSelected();
+}
 
 QJsonObject schematicData(Document *document, SelectionModel *selection)
 {

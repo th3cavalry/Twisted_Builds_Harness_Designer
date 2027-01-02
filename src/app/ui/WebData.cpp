@@ -1154,6 +1154,23 @@ QJsonObject selectionData(Document *document, const SelectionModel *selection)
     if (!o.contains(u"kind")) {
         o[u"kind"] = u"mixed"_s;
         o[u"count"] = int(total + s.cables.size() + s.notes.size());
+        // The plugs of one module: shown as the one thing they are.
+        QJsonArray plugs;
+        QSet<QString> copies;
+        QString name;
+        for (const Connector &c : model->harness().connectors) {
+            if (!s.connectors.contains(c.id))
+                continue;
+            const QJsonObject block = c.extra[u"block"].toObject();
+            copies.insert(block[u"copy"].toString());
+            name = block[u"name"].toString();
+            int wired = 0;
+            for (const Pin &pin : c.pins)
+                wired += !wiresOnPins(model->harness(), c.id, {pin.id}).empty();
+            plugs.append(QJsonObject{{u"id"_s, c.id}, {u"label"_s, c.label}, {u"pins"_s, int(c.pins.size())}, {u"wired"_s, wired}});
+        }
+        if (copies.size() == 1 && !copies.contains(QString()) && plugs.size() > 1 && plugs.size() == total + s.cables.size() + s.notes.size())
+            o[u"device"] = QJsonObject{{u"name"_s, name}, {u"plugs"_s, plugs}};
     }
     return o;
 }
@@ -1378,7 +1395,18 @@ QJsonArray choices(Document *document, const QJsonObject &request)
     return list;
 }
 
+static QJsonObject doEdit(Document *document, SelectionModel *selection, const QJsonObject &change);
+
 QJsonObject edit(Document *document, SelectionModel *selection, const QJsonObject &change)
+{
+    // What can change how tall a plug is, or take one away.
+    static const QSet<QString> kTouching{u"set"_s, u"pins"_s, u"pinCount"_s, u"table"_s, u"takeOut"_s, u"schematic.display"_s, u"schematic.showPins"_s, u"schematic.delete"_s};
+    if (!kTouching.contains(change[u"op"].toString()))
+        return doEdit(document, selection, change);
+    return keepDevices(document, selection, [&] { return doEdit(document, selection, change); });
+}
+
+static QJsonObject doEdit(Document *document, SelectionModel *selection, const QJsonObject &change)
 {
     HarnessModel *model = document->model();
     const QString op = change[u"op"].toString();

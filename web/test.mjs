@@ -747,3 +747,9 @@ console.log('all page tests passed');
   const { checkedParts } = await import('../server/library.js');
   assert.ok(checkedParts(data));
 }
+
+// A plug's name inside its module's box.
+{
+  const { shortName } = await import('./names.js');
+  assert.deepEqual([['test A', 'test'], ['Elite 2500 34-pin', 'Haltech Elite 2500'], ['Main plug', 'My ECU'], ['test', 'test'], ['testing', 'test'], ['X1', '']].map((v) => shortName(...v)), ['A', '34-pin', 'Main plug', 'test', 'testing', 'X1']);
+}
