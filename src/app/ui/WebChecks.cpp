@@ -2,6 +2,7 @@
 #include "ui/WebChecks.h"
 
 #include "calc/WireLength.h"
+#include "model/Components.h"
 #include "model/Queries.h"
 
 #include <QCoreApplication>
@@ -125,6 +126,31 @@ QJsonArray ownProblems(const Harness &h)
         if (lost > volts * kMostDropPercent / 100)
             list.append(problem(u"wire"_s, w.id, Tr::tr("%1 loses %2 V at %3 A (%4%). A thicker wire would lose less.")
                                                      .arg(nameOf(h, w), number(lost, 2), number(amps, 1), number(lost / volts * 100, 1))));
+    }
+
+    // A fuse has to give way before the thinnest wire behind it, or the relay, does.
+    for (const Connector &c : h.connectors) {
+        const Component fuse = componentOf(c);
+        if (fuse.type != Component::Type::Fuse || fuse.amps <= 0)
+            continue;
+        const Protected behind = protectedBy(h, c);
+        for (const Wire *w : behind.wires) {
+            const double most = w->extra[kMaxAmps].toDouble();
+            const double load = w->extra[kLoadAmps].toDouble();
+            if (most > 0 && fuse.amps > most) {
+                QJsonObject o = problem(u"wire"_s, w->id, Tr::tr("%1 may carry %2, but %3 is %4. The wire could burn before the fuse blows.")
+                                                              .arg(nameOf(h, *w), ampsText(most), c.label, ampsText(fuse.amps)));
+                o[u"error"] = true;
+                list.append(o);
+            }
+            if (load > fuse.amps)
+                list.append(problem(u"wire"_s, w->id, Tr::tr("%1 carries %2, more than %3 (%4).").arg(nameOf(h, *w), ampsText(load), c.label, ampsText(fuse.amps))));
+        }
+        for (const Connector *relay : behind.relays) {
+            const double most = componentOf(*relay).amps;
+            if (most > 0 && fuse.amps > most)
+                list.append(problem(u"connector"_s, relay->id, Tr::tr("%1 is rated %2, but %3 is %4.").arg(relay->label, ampsText(most), c.label, ampsText(fuse.amps))));
+        }
     }
 
     // Two wires that trade places: each pin's circuit is named at the other wire's far end.

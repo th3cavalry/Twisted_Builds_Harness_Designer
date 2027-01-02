@@ -23,6 +23,7 @@ add_library(tbh_app_lib STATIC
     print/PlugFace.h print/PlugFace.cpp
     schematic/MultiWire.h schematic/MultiWire.cpp
     schematic/SchematicItems.h schematic/SchematicItems.cpp
+    schematic/ComponentArt.h schematic/ComponentArt.cpp
     schematic/Devices.h schematic/Devices.cpp
     schematic/SchematicScene.h schematic/SchematicScene.cpp
     schematic/SchematicView.h schematic/SchematicView.cpp

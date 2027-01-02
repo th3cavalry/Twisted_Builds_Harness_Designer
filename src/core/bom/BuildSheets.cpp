@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "bom/BuildSheets.h"
 
+#include "model/Components.h"
 #include "model/Queries.h"
 
 #include <QCoreApplication>
@@ -104,7 +105,8 @@ std::vector<PinoutTable> pinoutTables(const Harness &harness)
 {
     std::vector<PinoutTable> tables;
     for (const Connector &c : harness.connectors) {
-        PinoutTable table{c.label, c.partNumber, c.description, {}, c.backshellPartNumber,
+        const QString component = componentText(c); // a fuse's amps belong on the bench sheet
+        PinoutTable table{c.label, c.partNumber, component.isEmpty() ? c.description : component, {}, c.backshellPartNumber,
                           c.strainReliefPartNumber, c.bootPartNumber.trimmed()};
         table.notes = c.notes.trimmed();
         table.connectorId = c.id;

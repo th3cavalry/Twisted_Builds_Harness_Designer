@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The data the web page's own screens show and change (ui/WebData.h).
 #include "Document.h"
+#include "model/Components.h"
 #include "SelectionModel.h"
 #include "ui/WebChecks.h"
 #include "ui/WebData.h"
@@ -801,6 +802,99 @@ private slots:
         QCOMPARE(model()->harness().bomExtras[0].quantity, 2.5);
         change({{u"op"_s, u"removeExtra"_s}, {u"id"_s, id}});
         QVERIFY(model()->harness().bomExtras.empty());
+    }
+
+    // Battery -> fuse -> splice -> relay contacts -> pump, and the splice also feeds a lamp.
+    void checksAFuseAgainstWhatIsBehindIt()
+    {
+        QWidget window;
+        delete m_document;
+        m_document = new Document(&window);
+        m_selection = new SelectionModel(m_document->model(), m_document);
+        new SchematicView(m_document, m_selection, &window);
+        model()->reset(Harness{});
+        const QString fuse = change({{u"op"_s, u"schematic.add"_s}, {u"kind"_s, u"fuse"_s}, {u"at"_s, QJsonArray{0, 0}}})[u"added"].toString();
+        const QString relay = change({{u"op"_s, u"schematic.add"_s}, {u"kind"_s, u"relay"_s}, {u"at"_s, QJsonArray{600, 0}}})[u"added"].toString();
+        QCOMPARE(model()->find<Connector>(fuse)->label, u"Fuse 1"_s);
+        QCOMPARE(model()->find<Connector>(relay)->pins[2].label, u"30"_s);
+        const auto edit = [&](const QString &id, QJsonObject o) { return change({{u"op"_s, u"component"_s}, {u"id"_s, id}, {u"set"_s, o}}); };
+        edit(fuse, {{u"amps"_s, 7.5}, {u"size"_s, u"Mini"_s}});
+        QCOMPARE(componentText(*model()->find<Connector>(fuse)), u"Fuse, Mini, 7.5 A"_s);
+
+        Connector sorted = connector(u"x"_s, 4); // by the numbers on it, whatever their order
+        for (size_t i = 0; i < 4; ++i)
+            sorted.pins[i].label = QStringList{u"30"_s, u"85"_s, u"86"_s, u"87"_s}[qsizetype(i)];
+        sorted.extra[kComponent] = QJsonObject{{u"type"_s, u"relay"_s}};
+        QCOMPARE(componentPins(sorted), (std::vector<int>{1, 2, 0, 3}));
+
+        // The fifth pin, and back: with a wire on it that is asked about.
+        change({{u"op"_s, u"component"_s}, {u"id"_s, relay}, {u"pins"_s, 5}});
+        QCOMPARE(model()->find<Connector>(relay)->pins.back().label, u"87a"_s);
+        QCOMPARE(componentText(*model()->find<Connector>(relay)), u"Relay, 5-pin"_s);
+
+        Harness h = model()->harness();
+        const auto pin = [&](const QString &id, size_t i) { return WireEnd(PinRef{id, model()->find<Connector>(id)->pins[i].id}); };
+        h.connectors.push_back(connector(u"pump"_s, 2));
+        Splice s;
+        s.id = s.label = u"s"_s;
+        h.splices = {s};
+        for (const QString &id : {u"battery"_s, u"lamp"_s, u"switch"_s}) {
+            FreeEnd f;
+            f.id = f.label = id;
+            h.freeEnds.push_back(f);
+        }
+        const auto wire = [&](const QString &id, const WireEnd &a, const WireEnd &b) {
+            Wire w;
+            w.id = w.name = id;
+            w.endA = a;
+            w.endB = b;
+            h.wires.push_back(w);
+        };
+        wire(u"feed"_s, FreeEndRef{u"battery"_s}, pin(fuse, 0));
+        wire(u"main"_s, pin(fuse, 1), SpliceRef{u"s"_s});
+        wire(u"tap"_s, SpliceRef{u"s"_s}, FreeEndRef{u"lamp"_s});
+        wire(u"in"_s, pin(relay, 2), SpliceRef{u"s"_s});
+        wire(u"out"_s, pin(relay, 3), PinRef{u"pump"_s, u"pump1"_s});
+        wire(u"coil"_s, pin(relay, 0), FreeEndRef{u"switch"_s});
+        wire(u"ground"_s, PinRef{u"pump"_s, u"pump2"_s}, pin(relay, 4)); // behind it too, by the closed contact
+        model()->reset(h);
+        const Protected behind = protectedBy(model()->harness(), *model()->find<Connector>(fuse));
+        QStringList names;
+        for (const Wire *w : behind.wires)
+            names << w->name;
+        names.sort();
+        QCOMPARE(names, (QStringList{u"ground"_s, u"in"_s, u"main"_s, u"out"_s, u"tap"_s})); // not the feed, not the coil
+        QCOMPARE(behind.relays.size(), size_t(1));
+
+        const auto told = [&] {
+            QStringList list;
+            for (const QJsonValue &p : web::ownProblems(model()->harness()))
+                if (p[u"text"].toString().contains(u"Fuse 1"_s))
+                    list << p[u"text"].toString();
+            return list;
+        };
+        QCOMPARE(told(), QStringList()); // no limits known, so nothing is claimed
+        set(u"wire"_s, u"tap"_s, {{u"maxAmps"_s, 5}});
+        QCOMPARE(told(), QStringList{u"tap may carry 5 A, but Fuse 1 is 7.5 A. The wire could burn before the fuse blows."_s});
+        edit(fuse, {{u"amps"_s, 5}});
+        QCOMPARE(told(), QStringList()); // as much as it may carry is fine
+        edit(relay, {{u"amps"_s, 4}});
+        QCOMPARE(told(), QStringList{u"Relay 1 is rated 4 A, but Fuse 1 is 5 A."_s});
+        QCOMPARE(pick(u"wire"_s, u"out"_s)[u"summary"][u"fuse"][u"label"].toString(), u"Fuse 1"_s);
+        QVERIFY(!pick(u"wire"_s, u"feed"_s)[u"summary"].toObject().contains(u"fuse"_s));
+        QCOMPARE(pick(u"connector"_s, fuse)[u"items"][0][u"protects"].toArray().size(), 5);
+        QVERIFY(!change({{u"op"_s, u"component"_s}, {u"id"_s, relay}, {u"pins"_s, 4}})[u"ask"].toString().isEmpty());
+
+        // The parts list has the holder and the fuse, each size on its own line.
+        const QString second = change({{u"op"_s, u"schematic.add"_s}, {u"kind"_s, u"fuse"_s}, {u"at"_s, QJsonArray{0, 600}}})[u"added"].toString();
+        edit(second, {{u"amps"_s, 10}});
+        QStringList lines;
+        for (const QJsonValue &p : web::partsData(m_document)[u"parts"].toArray())
+            lines << u"%1 %2"_s.arg(p[u"quantity"].toInt()).arg(p[u"description"].toString());
+        for (const QString &line : {u"2 Fuse holder"_s, u"1 Relay socket"_s, u"1 Fuse, Mini, 5 A"_s, u"1 Fuse, 10 A"_s, u"1 Relay, 5-pin, 4 A"_s})
+            QVERIFY2(lines.contains(line), qPrintable(lines.join(u", "_s)));
+        delete m_document; // before its window
+        m_document = new Document(this); // for cleanup()
     }
 
     void drawsAModuleAsOneBox()

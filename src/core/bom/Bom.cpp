@@ -4,6 +4,7 @@
 #include "calc/Bundle.h"
 #include "calc/Protection.h"
 #include "calc/WireLength.h"
+#include "model/Components.h"
 #include "model/Queries.h"
 
 #include <QCoreApplication>
@@ -65,9 +66,11 @@ class PartCounter
 public:
     // Counts `count` of the part; `reference` is listed once.
     void add(PartCategory category, const QString &partNumber, const QString &description,
-             const QString &reference, int count = 1)
+             const QString &reference, int count = 1, bool byDescription = false)
     {
-        const auto key = std::make_pair(int(category), partNumber.trimmed());
+        // Without a part number, fuses of 10 A and 15 A are still two lines.
+        const QString named = byDescription && partNumber.trimmed().isEmpty() ? QLatin1Char('\n') + description : partNumber.trimmed();
+        const auto key = std::make_pair(int(category), named);
         auto it = m_index.find(key);
         if (it == m_index.end()) {
             it = m_index.emplace(key, m_lines.size()).first;
@@ -473,7 +476,7 @@ Bom buildBom(const Harness &harness, const Library &library)
         const PremadeIncludes &includes = c.premade.includes;
         if (!premade || !includes.housing)
             parts.add(PartCategory::Connector, c.partNumber, c.description.isEmpty() ? c.manufacturer : c.description,
-                      c.label);
+                      c.label, 1, componentOf(c).type != Component::Type::None);
         if (!c.backshellPartNumber.trimmed().isEmpty() && !(premade && includes.bootBackshell))
             parts.add(PartCategory::Backshell, c.backshellPartNumber, {}, c.label);
         if (!c.bootPartNumber.trimmed().isEmpty() && !(premade && includes.bootBackshell))
@@ -483,6 +486,9 @@ Bom buildBom(const Harness &harness, const Library &library)
                           return boot ? boot->description : QString();
                       }(),
                       c.label);
+        // The relay or fuse that goes in it; the line above is its socket or holder.
+        if (const QString text = componentText(c); !text.isEmpty())
+            parts.add(PartCategory::Accessory, componentOf(c).partNumber, text, c.label, 1, true);
         if (!c.strainReliefPartNumber.trimmed().isEmpty())
             parts.add(PartCategory::Tie, c.strainReliefPartNumber, {}, c.label);
         // The housing's wedgelock, TPA, CPA...: every connector of that housing needs them.

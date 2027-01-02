@@ -7,6 +7,7 @@
 #include "calc/WireLength.h"
 #include "layout/LayoutScene.h"
 #include "model/Queries.h"
+#include "schematic/ComponentArt.h"
 #include "schematic/Devices.h"
 #include "schematic/SchematicScene.h"
 #include "ui/Format.h"
@@ -80,6 +81,7 @@ protected:
                               QFontMetricsF(f).elidedText(d.name, Qt::ElideRight, d.area.width() - 28));
         }
     }
+    void drawForeground(QPainter *painter, const QRectF &) override { paintComponents(*painter, *this); }
 };
 
 class PrintLayoutScene : public LayoutScene

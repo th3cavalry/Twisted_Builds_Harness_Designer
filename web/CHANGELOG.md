@@ -1,5 +1,6 @@
 ## 2027-01-01
 
+- **Relays and fuses:** both have their own button, look like what they are, and come with their pins named. Set a fuse's amps and it shows on the drawing in the color of a blade fuse. Say what a wire may carry and you are warned when the fuse in front of it is too big, also through splices and relays. The parts list counts the relay or fuse and its socket or holder.
 - **A module looks like one thing:** an ECU or other box with several plugs is now drawn as one box with its name on top and its plugs inside. It moves, copies and deletes as one, and its plugs stay together when you tidy up, fold them or add pins. Right-click it to pull the plugs apart. In a harness you drew before, press Tidy up, or right-click a plug to put them together.
 - **Start from nothing** opens a blank board and no longer places a connector for you.
 - **New module:** make an ECU or other box from its plugs in one window, from the module search or the home page. Create each plug new, or search for one that exists: by part number, from a public module or from a vehicle. Type or paste the pins, and save. What you typed waits if you close the window.

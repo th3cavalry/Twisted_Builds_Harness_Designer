@@ -9,6 +9,7 @@
 #include "calc/WireLength.h"
 #include "commands/EditOps.h"
 #include "commands/UndoBatch.h"
+#include "model/Components.h"
 #include "model/Queries.h"
 #include "schematic/Devices.h"
 #include "schematic/SchematicScene.h"
@@ -288,6 +289,9 @@ QJsonObject WebSchematic::connectorData(const ConnectorItem *item, const calc::H
                   {u"shown"_s, item->shownRowCount()}, {u"first"_s, item->isScrollMode() ? item->firstVisibleRow() : 0},
                   {u"most"_s, item->maxVisibleRows()}, {u"left"_s, item->hasLeads(false)}, {u"right"_s, item->hasLeads(true)},
                   {u"side"_s, c.schematicPinSide == PinSide::Left ? u"left"_s : c.schematicPinSide == PinSide::Right ? u"right"_s : u"both"_s}};
+    if (const Component part = componentOf(c); part.type != Component::Type::None)
+        o[u"component"] = QJsonObject{{u"type"_s, part.type == Component::Type::Fuse ? u"fuse"_s : u"relay"_s}, {u"amps"_s, part.amps}, {u"size"_s, part.size},
+                                       {u"pins"_s, [&] { QJsonArray rows; for (int i : componentPins(c)) rows.append(i); return rows; }()}};
     if (const QString code = c.extra[u"factoryCode"].toString(); !code.isEmpty())
         o[u"code"] = code;
     if (c.gender != Gender::None)
@@ -547,6 +551,21 @@ QJsonObject WebSchematic::add(const QJsonObject &change)
         c.pins = resizedPins({}, std::clamp(change[u"pins"].toInt(1), kMinPins, kMaxPins));
         s.connectors.insert(id);
         stack->push(new AddEntityCommand<Connector>(m_model, std::move(c), {{id, placement}}, tr("Add connector")));
+    } else if (kind == "relay"_L1 || kind == "fuse"_L1) {
+        const bool relay = kind == "relay"_L1;
+        Connector c;
+        c.id = id = newId();
+        c.label = m_view->uniqueLabel(relay ? tr("Relay ") : tr("Fuse "), false);
+        c.description = relay ? tr("Relay socket") : tr("Fuse holder");
+        c.pins = resizedPins({}, relay ? 4 : 2);
+        if (relay) {
+            constexpr const char *kNames[] = {"85", "86", "30", "87"}; // as RelayPin
+            for (size_t i = 0; i < c.pins.size(); ++i)
+                c.pins[i].label = QLatin1StringView(kNames[i]);
+        }
+        c.extra[kComponent] = QJsonObject{{u"type"_s, kind}};
+        s.connectors.insert(id);
+        stack->push(new AddEntityCommand<Connector>(m_model, std::move(c), {{id, placement}}, relay ? tr("Add relay") : tr("Add fuse")));
     } else if (kind == "splice"_L1) {
         Splice splice;
         splice.id = id = newId();

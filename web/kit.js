@@ -25,7 +25,7 @@ const ICONS = {
   bin: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5', close: 'M6 6l12 12M18 6 6 18', check: 'M5 12.5l4.5 4.5L19 7.5',
   search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 20 20', warn: 'M12 4 2.8 19.5h18.4zM12 10v4.5M12 17v.3',
   go: 'M9 6l6 6-6 6', grow: 'M4 14v6h6M20 10V4h-6M4 20l7-7M20 4l-7 7', plus: 'M12 5v14M5 12h14', print: 'M7 9V4h10v5M7 17H4v-7h16v7h-3M7 14h10v6H7z',
-  folder: 'M3 6h6l2 2h10v11H3z', file: 'M6 3h8l4 4v14H6zM14 3v4h4', play: 'M8 5l11 7-11 7z', connector: 'M4 6h11v12H4zM15 9h5M15 12h5M15 15h5', wire: 'M3 17c8 0 10-10 18-10',
+  folder: 'M3 6h6l2 2h10v11H3z', file: 'M6 3h8l4 4v14H6zM14 3v4h4', play: 'M8 5l11 7-11 7z', fuse: 'M2 12h4M18 12h4M6 8h12v8H6zM9 12c1-3 4 3 6 0', relay: 'M3 4h9v6H3zM3 10l9-6M4 18h4l8-5M16 18h5M7 11v4', connector: 'M4 6h11v12H4zM15 9h5M15 12h5M15 15h5', wire: 'M3 17c8 0 10-10 18-10',
   splice: 'M3 12h18M12 12l7-7M12 12l7 7M12 9.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8', freeEnd: 'M3 12h10M18 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',
   segment: 'M3 9h18M3 12h18M3 15h18', node: 'M3 12h9l7-7M12 12l7 7', cable: 'M3 8c6 0 6 8 12 8h6M3 16c6 0 6-8 12-8h6', accessory: 'M4 6h10l6 6-6 6H4z',
   note: 'M5 4h14v11l-5 5H5zM14 20v-5h5M8.5 8.5h7M8.5 12h4', harness: 'M3 7h5c4 0 4 10 8 10h5M3 12h18M3 17h5c4 0 4-10 8-10h5', mixed: 'M5 5h8v8H5zM11 11h8v8h-8z', back: 'M15 6l-6 6 6 6',

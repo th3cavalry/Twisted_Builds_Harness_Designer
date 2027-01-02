@@ -3,6 +3,7 @@
 // in it; wires are insulation, ends are bare copper. All in drawing units, so text grows with the zoom.
 import { paint } from './kit.js';
 
+import { ampsText, fuseColor, pinHint } from './components.js';
 export const HEAD = 46;
 export const ROW = 20;
 export const LEAD = 14;
@@ -221,6 +222,49 @@ export function tagBox(ctx, b, [x, y]) {
 }
 
 // ---- connectors ----
+// The symbol at the right of a relay or fuse: what its pins have to do with each other. `y(i)`: the height of the pin with job i.
+function drawSymbol(ctx, n, c) {
+  const [w] = n.size;
+  const { type } = n.component;
+  const ys = new Map(n.rows.map((r) => [r.row, r.y]));
+  const { pins } = n.component;
+  const count = pins.length;
+  if (!count || ys.size !== count) return;
+  const y = (i) => ys.get(pins[i]);
+  const line = (...points) => {
+    ctx.beginPath();
+    points.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
+    stroke(ctx, c.quiet, 1.6, null, 'round');
+  };
+  const x = w - 46;
+  const middle = (y(0) + y(1)) / 2;
+  line([w - 5, y(0)], [x, y(0)], [x, y(1)], [w - 5, y(1)]);
+  if (type === 'fuse') {
+    const color = fuseColor(n.component);
+    box(ctx, x - 20, middle - 9, 40, 18, 4, color || c.card);
+    stroke(ctx, color ? c.edge : c.quiet, 1.2);
+    write(ctx, n.component.amps ? String(n.component.amps) : '?', x, middle + 0.6, `700 12.5px ${FONT}`, color ? inkOn(color) : c.ink, 36, 'center');
+    return;
+  }
+  box(ctx, x - 13, middle - 7, 26, 14, 2, c.card);
+  stroke(ctx, c.quiet, 1.5);
+  line([x - 13, middle + 7], [x + 13, middle - 7]);
+  const [hinge, tip] = [w - 70, w - 27];
+  line([w - 5, y(2)], [hinge, y(2)]);
+  for (let i = 3; i < count; i++) line([w - 5, y(i)], [tip, y(i)]);
+  // At rest: on 87a, or open.
+  const end = count === 5 ? [tip - 2, y(4)] : [tip - 5, y(3) - Math.sign(y(3) - y(2)) * 8];
+  line([hinge, y(2)], end);
+  ctx.setLineDash([3, 3]);
+  line([x, middle + Math.sign(y(1) - y(0)) * 8], [x, y(2) + ((x - hinge) / (end[0] - hinge)) * (end[1] - y(2))]);
+  ctx.setLineDash([]);
+  for (const p of [[hinge, y(2)], ...Array.from({ length: count - 3 }, (_, i) => [tip, y(i + 3)])]) {
+    ctx.beginPath();
+    ctx.arc(...p, 2.6, 0, 7);
+    ctx.fillStyle = c.quiet;
+    ctx.fill();
+  }
+}
 export function headParts(n) {
   const [w] = n.size;
   return { fold: [8, 13, 20, 20], less: [w - 92, 11, 24, 24], more: [w - 32, 11, 24, 24], count: [w - 68, 11, 36, 24] };
@@ -266,7 +310,8 @@ export function drawConnector(ctx, n, c, zoom) {
     const room = w - 34 - (n.chosen ? 100 : 76) - (n.warn ? 18 : 0);
     write(ctx, n.short || n.label || 'Unnamed', 32, under ? 16.5 : 24, `600 17px ${FONT}`, c.shellInk, room);
     if (under) write(ctx, under, 32, 34, `400 12px ${FONT}`, c.shellQuiet, room);
-    if (n.chosen) {
+    if (n.component) write(ctx, ampsText(n.component.amps) || (n.component.type === 'fuse' ? 'Set amps' : `${n.count}-pin`), w - 12, 23.5, `600 ${n.component.amps ? 17 : 13}px ${FONT}`, n.component.amps ? c.shellInk : c.shellQuiet, 76, 'right');
+    else if (n.chosen) {
       for (const [r, sign] of [[p.less, 0], [p.more, 1]]) {
         box(ctx, ...r, 7, n.inside ? (n.hover?.part === (sign ? 'more' : 'less') ? c.faint : c.card) : n.hover?.part === (sign ? 'more' : 'less') ? '#ffffff40' : '#ffffff1f');
         const [x, y] = [r[0] + 12, r[1] + 12];
@@ -324,10 +369,11 @@ export function drawConnector(ctx, n, c, zoom) {
       stroke(ctx, c.faint, 0.8);
       write(ctx, r.label, x + wide / 2, y + tall / 2 + 0.6, `500 11.5px ${FONT}`, c.quiet, wide - 5, 'center');
     }
-    write(ctx, r.text || (r.plugged ? 'Plugged' : ''), 64, r.y + 0.6, `${r.text ? 500 : 400} 13px ${FONT}`, r.text ? c.ink : c.faint, w - 76 - (r.warn ? 20 : 0));
+    write(ctx, r.text || (r.plugged ? 'Plugged' : n.component ? pinHint(n.component, n.component.pins.indexOf(r.row)) : ''), 64, r.y + 0.6, `${r.text ? 500 : 400} 13px ${FONT}`, r.text ? c.ink : n.component ? c.quiet : c.faint, w - 76 - (r.warn ? 20 : 0) - (n.component ? 82 : 0));
     if (r.warn) mark(ctx, w - 15, r.y, 6, c);
     ctx.restore();
   }
+  if (n.component && !far && !n.collapsed) drawSymbol(ctx, n, c);
   if (n.shown > n.rows.length && n.rows.length) { // more rows than fit: how far down this is
     const all = n.rows.length * ROW;
     box(ctx, w - 5, HEAD + (n.first / n.shown) * all + 2, 3, Math.max(12, (n.rows.length / n.shown) * all - 4), 1.5, c.faint);
@@ -339,7 +385,7 @@ export function drawConnector(ctx, n, c, zoom) {
     const left = h > HEAD * 1.5 ? 34 : 8;
     const room = w - left - 10;
     const fontOf = (size) => `600 ${size}px ${FONT}`;
-    const words = (n.short || n.label || 'Unnamed').split(/\s+/);
+    const words = [n.short || n.label || 'Unnamed', n.component ? ampsText(n.component.amps) : ''].join(' ').trim().split(/\s+/);
     const wanted = Math.min(13.5 / zoom, 90);
     ctx.font = fontOf(wanted);
     let lines = [words.join(' ')];

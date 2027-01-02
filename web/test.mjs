@@ -753,3 +753,22 @@ console.log('all page tests passed');
   const { shortName } = await import('./names.js');
   assert.deepEqual([['test A', 'test'], ['Elite 2500 34-pin', 'Haltech Elite 2500'], ['Main plug', 'My ECU'], ['test', 'test'], ['testing', 'test'], ['X1', '']].map((v) => shortName(...v)), ['A', '34-pin', 'Main plug', 'test', 'testing', 'X1']);
 }
+
+// Relays and fuses.
+{
+  const { componentText, fuseColor, pinHint, readAmps } = await import('./components.js');
+  assert.deepEqual(['15', '7,5 A', ' 30 amps', '0', 'big', '', '5000'].map(readAmps), [15, 7.5, 30, null, null, null, null]);
+  assert.equal(componentText({ component: { type: 'fuse', amps: 7.5, size: 'Mini' }, pins: [] }), 'Fuse, Mini, 7.5 A');
+  assert.equal(componentText({ component: { type: 'relay' }, pins: [1, 2, 3, 4, 5] }), 'Relay, 5-pin');
+  assert.equal(componentText({ pins: [] }), '');
+  assert.ok(fuseColor({ amps: 15 }) && fuseColor({ amps: 15, size: 'Mini' }));
+  assert.equal(fuseColor({ amps: 15, size: 'MEGA' }), null);
+  assert.deepEqual([0, 2, 4].map((i) => pinHint({ type: 'relay' }, i)), ['Coil ground', 'Power in', 'Power when off']);
+  const { TEMPLATES } = await import('./templates.js');
+  const made = TEMPLATES.find((t) => t.id === 'relay').make();
+  assert.deepEqual(made.connectors.map((c) => c.component?.type), ['fuse', 'relay', undefined]);
+  assert.deepEqual(made.connectors[1].pins.map((p) => p.label), ['85', '86', '30', '87']);
+  const { pinJobs } = await import('./components.js');
+  assert.deepEqual(pinJobs({ component: { type: 'relay' }, pins: ['30', '85', '86', '87'].map((label) => ({ label })) }), [2, 0, 1, 3]);
+  assert.deepEqual(pinJobs({ component: { type: 'relay' }, pins: ['1', '2', '3', '5'].map((label) => ({ label })) }), [0, 1, 2, 3]);
+}

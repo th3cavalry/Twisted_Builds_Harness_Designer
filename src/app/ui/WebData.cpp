@@ -18,6 +18,7 @@
 #include "io/FileFormat.h"
 #include "io/HarnessJson.h"
 #include "model/Library.h"
+#include "model/Components.h"
 #include "model/Queries.h"
 #include "schematic/SchematicView.h"
 #include "ui/ConnectorEdits.h"
@@ -198,6 +199,16 @@ QJsonObject connectorData(Document *document, const Connector &c)
         pins[i] = row;
     }
     o[u"pins"] = pins;
+    if (componentOf(c).type == Component::Type::Fuse) {
+        QJsonArray wires;
+        for (const Wire *w : protectedBy(h, c).wires) {
+            QJsonObject wire = wireColors(*w);
+            wire[u"text"] = w->name.isEmpty() ? describeWire(h, *w) : w->name;
+            wire[u"limit"] = w->extra[kMaxAmps].toDouble();
+            wires.append(wire);
+        }
+        o[u"protects"] = wires;
+    }
     o[u"supplied"] = c.premade.isSet() ? c.premade.partNumber : QString();
     o[u"inLibrary"] = housing != nullptr;
     // `face` is the page's: where the pins sit (web/faces.js). One drawing does for every connector of a part number.
@@ -227,6 +238,15 @@ QJsonObject wiresSummary(Document *document, const std::vector<Wire> &wires)
         o[u"lengthKnown"] = length.isKnown();
         if (const QJsonObject drop = dropData(h, w, length.cutMm, length.isKnown()); !drop.isEmpty())
             o[u"drop"] = drop;
+        for (const Connector &c : h.connectors) { // the fuses it is behind, the smallest first
+            const Component fuse = componentOf(c);
+            if (fuse.type != Component::Type::Fuse)
+                continue;
+            const std::vector<const Wire *> behind = protectedBy(h, c).wires;
+            const bool here = std::any_of(behind.begin(), behind.end(), [&](const Wire *x) { return x->id == w.id; });
+            if (here && (!o.contains(u"fuse") || fuse.amps < o[u"fuse"][u"amps"].toDouble()))
+                o[u"fuse"] = QJsonObject{{u"id"_s, c.id}, {u"label"_s, c.label}, {u"amps"_s, fuse.amps}};
+        }
         const calc::WireDiameter od = calc::wireOuterDiameter(library, w);
         const WireType *type = library.wireType(w.wireTypeId);
         o[u"diameter"] = formatLength(od.odMm, h.info.units);
@@ -1400,7 +1420,7 @@ static QJsonObject doEdit(Document *document, SelectionModel *selection, const Q
 QJsonObject edit(Document *document, SelectionModel *selection, const QJsonObject &change)
 {
     // What can change how tall a plug is, or take one away.
-    static const QSet<QString> kTouching{u"set"_s, u"pins"_s, u"pinCount"_s, u"table"_s, u"takeOut"_s, u"schematic.display"_s, u"schematic.showPins"_s, u"schematic.delete"_s};
+    static const QSet<QString> kTouching{u"set"_s, u"pins"_s, u"pinCount"_s, u"component"_s, u"table"_s, u"takeOut"_s, u"schematic.display"_s, u"schematic.showPins"_s, u"schematic.delete"_s};
     if (!kTouching.contains(change[u"op"].toString()))
         return doEdit(document, selection, change);
     return keepDevices(document, selection, [&] { return doEdit(document, selection, change); });
@@ -1452,6 +1472,32 @@ static QJsonObject doEdit(Document *document, SelectionModel *selection, const Q
         return changeTable(document, selection, change);
     } else if (op == "pins"_L1) {
         return changePins(document, change);
+    } else if (op == "component"_L1) { // {"id", "set": {"amps", "size", "partNumber"}, "pins": 4 or 5 of a relay}
+        const Connector *c = model->find<Connector>(id);
+        if (!c || componentOf(*c).type == Component::Type::None)
+            return {};
+        Connector updated = *c;
+        QJsonObject part = c->extra[kComponent].toObject();
+        const QJsonObject values = change[u"set"].toObject();
+        for (auto it = values.begin(); it != values.end(); ++it)
+            part[it.key()] = it.value();
+        updated.extra[kComponent] = part;
+        const int count = change[u"pins"].toInt();
+        if ((count == 4 || count == 5) && componentOf(*c).type == Component::Type::Relay && size_t(count) != c->pins.size()) {
+            updated.pins = resizedPins(c->pins, count);
+            if (count == 5)
+                updated.pins.back().label = u"87a"_s;
+            const std::vector<QString> lost = wiresLostByPinChange(model->harness(), *c, updated.pins);
+            if (!lost.empty() && !sure)
+                return askAbout(model->harness(), lost);
+        }
+        UndoBatch batch(document->undoStack(), Tr::tr("Edit %1").arg(c->label));
+        const std::vector<Pin> pins = updated.pins;
+        updated.pins = c->pins;
+        if (updated != *c)
+            batch.push(std::make_unique<UpdateEntityCommand<Connector>>(model, updated, QString()));
+        if (pins != updated.pins)
+            batch.push(setConnectorPins(model, id, pins, QString()));
     } else if (op == "pinCount"_L1) {
         const Connector *c = model->find<Connector>(id);
         if (!c)
