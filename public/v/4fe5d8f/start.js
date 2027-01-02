@@ -21,7 +21,7 @@ let listed = false; // the templates are open
 let refreshRecent = () => {};
 globalThis.addEventListener?.('linkchange', () => refreshRecent());
 
-export function startScreen(add) {
+export function startScreen(blank) {
   const box = el('div.starts');
   const choice = (title, text, picture, run) => el('button.choice', { type: 'button', onclick: run }, icon(picture), el('span', {}, el('strong', {}, title), el('small', {}, text)));
   const draw = () => box.replaceChildren(...(listed ? [
@@ -35,7 +35,7 @@ export function startScreen(add) {
       choice('Start with an ECU or module', 'With every pin named by its maker', 'connector', () => ask('modules')),
       choice('Type it in a spreadsheet', 'One row for each wire, and the drawing makes itself', 'segment', () => dispatchEvent(new Event('opensheet'))),
       choice('Open a file', canLink() ? 'A .tbh from here or the desktop app. Save goes back to it' : 'A .tbh from here or the desktop app', 'folder', () => openFile()),
-      choice('Start from nothing', 'Add a connector, then drag from pin to pin', 'plus', add)),
+      choice('Start from nothing', 'A blank board', 'plus', blank)),
     el('button.quiet', { type: 'button', onclick: () => ask('example') }, 'Look around a finished harness'), recent,
   ]));
   // Files of this computer that were open before.

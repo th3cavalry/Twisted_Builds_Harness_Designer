@@ -270,7 +270,7 @@ dialog.whatchanged { width: min(820px, 100vw); max-width: none; max-height: 92vh
 }
 .recent { margin-top: 14px; text-align: left; } .recent h3 { margin: 0 0 4px; font-size: 15px; } .recent div { display: flex; justify-content: space-between; } .recent div button { width: auto; margin: 0; } .recent[hidden] { display: none; }
 
-/* Library > New module (newmodule.js) */
+/* New module (newmodule.js) */
 dialog.newmod { width: min(1040px, 96vw); max-width: none; height: min(760px, 92vh); max-height: none; padding: 0; border-radius: 14px; border-color: var(--edge); overflow: hidden; } .newmod[open] { display: flex; flex-direction: column; }
 .newmod header { display: flex; align-items: center; gap: 18px; padding: 16px 20px; border-bottom: 1px solid var(--edge); } .newmod h3 { margin: 0; flex: none; } .newmod header input { flex: 1; max-width: 420px; }
 .newmod .parts { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); } .newmod .left { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-right: 1px solid var(--edge); overflow: auto; }
@@ -280,9 +280,10 @@ dialog.newmod { width: min(1040px, 96vw); max-width: none; height: min(760px, 92
 .newmod .pinnote { margin: 0; padding: 10px 16px; color: var(--quiet); font-size: 14px; } .newmod .scroll { flex: 1; overflow: auto; border-top: 1px solid var(--edge); } .newmod thead button { pointer-events: none; }
 .newmod .intro { max-width: 420px; margin: auto; padding: 20px; color: var(--quiet); } .newmod .intro b { color: var(--ink); } .newmod .found .note { border: 0; color: var(--quiet); }
 .newmod .found { flex: 1; margin: 12px 0 0; padding: 0; overflow: auto; list-style: none; } .newmod .found li { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 11px 16px; border-top: 1px solid var(--edge); } .newmod .found small { display: block; color: var(--quiet); white-space: pre-line; } .newmod .found summary { color: var(--quiet); font-size: 14px; cursor: pointer; } .newmod .do { flex: none; display: grid; gap: 6px; }
-.newmod > .wrong { margin: 0; padding: 10px 20px 0; } .newmod > .wrong:empty { display: none; } .newmod footer { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--edge); } .newmod .total { flex: 1; color: var(--quiet); font-size: 14px; }
+.newmod > .wrong a { margin-left: 10px; } .newmod > .wrong { margin: 0; line-height: 1.9; padding: 10px 20px 0; } .newmod > .wrong:empty { display: none; } .newmod footer { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--edge); } .newmod .total { flex: 1; color: var(--quiet); font-size: 14px; }
 @media (max-width: 760px) {
   dialog.newmod { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; } .newmod header { padding: 10px 12px; gap: 10px; } .newmod h3 { font-size: 19px; } .newmod header input { min-width: 0; font-size: 16px; } .newmod .parts { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .newmod .left { padding: 8px 12px; border: 0; border-bottom: 1px solid var(--edge); } .newmod .plugs { display: flex; overflow-x: auto; } .newmod .plugs:empty { display: none; } .newmod .plugs button { flex: none; width: auto; } .newmod .add button { min-height: 44px; } .newmod .facts { padding: 8px 12px 0; gap: 8px; } .newmod .facts label:nth-child(1) { min-width: 52px; } .newmod .facts label:nth-child(2) { width: 60px; } .newmod .facts button { padding: 0 9px; } .newmod .pinnote { padding: 8px 12px; } .newmod .facts input { font-size: 16px; }
   .newmod .found li { flex-direction: column; } .newmod .do { display: flex; flex-wrap: wrap; } .newmod footer { flex-wrap: wrap; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); } .newmod .total { flex-basis: 100%; } .newmod footer .main { margin-left: auto; }
 }
+#search { display: flex; flex-wrap: wrap; gap: 8px; } #search[hidden] { display: none; } #search input { flex: 1 1 200px; min-width: 0; margin: 0; } #search button { margin: 0; }

@@ -77,6 +77,7 @@ async function startAccount(app) {
   function show(heading, searching, rows, empty) {
     title.textContent = heading;
     search.hidden = !searching;
+    document.querySelector('#new-module').hidden = heading !== 'Modules';
     list.replaceChildren(...rows);
     if (!rows.length) list.textContent = empty;
     if (!dialog.open) dialog.showModal();
@@ -198,7 +199,10 @@ async function startAccount(app) {
   }
 
   const { setupModules } = await import('./modulesview.js');
-  const modules = setupModules({ api, app, ready, download, row, button, show, words, dialog, report, signedIn: () => signedIn, searching: () => (kind = 'modules') });
+  const modules = setupModules({ api, app, ready, download, row, button, show, words, dialog, report, signedIn: () => signedIn, signInLinks: (before) => signInLinks(waysIn, before), searching: () => (kind = 'modules') });
+
+  // What was searched for and not found is likely the name of the new one.
+  document.querySelector('#new-module').onclick = report(() => modules.create(list.querySelector('li') ? '' : words.value.trim()));
 
   const showList = () => ({ connectors: showConnectors, modules: modules.list })[kind]();
   search.onsubmit = (event) => {
@@ -418,6 +422,24 @@ async function startAccount(app) {
     }
   }
 
+  // Each keeps the harness that is open. `before` runs first.
+  const signInLinks = (providers, before = () => {}) => providers.map((p) => {
+    const link = document.createElement('a');
+    link.href = `/auth/${p}?from=edit`;
+    // The harness that is open waits here and opens again on the way back.
+    link.onclick = (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      before();
+      keepForLater().then((kept) => {
+        if (kept) window.tbhUnsaved = false; // no need for the browser to warn
+        location.href = link.href;
+      });
+    };
+    link.textContent = `Sign in with ${names[p]}`;
+    return link;
+  });
+
   async function refresh(tries = 0) {
     const reply = await fetch('/api/me').catch(() => null);
     if (!reply || !reply.ok) {
@@ -432,10 +454,12 @@ async function startAccount(app) {
     // Not waited for: a harness that is open stays in view. Signing out instead draws the bar again.
     import('./agree.js').then(({ agreed }) => agreed(me)).then((yes) => yes || refresh());
     signedIn = user;
+    waysIn = providers;
     admin = !!moderator;
     drawBar = () => showBar({ user, providers, reports, suggestions, problems });
     drawBar();
   }
+  let waysIn = []; // the accounts people can sign in with
   let drawBar = () => showBar({ user: null, providers: [] }); // until the server has answered
   addEventListener('linkchange', () => drawBar());
   function showBar({ user, providers, reports = 0, suggestions = 0, problems = 0 }) {
@@ -461,29 +485,15 @@ async function startAccount(app) {
         await showList();
       }),
     );
-    browse.push(button('New module', () => modules.create()), button('Save as a module', () => modules.save()));
+    browse.push(button('Save as a module', () => modules.save()));
     const add = button('Import', async () => ready().then(() => importPins()));
     const toFile = linked();
     const saveButton = button('Save', toFile ? saveLinked : save);
     saveButton.className = 'main';
     if (toFile) saveButton.title = `Save to ${toFile.name}`;
     if (!user) {
-      const links = providers.map((p) => {
-        const link = document.createElement('a');
-        if (providers.length < 2) link.className = toFile ? 'button' : 'button main';
-        link.href = `/auth/${p}?from=edit`;
-        // The harness that is open waits here and opens again on the way back.
-        link.onclick = (event) => {
-          if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-          event.preventDefault();
-          keepForLater().then((kept) => {
-            if (kept) window.tbhUnsaved = false; // no need for the browser to warn
-            location.href = link.href;
-          });
-        };
-        link.textContent = `Sign in with ${names[p]}`;
-        return link;
-      });
+      const links = signInLinks(providers);
+      if (links.length === 1) links[0].className = toFile ? 'button' : 'button main';
       // Two ways in share one button, so the menus keep their room.
       const way = links.length > 1 ? [menu('Sign in', links)] : links;
       if (links.length > 1) way[0].classList.add('way-in');
@@ -544,12 +554,13 @@ async function startAccount(app) {
   // Links from the other pages: ?designs=<id> opens a project, ?module=<id> starts with that module, ?import an import.
   const query = new URLSearchParams(location.search);
   // The app may be offering to recover unsaved work. That comes first, however long it takes to answer.
-  if (['designs', 'module', 'import', 'new-module'].some((k) => query.has(k)))
+  const unfinished = modules.waiting(); // a new module that waited for a sign-in
+  if (unfinished || ['designs', 'module', 'import', 'new-module'].some((k) => query.has(k)))
     while (app.tbhReady() !== true) await new Promise((done) => setTimeout(done, 200));
   if (query.get('designs')) await download(`/api/designs/${encodeURIComponent(query.get('designs'))}`, query.get('name') || 'Harness').catch((e) => alert(e.message));
   if (query.get('connector')) report(async () => addFactory(await (await api(`/api/factory/${encodeURIComponent(query.get('connector'))}`)).json()))();
   if (query.get('module')) report(() => modules.start(query.get('module')))();
   if (query.get('view') === 'sheet') dispatchEvent(new Event('opensheet'));
   if (query.has('import')) importPins();
-  if (query.has('new-module')) modules.create();
+  if (query.has('new-module') || unfinished) modules.create();
 }

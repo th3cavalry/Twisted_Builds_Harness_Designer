@@ -2,7 +2,7 @@
 // Library > Modules in the editor: saving a selection or the whole harness as a module, and adding or swapping one in.
 import { readEntry } from './tbh.js';
 import { bring, compare, cutOut, inWords, joins, matches, regain, signalName, signalOf, toInsert, used, withFirmware, withPorts, withoutFirmware } from './blocks.js';
-import { setupNewModule } from './newmodule.js';
+import { setupNewModule, waitsForSignIn } from './newmodule.js';
 import { CHECKED, PUBLIC_OR_PRIVATE, aboutFields, askFor, count, facts, formOf, pageOf, standing, tags } from './modulekit.js';
 
 const make = (tag, text = '', className = '') => {
@@ -160,11 +160,14 @@ export function setupModules(page) {
       const one = !swap && new Set(here.map((c) => c.block.copy)).size === 1;
       const have = new Set(one ? here.map((c) => c.block.item) : []);
       const lacks = have.size > 0 && have.size < all.length;
-      const answer = await askFor(`Which plugs of ${whole.name}?`, lacks ? `The one in your harness has ${here.map((c) => c.label).join(', ')}. Pick only what it lacks to add that to it.` : 'Each plug is a part of its own in your harness. You can add the others later.',
+      const likely = (c, i) => (lacks ? !have.has(i) : !/pin header/.test(c.description) || all.every((x) => /pin header/.test(x.description)));
+      // A small one goes in whole, without a question.
+      const choose = lacks || all.length > 3 || !all.every(likely);
+      const answer = choose && await askFor(`Which plugs of ${whole.name}?`, lacks ? `The one in your harness has ${here.map((c) => c.label).join(', ')}. Pick only what it lacks to add that to it.` : 'They go in as one module. Leave out the plugs you will not use; you can add them later.',
         [['plugs', 'Plugs', { check: all.map((c, i) => [i, c.label, ((what) => (/\d-pin/.test(what) ? what : [count(c.pins.length, 'pin'), what].filter(Boolean).join(', ')))(c.description.split('. ').at(-1)),
-          lacks ? !have.has(i) : !/pin header/.test(c.description) || all.every((x) => /pin header/.test(x.description))]) }]], 'Add');
-      if (!answer) return;
-      plugs = answer.plugs.map(Number);
+          likely(c, i)]) }]], 'Add');
+      if (choose && !answer) return;
+      if (choose) plugs = answer.plugs.map(Number);
       if (lacks && plugs.every((i) => !have.has(i))) [same] = here.map((c) => c.block);
       if (same) copy = same.copy;
     }
@@ -305,7 +308,7 @@ export function setupModules(page) {
       return item;
     });
     words.placeholder = 'Name, kind, vehicle or part number';
-    show('Modules', true, rows, query ? 'No module matches. Try fewer words.' : 'Type what you are looking for, such as Haltech, CAN gateway or power box.');
+    show('Modules', true, rows, query ? 'No module matches. Try fewer words, or create it.' : 'Type what you are looking for, such as Haltech, CAN gateway or power box.');
   }
 
   // For ?module=<id> links: a whole harness opens as it is, layout and all; anything else goes into the harness that is open.
@@ -325,9 +328,9 @@ export function setupModules(page) {
     [seen, at] = [name, Date.now()];
     look().catch(() => {});
   }, 3000);
-  const create = setupNewModule({ api, app, signedIn: page.signedIn, saved: (text, id) => done(text, id, button('Add to my design', async () => {
+  const create = setupNewModule({ api, app, signedIn: page.signedIn, signInLinks: page.signInLinks, saved: (text, id) => done(text, id, button('Add to my design', async () => {
     dialog.close();
     await start(id);
   })) });
-  return { list, save, start, create };
+  return { list, save, start, create, waiting: waitsForSignIn };
 }

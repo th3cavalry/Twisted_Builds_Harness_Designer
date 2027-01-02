@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/loomwerks.webmanifest">
 <meta name="description" content="What is new in Loomwerks, the wiring harness designer for your browser.">
-<script data-version="d0a4d3a">
+<script data-version="4fe5d8f">
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Gets a page going again when one of its files does not arrive: the site was updated a moment ago, or the connection
 // dropped it. web/stamp.py puts this inside each published page. All scripts and styles of a version are in one folder, so an
@@ -86,9 +86,9 @@ window.pageFiles = { version: document.currentScript.dataset.version };
   });
 })();
 </script>
-<script src="v/d0a4d3a/report.js"></script>
-<script src="v/d0a4d3a/theme.js"></script>
-<link rel="stylesheet" href="v/d0a4d3a/site.css">
+<script src="v/4fe5d8f/report.js"></script>
+<script src="v/4fe5d8f/theme.js"></script>
+<link rel="stylesheet" href="v/4fe5d8f/site.css">
 <style>
   body { max-width: 46rem; margin: 0 auto; padding: 1rem; line-height: 1.5;
          overflow-wrap: anywhere; }
@@ -106,6 +106,7 @@ window.pageFiles = { version: document.currentScript.dataset.version };
 <p>What we changed. Please do not report problems with these to Twisted Builds LLC.</p>
 <h2>2027-01-01</h2>
 <ul>
+<li><strong>A module looks like one thing:</strong> an ECU or other box with several plugs is now drawn as one box with its name on top and its plugs inside. It moves, copies and deletes as one, and its plugs stay together when you tidy up, fold them or add pins. Right-click it to pull the plugs apart. In a harness you drew before, press Tidy up, or right-click a plug to put them together.</li>
 <li><strong>Start from nothing</strong> opens a blank board and no longer places a connector for you.</li>
 <li><strong>New module:</strong> make an ECU or other box from its plugs in one window, from the module search or the home page. Create each plug new, or search for one that exists: by part number, from a public module or from a vehicle. Type or paste the pins, and save. What you typed waits if you close the window.</li>
 <li><strong>Pick the plugs you use:</strong> adding a module with several plugs, such as an ECU, asks which of them you want. Add the same module again to give it the plugs it still lacks.</li>
